@@ -1,4 +1,4 @@
-# عون | Awn School Operating System
+﻿# عون | Awn School Operating System
 
 School management application built with **ASP.NET Core MVC (.NET 10), C#, SQL Server, and JavaScript**. The application uses `Microsoft.Data.SqlClient` and parameterized SQL directly; it does not use Entity Framework.
 
@@ -7,7 +7,6 @@ School management application built with **ASP.NET Core MVC (.NET 10), C#, SQL S
 - `awn-mvc/` — application, controllers, services, Razor views, and frontend assets.
 - `database/migrations/` — SQL schema and incremental migrations 001–039.
 - `database/scripts/INSTALL-AWN.sql` — complete installer for a new, empty database.
-- `database/docs/erd/AWN-ERD.html` — offline interactive schema diagram.
 - `database/docs/` — schema documentation and data dictionaries.
 - `scripts/` — database, account setup, and verification utilities.
 - `tests/` — automated checks and integration test workflows.
@@ -36,8 +35,7 @@ Open any `.sql` file on GitHub to inspect its SQL source. The main database file
 
 - [Full database installer](database/scripts/INSTALL-AWN.sql)
 - [Incremental SQL migrations](database/migrations)
-- [Interactive ERD file](database/docs/erd/AWN-ERD.html) — download and open locally in a browser.
-- [ERD Mermaid source](database/docs/erd/AWN-ERD.mmd)
+- [Schema and ERD diagrams — separate repository](https://github.com/saifkhatatbeh17-droid/diagram)
 - [Database dictionary](database/docs/AS-BUILT-DICTIONARY-AR.md)
 
 ## Verification

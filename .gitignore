@@ -28,3 +28,6 @@ artifacts/
 tests/operations/*-qa-result.json
 *.log
 .DS_Store
+# Diagrams are maintained in the standalone diagram repository
+/database/diagrams/
+/database/docs/erd/

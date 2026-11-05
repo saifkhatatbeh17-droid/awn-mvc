@@ -50,7 +50,7 @@ $awnBackupNote
 
 التثبيت: أنشئ قاعدة Awn فارغة ثم نفذ database/scripts/INSTALL-AWN.sql كاملًا باستخدام SSMS أو sqlcmd -b. لا تنفذ حزمة التثبيت على قاعدة مستعادة أو غير فارغة.
 
-الرسم: database/docs/erd/AWN-ERD.html. التوثيق والاختبارات وحدود النطاق: database/README-AR.md وdatabase/docs/.
+مخططات السكيما وERD: https://github.com/saifkhatatbeh17-droid/diagram. التوثيق والاختبارات وحدود النطاق: database/README-AR.md وdatabase/docs/.
 
 الملفات داخل هذه الحزمة نسخ من المصدر لحظة التغليف، وتحفظ بصماتها في SHA256SUMS.txt.
 "@ | Set-Content -LiteralPath (Join-Path $awnTarget 'README.md') -Encoding UTF8

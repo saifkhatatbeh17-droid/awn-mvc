@@ -15,7 +15,7 @@
   "files": [
     {
       "path": "database/README-AR.md",
-      "sha256": "a1c41edae3747c91bf6d2222d215d4584be3c12052b82cb4e71c1e6c1a0873a8"
+      "sha256": "ae70a8a8c187bc183854d7e904de6db94663034a596038bcc81660ac09a3d739"
     },
     {
       "path": "database/catalog/erd-metadata.json",
@@ -48,18 +48,6 @@
     {
       "path": "database/docs/SQL-BACKEND-CONTRACT-AR.md",
       "sha256": "29a29942a43060fe1b3b7e95f383ada64589916b1e21d7264e2ef3a6e0063244"
-    },
-    {
-      "path": "database/docs/erd/AWN-ERD-AR.md",
-      "sha256": "2d99c559a27192475aec985edb186d8fc407785bf44b80d0a76a4f1f356c694a"
-    },
-    {
-      "path": "database/docs/erd/AWN-ERD.html",
-      "sha256": "3bf2384fb4d6851b33d8b405e7120364fe080d5cbced44cc09b15270c8de5606"
-    },
-    {
-      "path": "database/docs/erd/AWN-ERD.mmd",
-      "sha256": "3ccb2d734776196ed6e366abe3927b80481ef22d844be9be1094ee86ffc13324"
     },
     {
       "path": "database/migrations/001_core_identity.sql",
@@ -243,7 +231,7 @@
     },
     {
       "path": "scripts/database/build-erd.cjs",
-      "sha256": "68598ffb6a201f2115b4841890c19b6ab9d92edd3ff6ff79603a2286e912effd"
+      "sha256": "e85d32d95a6fce4d70986737f5d745386740cb52b62c8a986cf174c2b97104b6"
     },
     {
       "path": "scripts/database/build-install.cjs",
@@ -259,7 +247,7 @@
     },
     {
       "path": "scripts/database/package-release.ps1",
-      "sha256": "ceb1dcd1d3b4c224fd9703225fb07941a59d1281755726304806eccd523e8ec2"
+      "sha256": "971decd69166c804f2cccc193e751937badb269869a796545fa0414853890190"
     },
     {
       "path": "scripts/qa/role-boundaries-qa.ps1",
@@ -327,6 +315,7 @@
     }
   ],
   "evidence": "../تقارير عون/qa/learning-027/live-learning-release.json",
-  "updatedAt": "2026-11-02T17:09:42.261787+00:00",
-  "previousManifestSha256": "e1f8c6eafd5beb7eb9694b21c3d0b26c63d0777ef7193b2a42aa69a363c27080"
+  "updatedAt": "2026-11-05T18:00:24.457Z",
+  "previousManifestSha256": "d2787be63cb8889b9bfe8c6e8ac240b33c9370720f7fcf8aefbf164148da4460",
+  "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram"
 }

@@ -1,8 +1,8 @@
-const fs=require('node:fs');
+﻿const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'../..');
 const out=path.join(root,'database','docs','erd');
-fs.mkdirSync(out,{recursive:true});
+
 const raw=fs.readFileSync(path.join(root,'database','catalog','erd-metadata.json'),'utf8').replace(/^\uFEFF/,'').trim();
 const data=JSON.parse(raw);
 const ids=new Set(data.tables.map(t=>t.schema+'.'+t.name));
@@ -16,6 +16,10 @@ const latest=String(snapshot.migrations).padStart(3,'0');
 const extractedAt=snapshot.verifiedAt;
 for(const f of data.foreignKeys){if(!ids.has(f.child)||!ids.has(f.parent)||!f.columns.length)throw Error('Invalid catalog edge '+f.name);}
 
+// Diagrams are maintained in the standalone diagram repository.
+// Opt in only when a temporary local export is explicitly needed.
+if(process.argv.includes('--include-diagrams')) {
+fs.mkdirSync(out,{recursive:true});
 const id=n=>n.replaceAll('.','_');
 let mermaid='flowchart LR\n';
 for(const t of data.tables)mermaid+=`  ${id(t.schema+'.'+t.name)}["${t.schema}.${t.name}"]\n`;
@@ -48,6 +52,8 @@ fs.writeFileSync(path.join(out,'AWN-ERD.html'),html);
 fs.writeFileSync(path.join(out,'AWN-ERD-AR.md'),`# مخطط العلاقات الفعلي — عون\n\nالمصدر: كتالوج Awn بعد الترحيل ${latest}. ${count.tables} جدولًا، ${count.columns} عمودًا، ${count.foreignKeys} مفتاحًا أجنبيًا عبر ${count.schemas} مخططًا.\n\nافتح AWN-ERD.html للرسم التفاعلي المحلي والأعمدة والعلاقات القابلة للبحث. AWN-ERD.mmd هو الرسم الكامل بصيغة Mermaid؛ يشير السهم من جدول FK إلى الجدول المرجعي. [لقطة الكتالوج](../../catalog/erd-metadata.json) تحفظ أسماء الأعمدة وأنواعها وحقول كل FK الفعلية.\n\nالرسم مفهرس من العلاقات الفيزيائية ولا يتضمن كيانات مفاهيمية غير منفذة. ملفات migrations هي مرجع قيم DEFAULT وCHECK والفهارس والمشغلات.\n`);
 console.log(JSON.stringify({tables:ids.size,columns:data.tables.reduce((n,t)=>n+t.columns.length,0),foreignKeys:data.foreignKeys.length,files:['AWN-ERD.html','AWN-ERD.mmd','AWN-ERD-AR.md']}));
 
+
+}
 
 // Keep the searchable ERD and column dictionary generated from the same verified catalog.
 function sqlType(c){
