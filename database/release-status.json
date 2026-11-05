@@ -1,0 +1,18 @@
+{
+  "approved": false,
+  "schemaVersion": 39,
+  "stage": "Integrated release candidate under acceptance review",
+  "report": "../تقارير عون/coordination/codex-response.md",
+  "scope": "Current MVC, SQL and frontend source; prior schema022 approval is historical and cannot approve newer files",
+  "blockers": [
+    "Remaining actual-browser responsive, keyboard and print acceptance across all roles",
+    "Production DataProtection/configuration/provisioning and least-privilege runtime acceptance",
+    "Full source security scan unavailable; no formal security approval claimed"
+  ],
+  "evidence": {
+    "departmentHttp": "../تقارير عون/artifacts/http-r03-r09-verification.json",
+    "roles": "../تقارير عون/artifacts/role-boundaries-final-qa.json",
+    "installer": "../تقارير عون/artifacts/workflow-install-verification.json",
+    "originalRestore": "../تقارير عون/artifacts/live-workflows-release.json"
+  }
+}

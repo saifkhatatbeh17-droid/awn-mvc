@@ -1,0 +1,557 @@
+using System.ComponentModel.DataAnnotations;
+using System.Data;
+using System.Text.Json.Serialization;
+using awn_mvc.Authentication;
+using awn_mvc.SchoolOperations;
+using Microsoft.Data.SqlClient;
+using static awn_mvc.SchoolOperations.SchoolOperation;
+
+namespace awn_mvc.Admissions;
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ApplicantPersonInput(
+    [Required, StringLength(100)] string GivenName,
+    [StringLength(100)] string? MiddleName,
+    [Required, StringLength(100)] string FamilyName,
+    DateOnly? DateOfBirth,
+    [StringLength(254), EmailAddress] string? PrimaryEmail,
+    [StringLength(30)] string? PrimaryPhone
+);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record CreateApplicationInput(
+    [Required] Guid SchoolYearId,
+    [Required] Guid DesiredGradeLevelId,
+    Guid? ExistingPersonId,
+    ApplicantPersonInput? NewApplicant,
+    [Required, StringLength(80)] string ApplicationNumber,
+    [Required, StringLength(20)] string InitialStatus // draft, submitted
+);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ApplicationDecisionInput(
+    [Required, StringLength(20)] string Decision, // under_review, waitlisted, accepted, rejected, withdrawn
+    [StringLength(1000)] string? Reason
+);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record VisitorArrivalInput(
+    [Required, StringLength(200)] string VisitorName,
+    [Required, StringLength(1000)] string Purpose,
+    [Required] Guid HostEmployeeId,
+    DateTime? ArrivedAtUtc
+);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record VisitorDepartureInput(
+    DateTime? DepartedAtUtc
+);
+
+public sealed class AdmissionsService(SqlAccountStore accounts)
+{
+    private static Guid School(AccountSession a, Guid? requested) => OperationalSchool(a, requested);
+    private static async Task<List<Dictionary<string, object?>>> QueryRows(
+        SqlConnection c,
+        SqlTransaction? t,
+        string sql,
+        CancellationToken ct,
+        params (string, SqlDbType, object?)[] ps)
+    {
+        await using var cmd = Command(c, t, sql, ps);
+        await using var rd = await cmd.ExecuteReaderAsync(ct);
+        var list = new List<Dictionary<string, object?>>();
+        while (await rd.ReadAsync(ct))
+        {
+            var row = Row(rd);
+            foreach (var k in row.Keys.ToArray())
+            {
+                if (row[k] is DateTime d)
+                {
+                    row[k] = DateTime.SpecifyKind(d, DateTimeKind.Utc);
+                }
+            }
+            list.Add(row);
+        }
+        return list;
+    }
+
+    private static async Task<int> ExecCommand(
+        SqlConnection c,
+        SqlTransaction? t,
+        string sql,
+        CancellationToken ct,
+        params (string, SqlDbType, object?)[] ps)
+    {
+        await using var cmd = Command(c, t, sql, ps);
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    // =========================================================================
+    // 1. Lookups & Options
+    // =========================================================================
+
+    public async Task<object> GetOptions(AccountSession a, Guid school, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await Scope(c, null, a, schoolId, "admissions.read", ct);
+
+        var years = await QueryRows(
+            c, null,
+            "SELECT SchoolYearId AS id, Name AS name, StartDate AS startDate, EndDate AS endDate, Status AS status " +
+            "FROM core.SchoolYear WHERE SchoolId = @s ORDER BY StartDate DESC;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId));
+
+        var grades = await QueryRows(
+            c, null,
+            "SELECT GradeLevelId AS id, Name AS name, SortOrder AS sortOrder " +
+            "FROM academic.GradeLevel WHERE SchoolId = @s ORDER BY SortOrder;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId));
+
+        var employees = await QueryRows(
+            c, null,
+            "SELECT emp.EmployeeId AS id, CONCAT(p.GivenName, N' ', p.FamilyName) AS name, emp.EmployeeNumber AS code " +
+            "FROM people.EmployeeProfile emp " +
+            "JOIN people.Person p ON p.PersonId = emp.PersonId " +
+            "WHERE emp.SchoolId = @s AND emp.EmploymentStatus = 'active' " +
+            "ORDER BY p.FamilyName, p.GivenName;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId));
+
+        return new
+        {
+            schoolYears = years,
+            gradeLevels = grades,
+            employees
+        };
+    }
+
+    // =========================================================================
+    // 2. Student Applications (طلبات القبول والتسجيل للطلبة الجدد)
+    // =========================================================================
+
+    public async Task<object> GetApplications(
+        AccountSession a,
+        Guid school,
+        string? status,
+        Guid? schoolYearId,
+        Guid? gradeLevelId,
+        int offset = 0,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await Scope(c, null, a, schoolId, "admissions.read", ct);
+
+        var where = "WHERE app.SchoolId = @s ";
+        var ps = new List<(string, SqlDbType, object)>
+        {
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@lim", SqlDbType.Int, Math.Clamp(limit, 1, 100)),
+            ("@off", SqlDbType.Int, Math.Max(0, offset))
+        };
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            where += "AND app.Status = @st ";
+            ps.Add(("@st", SqlDbType.VarChar, status));
+        }
+
+        if (schoolYearId.HasValue)
+        {
+            where += "AND app.SchoolYearId = @yr ";
+            ps.Add(("@yr", SqlDbType.UniqueIdentifier, schoolYearId.Value));
+        }
+
+        if (gradeLevelId.HasValue)
+        {
+            where += "AND app.DesiredGradeLevelId = @grd ";
+            ps.Add(("@grd", SqlDbType.UniqueIdentifier, gradeLevelId.Value));
+        }
+
+        var sql =
+            "SELECT app.ApplicationId AS id, app.ApplicationNumber AS applicationNumber, " +
+            "app.ApplicantPersonId AS applicantPersonId, CONCAT(p.GivenName, N' ', p.FamilyName) AS applicantName, " +
+            "p.PrimaryPhone AS phone, p.PrimaryEmail AS email, p.DateOfBirth AS dateOfBirth, " +
+            "app.SchoolYearId AS schoolYearId, sy.Name AS schoolYearName, " +
+            "app.DesiredGradeLevelId AS desiredGradeLevelId, gl.Name AS gradeLevelName, " +
+            "app.Status AS status, app.SubmittedAtUtc AS submittedAt " +
+            "FROM admissions.Application app " +
+            "JOIN people.Person p ON p.PersonId = app.ApplicantPersonId " +
+            "JOIN core.SchoolYear sy ON sy.SchoolId = app.SchoolId AND sy.SchoolYearId = app.SchoolYearId " +
+            "JOIN academic.GradeLevel gl ON gl.SchoolId = app.SchoolId AND gl.GradeLevelId = app.DesiredGradeLevelId " +
+            where +
+            "ORDER BY app.SubmittedAtUtc DESC " +
+            "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY; " +
+            "SELECT COUNT(*) AS total FROM admissions.Application app " + where + ";";
+
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (n, t, v) in ps)
+            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v });
+
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var records = new List<Dictionary<string, object?>>();
+        while (await r.ReadAsync(ct))
+        {
+            records.Add(new Dictionary<string, object?>
+            {
+                ["id"] = r.GetGuid(0),
+                ["applicationNumber"] = r.GetString(1),
+                ["applicantPersonId"] = r.GetGuid(2),
+                ["applicantName"] = r.GetString(3),
+                ["phone"] = r.IsDBNull(4) ? null : r.GetString(4),
+                ["email"] = r.IsDBNull(5) ? null : r.GetString(5),
+                ["dateOfBirth"] = r.IsDBNull(6) ? null : DateOnly.FromDateTime(r.GetDateTime(6)),
+                ["schoolYearId"] = r.GetGuid(7),
+                ["schoolYearName"] = r.GetString(8),
+                ["desiredGradeLevelId"] = r.GetGuid(9),
+                ["gradeLevelName"] = r.GetString(10),
+                ["status"] = r.GetString(11),
+                ["submittedAt"] = r.GetDateTime(12)
+            });
+        }
+
+        var total = 0;
+        if (await r.NextResultAsync(ct) && await r.ReadAsync(ct))
+            total = r.GetInt32(0);
+
+        return new { records, total, offset, limit };
+    }
+
+    public async Task<object> GetApplication(AccountSession a, Guid school, Guid id, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await Scope(c, null, a, schoolId, "admissions.read", ct);
+
+        var appRows = await QueryRows(
+            c, null,
+            "SELECT app.ApplicationId AS id, app.ApplicationNumber AS applicationNumber, " +
+            "app.ApplicantPersonId AS applicantPersonId, CONCAT(p.GivenName, N' ', p.FamilyName) AS applicantName, " +
+            "p.GivenName AS givenName, p.FamilyName AS familyName, p.MiddleName AS middleName, " +
+            "p.PrimaryPhone AS phone, p.PrimaryEmail AS email, p.DateOfBirth AS dateOfBirth, " +
+            "app.SchoolYearId AS schoolYearId, sy.Name AS schoolYearName, " +
+            "app.DesiredGradeLevelId AS desiredGradeLevelId, gl.Name AS gradeLevelName, " +
+            "app.Status AS status, app.SubmittedAtUtc AS submittedAt " +
+            "FROM admissions.Application app " +
+            "JOIN people.Person p ON p.PersonId = app.ApplicantPersonId " +
+            "JOIN core.SchoolYear sy ON sy.SchoolId = app.SchoolId AND sy.SchoolYearId = app.SchoolYearId " +
+            "JOIN academic.GradeLevel gl ON gl.SchoolId = app.SchoolId AND gl.GradeLevelId = app.DesiredGradeLevelId " +
+            "WHERE app.SchoolId = @s AND app.ApplicationId = @id;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, id));
+
+        if (appRows.Count == 0)
+            throw new OperationProblem(404, "طلب القبول غير موجود.");
+
+        var decisions = await QueryRows(
+            c, null,
+            "SELECT d.ApplicationDecisionId AS id, d.Decision AS decision, d.Reason AS reason, " +
+            "d.OccurredAtUtc AS occurredAt, CONCAT(p.GivenName, N' ', p.FamilyName) AS decidedByName " +
+            "FROM admissions.ApplicationDecision d " +
+            "JOIN security.UserAccount u ON u.UserId = d.ActorUserId " +
+            "JOIN people.Person p ON p.PersonId = u.PersonId " +
+            "WHERE d.SchoolId = @s AND d.ApplicationId = @id " +
+            "ORDER BY d.OccurredAtUtc DESC;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, id));
+
+        return new
+        {
+            application = appRows[0],
+            decisions
+        };
+    }
+
+    public async Task<object> CreateApplication(AccountSession a, Guid school, CreateApplicationInput x, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        Text(x.ApplicationNumber, 80, "رقم طلب القبول");
+
+        if (x.InitialStatus is not ("draft" or "submitted"))
+            throw new OperationProblem(400, "الحالة الأولية لطلب القبول يجب أن تكون draft أو submitted.");
+
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "admissions.manage", ct);
+
+        Guid personId;
+        if (x.ExistingPersonId.HasValue)
+        {
+            personId = x.ExistingPersonId.Value;
+            var pExists = await QueryRows(
+                c, t,
+                "SELECT 1 FROM people.Person WHERE PersonId = @p;",
+                ct,
+                ("@p", SqlDbType.UniqueIdentifier, personId));
+
+            if (pExists.Count == 0)
+                throw new OperationProblem(404, "ملف الشخص المحدد غير موجود.");
+        }
+        else if (x.NewApplicant != null)
+        {
+            personId = Guid.NewGuid();
+            Text(x.NewApplicant.GivenName, 100, "الاسم الأول");
+            Text(x.NewApplicant.FamilyName, 100, "اسم العائلة");
+
+            await ExecCommand(
+                c, t,
+                "INSERT people.Person (PersonId, GivenName, MiddleName, FamilyName, DateOfBirth, PrimaryEmail, PrimaryPhone, PreferredCulture) " +
+                "VALUES (@id, @given, @mid, @fam, @dob, @email, @phone, 'ar-JO');",
+                ct,
+                ("@id", SqlDbType.UniqueIdentifier, personId),
+                ("@given", SqlDbType.NVarChar, x.NewApplicant.GivenName.Trim()),
+                ("@mid", SqlDbType.NVarChar, (object?)x.NewApplicant.MiddleName?.Trim() ?? DBNull.Value),
+                ("@fam", SqlDbType.NVarChar, x.NewApplicant.FamilyName.Trim()),
+                ("@dob", SqlDbType.Date, x.NewApplicant.DateOfBirth.HasValue ? x.NewApplicant.DateOfBirth.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value),
+                ("@email", SqlDbType.NVarChar, (object?)x.NewApplicant.PrimaryEmail?.Trim() ?? DBNull.Value),
+                ("@phone", SqlDbType.NVarChar, (object?)x.NewApplicant.PrimaryPhone?.Trim() ?? DBNull.Value));
+        }
+        else
+        {
+            throw new OperationProblem(400, "يجب تحديد بيانات مقدم الطلب (شخص موجود أو إدخال بيانات طالب جديد).");
+        }
+
+        var appId = Guid.NewGuid();
+        await ExecCommand(
+            c, t,
+            "INSERT admissions.Application (ApplicationId, SchoolId, ApplicationNumber, ApplicantPersonId, SchoolYearId, DesiredGradeLevelId, Status, SubmittedAtUtc) " +
+            "VALUES (@id, @s, @num, @person, @yr, @grd, @st, SYSUTCDATETIME());",
+            ct,
+            ("@id", SqlDbType.UniqueIdentifier, appId),
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@num", SqlDbType.NVarChar, x.ApplicationNumber.Trim()),
+            ("@person", SqlDbType.UniqueIdentifier, personId),
+            ("@yr", SqlDbType.UniqueIdentifier, x.SchoolYearId),
+            ("@grd", SqlDbType.UniqueIdentifier, x.DesiredGradeLevelId),
+            ("@st", SqlDbType.VarChar, x.InitialStatus));
+
+        await Audit(c, t, a, schoolId, scope.Org, "admissions.application.created", "admissions.Application", appId, new { x.ApplicationNumber, personId }, ct);
+        await t.CommitAsync(ct);
+
+        return new { id = appId, applicationNumber = x.ApplicationNumber, status = x.InitialStatus };
+    }
+
+    public async Task<object> DecideApplication(AccountSession a, Guid school, Guid id, ApplicationDecisionInput x, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        if (x.Decision is not ("under_review" or "waitlisted" or "accepted" or "rejected" or "withdrawn"))
+            throw new OperationProblem(400, "قرار القبول غير صالح (under_review / waitlisted / accepted / rejected / withdrawn).");
+
+        if (x.Decision is "rejected" or "waitlisted" && string.IsNullOrWhiteSpace(x.Reason))
+            throw new OperationProblem(400, "يجب توثيق سبب القرار عند الرفض أو الإدراج في قائمة الانتظار.");
+
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "admissions.manage", ct);
+
+        // Verify application exists and lock it
+        var appRows = await QueryRows(
+            c, t,
+            "SELECT ApplicationId, Status FROM admissions.Application WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND ApplicationId = @id;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, id));
+
+        if (appRows.Count == 0)
+            throw new OperationProblem(404, "طلب القبول غير موجود.");
+
+        var currentStatus = (string)appRows[0]["Status"]!;
+        if (currentStatus is "enrolled" or "withdrawn")
+            throw new OperationProblem(400, "لا يمكن اتخاذ قرار على طلب مسجل نهائياً أو مسحوب.");
+
+        var decId = Guid.NewGuid();
+        // Insert ApplicationDecision (trigger TR_ApplicationDecision_Workflow will automatically update Application.Status)
+        await ExecCommand(
+            c, t,
+            "INSERT admissions.ApplicationDecision (ApplicationDecisionId, SchoolId, ApplicationId, ActorUserId, Decision, Reason, OccurredAtUtc) " +
+            "VALUES (@id, @s, @appId, @u, @dec, @reason, SYSUTCDATETIME());",
+            ct,
+            ("@id", SqlDbType.UniqueIdentifier, decId),
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@appId", SqlDbType.UniqueIdentifier, id),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id),
+            ("@dec", SqlDbType.VarChar, x.Decision),
+            ("@reason", SqlDbType.NVarChar, (object?)x.Reason?.Trim() ?? DBNull.Value));
+
+        await Audit(c, t, a, schoolId, scope.Org, "admissions.decision.recorded", "admissions.ApplicationDecision", decId, new { applicationId = id, decision = x.Decision }, ct);
+        await t.CommitAsync(ct);
+
+        return new { id = decId, applicationId = id, status = x.Decision };
+    }
+
+    // =========================================================================
+    // 3. Visitor Log (سجل زوار المدرسة والاستقبال)
+    // =========================================================================
+
+    public async Task<object> GetVisitors(
+        AccountSession a,
+        Guid school,
+        DateOnly? date,
+        Guid? hostEmployeeId,
+        int offset = 0,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await Scope(c, null, a, schoolId, "visitors.read", ct);
+
+        var where = "WHERE vl.SchoolId = @s ";
+        var ps = new List<(string, SqlDbType, object)>
+        {
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@lim", SqlDbType.Int, Math.Clamp(limit, 1, 100)),
+            ("@off", SqlDbType.Int, Math.Max(0, offset))
+        };
+
+        if (date.HasValue)
+        {
+            where += "AND CAST(vl.ArrivedAtUtc AS date) = @dt ";
+            ps.Add(("@dt", SqlDbType.Date, date.Value.ToDateTime(TimeOnly.MinValue)));
+        }
+
+        if (hostEmployeeId.HasValue)
+        {
+            where += "AND vl.HostEmployeeId = @host ";
+            ps.Add(("@host", SqlDbType.UniqueIdentifier, hostEmployeeId.Value));
+        }
+
+        var sql =
+            "SELECT vl.VisitorLogId AS id, vl.VisitorName AS visitorName, vl.Purpose AS purpose, " +
+            "vl.HostEmployeeId AS hostEmployeeId, CONCAT(p.GivenName, N' ', p.FamilyName) AS hostEmployeeName, " +
+            "vl.ArrivedAtUtc AS arrivedAt, vl.DepartedAtUtc AS departedAt, " +
+            "CONCAT(recP.GivenName, N' ', recP.FamilyName) AS recordedByName " +
+            "FROM operations.VisitorLog vl " +
+            "JOIN people.EmployeeProfile emp ON emp.SchoolId = vl.SchoolId AND emp.EmployeeId = vl.HostEmployeeId " +
+            "JOIN people.Person p ON p.PersonId = emp.PersonId " +
+            "JOIN security.UserAccount u ON u.UserId = vl.RecordedByUserId " +
+            "JOIN people.Person recP ON recP.PersonId = u.PersonId " +
+            where +
+            "ORDER BY vl.ArrivedAtUtc DESC " +
+            "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY; " +
+            "SELECT COUNT(*) AS total FROM operations.VisitorLog vl " + where + ";";
+
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (n, t, v) in ps)
+            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v });
+
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var records = new List<Dictionary<string, object?>>();
+        while (await r.ReadAsync(ct))
+        {
+            records.Add(new Dictionary<string, object?>
+            {
+                ["id"] = r.GetGuid(0),
+                ["visitorName"] = r.GetString(1),
+                ["purpose"] = r.GetString(2),
+                ["hostEmployeeId"] = r.GetGuid(3),
+                ["hostEmployeeName"] = r.GetString(4),
+                ["arrivedAt"] = r.GetDateTime(5),
+                ["departedAt"] = r.IsDBNull(6) ? null : r.GetDateTime(6),
+                ["recordedByName"] = r.GetString(7)
+            });
+        }
+
+        var total = 0;
+        if (await r.NextResultAsync(ct) && await r.ReadAsync(ct))
+            total = r.GetInt32(0);
+
+        return new { records, total, offset, limit };
+    }
+
+    public async Task<object> LogVisitorArrival(AccountSession a, Guid school, VisitorArrivalInput x, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        Text(x.VisitorName, 200, "اسم الزائر");
+        Text(x.Purpose, 1000, "سبب الزيارة");
+
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "visitors.manage", ct);
+
+        // Verify host employee exists and is active
+        var hostRows = await QueryRows(
+            c, t,
+            "SELECT 1 FROM people.EmployeeProfile WHERE SchoolId = @s AND EmployeeId = @host AND EmploymentStatus = 'active';",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@host", SqlDbType.UniqueIdentifier, x.HostEmployeeId));
+
+        if (hostRows.Count == 0)
+            throw new OperationProblem(404, "الموظف المضيف غير موجود أو غير نشط في هذه المدرسة.");
+
+        var logId = Guid.NewGuid();
+        var arrivedAt = x.ArrivedAtUtc ?? DateTime.UtcNow;
+
+        await ExecCommand(
+            c, t,
+            "INSERT operations.VisitorLog (VisitorLogId, SchoolId, VisitorName, Purpose, HostEmployeeId, ArrivedAtUtc, RecordedByUserId) " +
+            "VALUES (@id, @s, @name, @purp, @host, @arr, @u);",
+            ct,
+            ("@id", SqlDbType.UniqueIdentifier, logId),
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@name", SqlDbType.NVarChar, x.VisitorName.Trim()),
+            ("@purp", SqlDbType.NVarChar, x.Purpose.Trim()),
+            ("@host", SqlDbType.UniqueIdentifier, x.HostEmployeeId),
+            ("@arr", SqlDbType.DateTime2, arrivedAt),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id));
+
+        await Audit(c, t, a, schoolId, scope.Org, "visitor.arrived", "operations.VisitorLog", logId, new { x.VisitorName, x.HostEmployeeId }, ct);
+        await t.CommitAsync(ct);
+
+        return new { id = logId, visitorName = x.VisitorName, arrivedAt };
+    }
+
+    public async Task<object> LogVisitorDeparture(AccountSession a, Guid school, Guid visitorLogId, VisitorDepartureInput x, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "visitors.manage", ct);
+
+        var logRows = await QueryRows(
+            c, t,
+            "SELECT VisitorLogId, ArrivedAtUtc, DepartedAtUtc FROM operations.VisitorLog WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND VisitorLogId = @id;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, visitorLogId));
+
+        if (logRows.Count == 0)
+            throw new OperationProblem(404, "سجل الزيارة غير موجود.");
+
+        var arrivedAt = (DateTime)logRows[0]["ArrivedAtUtc"]!;
+        var departedAt = x.DepartedAtUtc ?? DateTime.UtcNow;
+
+        if (departedAt < arrivedAt)
+            throw new OperationProblem(400, "وقت المغادرة لا يمكن أن يسبق وقت الوصول.");
+
+        await ExecCommand(
+            c, t,
+            "UPDATE operations.VisitorLog SET DepartedAtUtc = @dep WHERE SchoolId = @s AND VisitorLogId = @id;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, visitorLogId),
+            ("@dep", SqlDbType.DateTime2, departedAt));
+
+        await Audit(c, t, a, schoolId, scope.Org, "visitor.departed", "operations.VisitorLog", visitorLogId, new { departedAt }, ct);
+        await t.CommitAsync(ct);
+
+        return new { id = visitorLogId, departedAt };
+    }
+}

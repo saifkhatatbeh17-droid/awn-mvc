@@ -1,0 +1,35 @@
+.gradebook-table-wrap{scrollbar-gutter:stable}
+#view-grades,#view-grade-approvals,#view-grade-reopening{scroll-margin-top:90px}
+.gradebook-table-wrap{overflow-x:auto;max-width:100%}
+.gradebook-table{width:100%;border-collapse:collapse;min-width:640px;font-size:.9rem}
+.gradebook-table caption{text-align:start;padding:.75rem;font-weight:700}
+.gradebook-table th,.gradebook-table td{padding:.85rem;border:1px solid #e2e8f0;text-align:start}
+.gradebook-table thead{background:#f8fafc}
+.gradebook-table th small{display:block;margin-top:.35rem}
+.gradebook-table input{min-width:75px;max-width:110px}
+.gradebook-table [data-total]{font-weight:800}
+.gradebook-filter{max-width:850px}
+.gradebook-note{margin:1rem 0}
+.gradebook-steps{display:flex;flex-wrap:wrap;gap:.6rem;list-style:decimal inside;color:#64748b}
+.gradebook-steps li{padding:.6rem;background:#f1f5f9;border-radius:8px}
+.gradebook-history summary{cursor:pointer;font-weight:700;padding:.75rem 0}
+.gradebook-history li{border-inline-start:2px solid #cbd5e1;padding:.5rem 1rem;margin-block:.5rem}
+.gradebook-history small{display:block}
+.gradebook-history p{margin-top:.5rem}
+.gradebook-table select{min-width:160px}
+.policy-grades{border:1px solid #e2e8f0;border-radius:10px;padding:1rem;display:grid;gap:1rem}
+.policy-grades legend{font-weight:700;padding-inline:.5rem}
+.policy-grade-options{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.75rem}
+.assignment-workspace .policy-grade-options label,.assignment-workspace .policy-active{display:flex;align-items:center;gap:.5rem}
+.assignment-workspace .policy-grade-options input,.assignment-workspace .policy-active input{width:20px;height:20px;min-width:20px}
+.policy-grades button{margin-inline-start:.75rem;font-size:.8rem}
+.policy-components{display:grid;gap:.75rem}
+.policy-component{display:grid;grid-template-columns:minmax(160px,2fr) 1fr 1fr auto;gap:.75rem;align-items:end;border:1px solid #e2e8f0;padding:1rem;border-radius:10px}
+.gradebook-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:640px){.policy-component,.gradebook-filters{grid-template-columns:1fr}.policy-grades button{margin: .5rem 0}}
+.assignment-badge[data-state=published]{background:#dcfce7;color:#166534}
+.assignment-badge[data-state=submitted],.assignment-badge[data-state=reviewed]{background:#eff6ff;color:#1e40af}
+@media print{#gradebook-workspace .assignment-toolbar button,#gradebook-workspace .gradebook-filter,#gradebook-workspace form textarea,#gradebook-workspace .assignment-actions{display:none}.gradebook-table{min-width:0}}
+.grade-certificate{max-width:900px;margin:1rem auto;padding:clamp(1rem,4vw,2.5rem);border:2px solid #8a1538;border-radius:16px;background:#fff;color:#1d2939}.grade-certificate-stamp{display:block;margin-bottom:1.5rem;padding:.7rem;text-align:center;border:1px solid #eadbe1;border-radius:8px;background:#fbf6f8;color:#8a1538}.grade-certificate header{text-align:center;padding:1rem;border-bottom:1px solid #e4e7ec}.grade-certificate header span{font-weight:700;color:#8a1538}.grade-certificate header h2{font-size:2rem;margin:.8rem 0 .3rem}.grade-certificate dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:1.2rem 0}.grade-certificate dl div{padding:10px;border-radius:8px;background:#f7f8fa}.grade-certificate dt{color:#667085}.grade-certificate dd{margin:.3rem 0 0;font-weight:700}.grade-certificate-table{overflow-x:auto}.grade-certificate-verification{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:1.5rem;padding:1rem;border-top:1px dashed #cfd5dd}.grade-certificate-verification>div:first-child{display:grid;gap:.4rem}.grade-certificate-verification bdi{font-weight:700;overflow-wrap:anywhere}.grade-certificate-verification p{color:#667085}.grade-certificate-qr{width:150px;height:150px;flex:0 0 150px;display:grid;place-items:center}.grade-certificate-qr svg{width:100%;height:100%}.grade-certificate .assignment-actions{justify-content:flex-end}
+@media print{body.grade-certificate-print *{visibility:hidden!important}body.grade-certificate-print .grade-certificate,body.grade-certificate-print .grade-certificate *{visibility:visible!important}body.grade-certificate-print .grade-certificate{position:absolute;inset:0 auto auto 0;width:100%;max-width:none;margin:0;border-radius:0}.grade-certificate .assignment-actions{display:none!important}}
+@media(max-width:600px){.grade-certificate dl{grid-template-columns:1fr}.grade-certificate-verification{align-items:flex-start;flex-direction:column}}

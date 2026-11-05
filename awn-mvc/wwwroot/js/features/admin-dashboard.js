@@ -1,0 +1,792 @@
+﻿import "./term-plan.js";
+import "./session-contexts.js?v=operations-20261101";
+import "./school-workflows.js?v=operations-20261101";
+import "./timetable.js?v=timetable-20261101";
+import "./schedule-view.js?v=timetable-20261101";
+import "./school-links.js?v=links-20261101";
+import "./enrollments.js?v=enrollments-20261101";
+import "./people-management.js?v=people-20261101";
+import "../services/admin-service.js?v=academic-20261101";
+import "./school-administration.js?v=academic-20261101";
+import "./openemis-exchange.js";
+
+await AwnSession.ready;
+if (
+  !(AwnSession.current()?.role === "platform_owner"
+    ? AwnSession.requireRole("platform_owner")
+    : AwnSession.requireRole("admin"))
+)
+  throw new Error("ADMIN_ROLE_REQUIRED");
+const session = AwnSession.current();
+const connectedMode = Boolean(window.AWN_CONFIG?.apiBaseUrl) && !window.AWN_CONFIG?.demoMode;
+
+const dialog = document.querySelector("[data-user-dialog]");
+const form = document.querySelector("[data-user-form]");
+const errors = document.querySelector("[data-admin-error]");
+const status = document.querySelector("[data-admin-status]");
+const adminService = window.AdminService;
+const roleLabels = adminService.roleLabels;
+const actionLabels = {
+  "password.set": "تغيير كلمة المرور",
+  create: "إنشاء حساب",
+  update: "تعديل بيانات",
+  activate: "تفعيل حساب",
+  deactivate: "إيقاف حساب",
+};
+for (const [key, title] of Object.entries({
+  years: "سنة دراسية",
+  terms: "فصل دراسي",
+  stages: "مرحلة",
+  grades: "صف",
+  classes: "شعبة",
+  subjects: "مبحث",
+}))
+  for (const [action, label] of [
+    ["create", "إنشاء"],
+    ["update", "تعديل"],
+    ["archive", "أرشفة"],
+  ])
+    actionLabels["academic." + key + "." + action] = label + " " + title;
+for (const [key, title] of Object.entries({
+  students: "ملف طالب",
+  employees: "ملف موظف",
+  guardians: "ملف ولي أمر",
+}))
+  for (const [action, label] of [
+    ["create", "إنشاء"],
+    ["update", "تعديل"],
+    ["archive", "أرشفة"],
+  ])
+    actionLabels["people." + key + "." + action] = label + " " + title;
+Object.assign(actionLabels, {
+  "enrollments.create": "تسجيل طالب",
+  "enrollments.update": "تعديل تسجيل",
+  "enrollments.withdrawn": "انسحاب طالب",
+  "enrollments.completed": "إكمال تسجيل",
+  "enrollments.cancelled": "إلغاء تسجيل",
+  "enrollments.transfer.out": "نقل من شعبة",
+  "enrollments.transfer.in": "نقل إلى شعبة",
+});
+Object.assign(actionLabels, {
+  "links.guardians.create": "ربط ولي أمر",
+  "links.guardians.update": "تعديل صلاحيات المتابعة",
+  "links.guardians.revoked": "سحب رابط ولي أمر",
+  "links.guardians.expired": "إنهاء رابط ولي أمر",
+  "links.teaching.create": "إسناد معلم",
+  "links.teaching.update": "تعديل حالة إسناد",
+});
+for (const [key, title] of Object.entries({ periods: "وقت حصة", rooms: "قاعة", lessons: "حصة دراسية" }))
+  for (const [action, label] of [
+    ["create", "إنشاء"],
+    ["update", "تعديل"],
+  ])
+    actionLabels["timetable." + key + "." + action] = label + " " + title;
+Object.assign(actionLabels, {
+  "attendance.draft": "حفظ مسودة الحضور",
+  "attendance.submit": "إرسال كشف الحضور",
+  "attendance.lock": "قفل كشف الحضور",
+  "attendance.reopen": "إعادة فتح كشف الحضور",
+  "attendance.staff.save": "تسجيل دوام موظف",
+  "files.upload": "رفع مرفق خاص",
+  "files.delete": "حذف مرفق غير مرتبط",
+  "plans.create": "إنشاء خطة",
+  "plans.version": "حفظ نسخة خطة",
+  "plans.submit": "إرسال خطة للمراجعة",
+  "plans.approved": "اعتماد خطة",
+  "plans.returned": "إعادة خطة للتعديل",
+  "plans.archive": "أرشفة خطة",
+  "plans.progress": "تحديث تقدم المنهج",
+  "leave.create": "طلب إجازة",
+  "leave.approved": "اعتماد إجازة",
+  "leave.rejected": "رفض إجازة",
+  "leave.cancelled": "إلغاء إجازة",
+  "leave.withdrawn": "سحب طلب إجازة",
+  "leave.balance.create": "ضبط رصيد إجازة",
+  "leave.balance.update": "تعديل رصيد إجازة",
+  "cover.create": "تكليف حصة تغطية",
+  "cover.cancel": "إلغاء حصة تغطية",
+  "supervision.rubric.create": "إنشاء نسخة معيار تقييم",
+  "supervision.visit.create": "جدولة زيارة إشرافية",
+  "supervision.visit.save": "حفظ تقييم زيارة",
+  "supervision.visit.complete": "إكمال وقفل زيارة",
+  "supervision.visit.cancel": "إلغاء زيارة",
+  "supervision.visit.correct": "إنشاء سجل تصحيح زيارة",
+  "supervision.scope.create": "إسناد نطاق إشراف",
+  "supervision.scope.revoke": "سحب نطاق إشراف",
+  "access.grant": "إسناد دور إضافي",
+  "access.revoke": "سحب إسناد دور",
+  "access.basics": "تعديل بيانات حساب متعدد الأدوار",
+});
+let users = [];
+let query = "";
+let roleFilter = "all";
+let statusFilter = "all";
+let organizationFilter = "all";
+let auditQuery = "";
+let auditActionFilter = "all";
+let editingUserId = null;
+let userDialogBusy = false;
+let userDialogOpening = false;
+function requestUserDialogClose() {
+  if (userDialogBusy) return false;
+  if (window.AwnUnsavedDrafts && !AwnUnsavedDrafts.confirmLeave(form)) return false;
+  dialog.close();
+  return true;
+}
+let accountOptions = null;
+
+function escapeHtml(value) {
+  return AwnUtils.escapeHtml(value);
+}
+function showError(message) {
+  errors.textContent = message;
+  errors.hidden = false;
+}
+function clearError() {
+  errors.textContent = "";
+  errors.hidden = true;
+}
+function roleName(role) {
+  return roleLabels[role] || "غير معروف";
+}
+function isMissingOrganization(value) {
+  const organization = String(value || "").trim();
+  return !organization || organization.toLocaleLowerCase("ar") === "غير محدد";
+}
+function userCell(user) {
+  const initial = escapeHtml((user.name || user.username || "؟").trim().charAt(0));
+  return (
+    '<span class="admin-user-cell__avatar" aria-hidden="true">' +
+    initial +
+    "</span><span><strong>" +
+    escapeHtml(user.name) +
+    "</strong><small>" +
+    escapeHtml(user.id) +
+    "</small></span>"
+  );
+}
+function filteredUsers() {
+  const search = query.trim().toLocaleLowerCase("ar");
+  return users.filter((user) => {
+    const searchable = [user.name, user.username, user.organization].join(" ").toLocaleLowerCase("ar");
+    const stateMatches =
+      statusFilter === "all" ||
+      (statusFilter === "inactive" ? user.isActive === false : user.isActive !== false);
+    const organizationMatches =
+      organizationFilter === "all" ||
+      (organizationFilter === "__missing__"
+        ? isMissingOrganization(user.organization)
+        : user.organization === organizationFilter);
+    return (
+      (roleFilter === "all" || user.role === roleFilter) &&
+      stateMatches &&
+      organizationMatches &&
+      (!search || searchable.includes(search))
+    );
+  });
+}
+function renderOrganizationOptions() {
+  const select = document.querySelector("[data-organization-filter]");
+  const organizations = Array.from(
+    new Set(
+      users
+        .map((user) => String(user.organization || "").trim())
+        .filter((value) => value && value !== "غير محدد"),
+    ),
+  ).sort((a, b) => a.localeCompare(b, "ar"));
+  select.innerHTML =
+    '<option value="all">كل الجهات</option><option value="__missing__">بلا جهة مسجلة</option>' +
+    organizations
+      .map(
+        (organization) =>
+          '<option value="' + escapeHtml(organization) + '">' + escapeHtml(organization) + "</option>",
+      )
+      .join("");
+  if (
+    organizationFilter !== "all" &&
+    organizationFilter !== "__missing__" &&
+    !organizations.includes(organizationFilter)
+  )
+    organizationFilter = "all";
+  select.value = organizationFilter;
+}
+function renderSummary() {
+  const active = users.filter((user) => user.isActive !== false).length;
+  const inactive = users.length - active;
+  const educators = users.filter((user) => ["teacher", "principal", "supervisor"].includes(user.role)).length;
+  const organizations = new Set(
+    users
+      .map((user) => String(user.organization || "").trim())
+      .filter((value) => value && value !== "غير محدد"),
+  ).size;
+  const missing = users.filter(
+    (user) =>
+      isMissingOrganization(user.organization) &&
+      (!connectedMode || !["admin", "platform_owner"].includes(user.role)),
+  ).length;
+  document.querySelector('[data-stat="total"]').textContent = users.length;
+  document.querySelector('[data-stat="active"]').textContent = active;
+  document.querySelector('[data-stat="inactive"]').textContent = inactive;
+  document.querySelector('[data-stat="educators"]').textContent = educators;
+  document.querySelector('[data-stat="organizations"]').textContent = organizations;
+  document.querySelector("[data-quality-missing]").textContent = missing;
+  document.querySelector("[data-quality-message]").textContent = missing
+    ? "حسابات بلا جهة مسجلة"
+    : connectedMode
+      ? "نطاقات الحسابات متوافقة مع أدوارها"
+      : "كل الحسابات مرتبطة بجهة";
+  document.querySelector("[data-quality-state]").textContent = missing ? "تحتاج مراجعة" : "مكتملة";
+  const total = Math.max(users.length, 1);
+  document.querySelector("[data-role-summary]").innerHTML = Object.entries(roleLabels)
+    .map(([role, label]) => {
+      const count = users.filter((user) => user.role === role).length;
+      return (
+        '<div class="admin-role-row"><span class="admin-role-row__label">' +
+        escapeHtml(label) +
+        '</span><progress class="admin-role-row__progress" max="100" value="' +
+        Math.round((count / total) * 100) +
+        '" aria-label="' +
+        escapeHtml(label) +
+        ": " +
+        count +
+        '"></progress><strong class="admin-role-row__count">' +
+        count +
+        "</strong></div>"
+      );
+    })
+    .join("");
+  document.querySelector("[data-recent-users]").innerHTML =
+    users
+      .slice(0, 5)
+      .map(
+        (user) =>
+          '<tr><td><span class="admin-user-cell">' +
+          userCell(user) +
+          '</span></td><td dir="ltr">' +
+          escapeHtml(user.username) +
+          "</td><td>" +
+          escapeHtml(roleName(user.role)) +
+          '</td><td><span class="admin-badge ' +
+          (user.isActive === false ? "admin-badge--inactive" : "admin-badge--active") +
+          '">' +
+          (user.isActive === false ? "موقوف" : "نشط") +
+          "</span></td></tr>",
+      )
+      .join("") || '<tr><td colspan="4">لا توجد حسابات.</td></tr>';
+}
+function renderUsers() {
+  renderOrganizationOptions();
+  const items = filteredUsers();
+  document.querySelector("[data-user-count]").textContent = items.length + " من " + users.length;
+  document.querySelector("[data-users-empty]").hidden = items.length > 0;
+  document.querySelector("[data-users-body]").innerHTML = items
+    .map((user) => {
+      const active = user.isActive !== false;
+      return (
+        '<tr><td><span class="admin-user-cell">' +
+        userCell(user) +
+        '</span></td><td dir="ltr">' +
+        escapeHtml(user.username) +
+        "</td><td>" +
+        escapeHtml(roleName(user.role)) +
+        "</td><td>" +
+        escapeHtml(user.organization || "غير محدد") +
+        '</td><td><span class="admin-badge ' +
+        (active ? "admin-badge--active" : "admin-badge--inactive") +
+        '">' +
+        (active ? "نشط" : "موقوف") +
+        '</span></td><td><div class="admin-user-actions"><button class="admin-table-action" type="button" data-user-action="edit" data-user-id="' +
+        escapeHtml(user.id) +
+        '">تعديل</button><button class="admin-table-action" type="button" data-user-action="toggle" data-user-id="' +
+        escapeHtml(user.id) +
+        '" aria-label="' +
+        (active ? "إيقاف" : "تفعيل") +
+        " حساب " +
+        escapeHtml(user.name) +
+        '">' +
+        (active ? "إيقاف" : "تفعيل") +
+        "</button></div></td></tr>"
+      );
+    })
+    .join("");
+  if (connectedMode)
+    document.querySelectorAll("[data-user-action]").forEach((button) => {
+      const user = users.find((entry) => String(entry.id) === button.dataset.userId);
+      button.disabled =
+        !user?.canEdit || (button.dataset.userAction === "toggle" && String(user.id) === String(session.id));
+    });
+}
+function dateText(value) {
+  return AwnUtils.formatDate(value, { dateStyle: "short", timeStyle: "short" });
+}
+async function filteredAuditEvents() {
+  const res = await adminService.listAuditEvents();
+  if (res?.success === false) throw new Error(res.message || "تعذر تحميل سجل التدقيق");
+  const rawList = res?.data || (Array.isArray(res) ? res : []);
+  return rawList.filter((item) => {
+    const search = auditQuery.trim().toLocaleLowerCase("ar");
+    const text = [item.actor, item.targetName, item.targetUsername, item.detail, actionLabels[item.action]]
+      .join(" ")
+      .toLocaleLowerCase("ar");
+    return (
+      (auditActionFilter === "all" || item.action === auditActionFilter) && (!search || text.includes(search))
+    );
+  });
+}
+function auditRow(item, includeActor) {
+  const cells = [
+    "<td>" + escapeHtml(dateText(item.createdAt)) + "</td>",
+    includeActor ? "<td>" + escapeHtml(item.actor || "—") + "</td>" : "",
+    '<td><span class="admin-event-label">' +
+      escapeHtml(actionLabels[item.action] || "نشاط إداري") +
+      "</span></td>",
+    "<td><strong>" +
+      escapeHtml(item.targetName || "—") +
+      '</strong><small class="admin-table-subtext" dir="ltr">' +
+      escapeHtml(item.targetUsername || "") +
+      "</small></td>",
+  ];
+  if (includeActor) cells.push("<td>" + escapeHtml(item.detail || "—") + "</td>");
+  return "<tr>" + cells.join("") + "</tr>";
+}
+async function renderRecentAudit() {
+  const demoMode = window.AWN_CONFIG?.demoMode === true && !window.AWN_CONFIG?.apiBaseUrl;
+  let items = [];
+  if (demoMode || connectedMode) {
+    const res = await adminService.listAuditEvents();
+    if (res?.success === false) throw new Error(res.message || "تعذر تحميل سجل التدقيق");
+    const rawList = res?.data || (Array.isArray(res) ? res : []);
+    items = rawList.slice(0, 5);
+  }
+  document.querySelector("[data-recent-activity-note]").textContent = demoMode
+    ? "تغييرات محلية تجريبية في هذا المتصفح."
+    : "إجراءات موثقة في سجل الخادم.";
+  document.querySelector("[data-recent-activity]").innerHTML =
+    items.map((item) => auditRow(item, false)).join("") ||
+    '<tr><td colspan="3">' + "لا توجد نشاطات مسجلة بعد." + "</td></tr>";
+}
+async function renderAudit() {
+  const demoMode = window.AWN_CONFIG?.demoMode === true && !window.AWN_CONFIG?.apiBaseUrl;
+  document.querySelector("[data-audit-boundary]").hidden = !demoMode;
+  document.querySelector("[data-audit-unavailable]").hidden = demoMode || connectedMode;
+  document.querySelector("[data-audit-controls]").hidden = !(demoMode || connectedMode);
+  document.querySelector("[data-audit-table-wrap]").hidden = !(demoMode || connectedMode);
+  if (!demoMode && !connectedMode) {
+    document.querySelector("[data-audit-empty]").hidden = true;
+    document.querySelector("[data-audit-count]").textContent = "";
+    return;
+  }
+  const items = await filteredAuditEvents();
+  document.querySelector("[data-audit-count]").textContent = items.length + " نشاط";
+  document.querySelector("[data-audit-empty]").hidden = items.length > 0;
+  document.querySelector("[data-audit-body]").innerHTML = items.map((item) => auditRow(item, true)).join("");
+}
+function setView(view) {
+  if (connectedMode && ["data-exchange", "grade-reopening", "grading-policies"].includes(view)) {
+    status.textContent = "هذه الخدمة لم تُفعّل للحسابات الحقيقية بعد. يمكنك حاليًا مراجعة الحسابات وملخصها.";
+    closeSidebar();
+    return;
+  }
+  const titles = {
+    workflows: ["إسنادات الأدوار للمدارس", "إسناد الأدوار وسحبها؛ أعمال الأقسام ضمن مساحات عملها."],
+    timetable: ["الجداول الدراسية", "أوقات الحصص والقاعات والحصص المنشورة ومنع التعارضات."],
+    "school-links": ["روابط الأسرة وإسناد المعلمين", "صلاحيات متابعة الأبناء وإسنادات التدريس الفعلية."],
+    enrollments: ["تسجيل الطلاب بالشعب", "تسجيل الطلاب ونقلهم وإغلاق التسجيل مع حفظ التاريخ."],
+    people: ["ملفات الأشخاص", "ملفات الطلاب والمعلمين والموظفين وأولياء الأمور المرتبطة بالمدرسة."],
+    overview: ["نظرة عامة", "متابعة الحسابات وجودة البيانات والأنشطة الإدارية."],
+    users: ["إدارة المستخدمين", "بحث وتصفية وتحرير سجلات الحسابات."],
+    "school-management": [
+      "إدارة المدارس والتشغيل",
+      "الهيكل الأكاديمي والإسنادات والخدمات التشغيلية وإدارة المؤسسات.",
+    ],
+    "data-exchange": ["استيراد وتصدير OpenEMIS", "رفع ملفات CSV ومعاينة الأعمدة والأخطاء وتنزيل النتائج."],
+    activity: ["سجل النشاط", "مراجعة تغييرات الإدارة وتصديرها."],
+    system: ["حالة الربط", "إعدادات تشغيل الواجهة والخدمات المرتبطة."],
+    "grade-reopening": ["طلبات فتح قفل النتائج", "مراجعة الطلبات وتسجيل مبررات السماح بالتعديل أو رفضه."],
+    "grading-policies": ["أنظمة التقييم", "مخططات رقمية ووصفية حسب الصف والمبحث والبرنامج."],
+  };
+  if (!titles[view]) return;
+  status.textContent = "";
+  document.querySelectorAll("[data-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.panel !== view;
+  });
+  document.querySelectorAll(".admin-nav__item[data-view]").forEach((button) => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("is-active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  document.querySelector("[data-page-title]").textContent = titles[view][0];
+  document.querySelector("[data-page-description]").textContent = titles[view][1];
+  if (view === "workflows") window.AwnSchoolWorkflows?.renderAdmin();
+  if (view === "timetable") window.AwnTimetable?.render();
+  if (view === "school-links") window.AwnSchoolLinks?.render();
+  if (view === "enrollments") window.AwnEnrollments?.render();
+  if (view === "people") window.AwnPeople?.render();
+  if (view === "activity") renderAudit().catch((error) => showError(error.message));
+  if (view === "school-management") window.AwnSchoolAdmin?.render();
+  if (view === "data-exchange") window.AwnOpenEMIS?.render();
+  AwnUI.enhance();
+  closeSidebar();
+}
+function closeSidebar() {
+  if (window.AwnSidebar) return window.AwnSidebar.close();
+  document.querySelector("#admin-sidebar").classList.remove("is-open");
+  document.querySelector("[data-sidebar-toggle]").setAttribute("aria-expanded", "false");
+  document.querySelector("[data-sidebar-toggle]").setAttribute("aria-label", "فتح القائمة");
+  document.querySelector("[data-sidebar-close]").hidden = true;
+}
+function openSidebar() {
+  if (window.AwnSidebar) return window.AwnSidebar.open();
+  document.querySelector("#admin-sidebar").classList.add("is-open");
+  document.querySelector("[data-sidebar-toggle]").setAttribute("aria-expanded", "true");
+  document.querySelector("[data-sidebar-toggle]").setAttribute("aria-label", "إغلاق القائمة");
+  document.querySelector("[data-sidebar-close]").hidden = false;
+}
+async function refreshUsers() {
+  clearError();
+  try {
+    const res = await adminService.listUsers();
+    if (res?.success === false) throw new Error(res.message || "تعذر تحميل الحسابات");
+    users = res?.success ? res.data : Array.isArray(res) ? res : [];
+    renderSummary();
+    renderUsers();
+    await renderRecentAudit();
+    await renderAudit();
+  } catch (error) {
+    showError("تعذر تحميل المستخدمين. تحقق من إعداد خدمة الإدارة ثم أعد المحاولة.");
+    console.error("Admin users load failed", error);
+  }
+}
+function downloadCsv(filename, rows) {
+  return AwnUtils.downloadCsv(filename, rows);
+}
+function exportUsers() {
+  const rows = [["الاسم", "اسم الدخول", "الدور", "الجهة", "الحالة"]];
+  filteredUsers().forEach((user) =>
+    rows.push([
+      user.name,
+      user.username,
+      roleName(user.role),
+      user.organization || "غير محدد",
+      user.isActive === false ? "موقوف" : "نشط",
+    ]),
+  );
+  downloadCsv("awn-users.csv", rows);
+}
+async function exportAudit() {
+  const rows = [
+    [
+      "التاريخ والوقت",
+      "منفذ الإجراء",
+      "الإجراء",
+      connectedMode ? "السجل" : "الحساب",
+      connectedMode ? "الرمز أو اسم الدخول" : "اسم الدخول",
+      "التفاصيل",
+    ],
+  ];
+  (await filteredAuditEvents()).forEach((item) =>
+    rows.push([
+      dateText(item.createdAt),
+      item.actor,
+      actionLabels[item.action] || "نشاط إداري",
+      item.targetName,
+      item.targetUsername,
+      item.detail,
+    ]),
+  );
+  downloadCsv("awn-admin-activity.csv", rows);
+}
+async function openUserDialog(user) {
+  if (userDialogBusy || userDialogOpening) return;
+  if (dialog.open && !requestUserDialogClose()) return;
+  userDialogOpening = true;
+  try {
+  editingUserId = user ? user.id : null;
+  form.reset();
+  document.querySelector("[data-form-error]").hidden = true;
+  document.querySelector("[data-dialog-title]").textContent = user ? "تعديل بيانات الحساب" : "إضافة مستخدم";
+  document.querySelector("[data-save-user]").textContent = user ? "حفظ التعديلات" : "حفظ المستخدم";
+  document.querySelector("[data-dialog-notice]").textContent =
+    window.AWN_CONFIG?.demoMode === true
+      ? "تُحفظ التغييرات محليًا لهذا العرض. لا تُنشأ كلمة مرور أو حساب دخول حقيقي."
+      : "سيُرسل التعديل إلى خدمة الإدارة. يجب أن يتحقق الخادم من الصلاحيات ويسجل العملية.";
+  if (user) {
+    form.elements.namedItem("name").value = user.name || "";
+    form.elements.namedItem("username").value = user.username || "";
+    form.elements.namedItem("role").value = user.role || "";
+    form.elements.namedItem("organization").value = user.organization || "";
+  }
+  if (connectedMode) {
+    try {
+      accountOptions ??= await AwnHttp.data("/api/admin/users/options");
+      if (!accountOptions.canManage) {
+        status.textContent = "إدارة الحسابات متاحة حاليًا لمدير المنظومة فقط.";
+        return;
+      }
+      const scope = form.elements.namedItem("scope");
+      scope.innerHTML = accountOptions.scopes
+        .map(
+          (entry) =>
+            '<option value="' + escapeHtml(entry.value) + '">' + escapeHtml(entry.label) + "</option>",
+        )
+        .join("");
+      scope.value = user?.scope || "global";
+      const syncOrganization = () => {
+        form.elements.namedItem("organization").value = scope.selectedOptions[0]?.textContent || "";
+      };
+      const syncRoleScope = () => {
+        const role = form.elements.namedItem("role").value;
+        const prefix =
+          role === "admin" ? "global" : role === "organization_owner" ? "org:" : role ? "school:" : null;
+        for (const option of scope.options)
+          option.disabled =
+            !prefix || !(prefix === "global" ? option.value === "global" : option.value.startsWith(prefix));
+        if (!scope.selectedOptions.length || scope.selectedOptions[0].disabled)
+          scope.value = [...scope.options].find((o) => !o.disabled)?.value || "";
+        syncOrganization();
+      };
+      form.elements.namedItem("role").onchange = syncRoleScope;
+      syncRoleScope();
+      scope.onchange = syncOrganization;
+      syncOrganization();
+      form.elements.namedItem("revision").value = user?.revision || "";
+      form.elements.namedItem("grantId").value = user?.grantId || "";
+      document.querySelector("[data-dialog-notice]").textContent = user
+        ? "سيُحفظ التعديل في قاعدة البيانات مع سجل تدقيق."
+        : "سيُنشأ حساب حقيقي بكلمة المرور الأولية المعتمدة. الأدوار المدرسية تتطلب اختيار مدرسة مسجلة.";
+    } catch (error) {
+      showError(error.message || "تعذر تحميل نطاقات الحسابات.");
+      return;
+    }
+  }
+  dialog.showModal();
+  form.elements.namedItem("name").focus();
+  } finally {
+    userDialogOpening = false;
+  }
+}
+function initializeConfiguration() {
+  const config = window.AWN_CONFIG || { apiBaseUrl: "", demoMode: false };
+  const demoMode = config.demoMode === true && !config.apiBaseUrl;
+  const apiConfigured = Boolean(config.apiBaseUrl);
+  document.querySelectorAll("[data-admin-name]").forEach((element) => {
+    element.textContent = session.name || "آدمن النظام";
+  });
+  document.querySelector("[data-current-date]").textContent = AwnUtils.formatDate(new Date().toISOString(), {
+    dateStyle: "full",
+  });
+  document.querySelector("[data-mode-label]").textContent = demoMode
+    ? "وضع تجريبي"
+    : apiConfigured
+      ? "وضع الربط"
+      : "تهيئة مطلوبة";
+  document.querySelector("[data-api-state]").textContent = apiConfigured
+    ? "عنوان API مضبوط"
+    : demoMode
+      ? "تجريبي"
+      : "غير مضبوط";
+  document.querySelector("[data-api-heading]").textContent = apiConfigured
+    ? "عنوان خدمة API مضبوط"
+    : demoMode
+      ? "الواجهة تعمل في وضع تجريبي"
+      : "خدمة API غير مهيأة";
+  document.querySelector("[data-api-description]").textContent = apiConfigured
+    ? "تم ضبط العنوان؛ لم يُجرَ فحص اتصال بالخادم."
+    : demoMode
+      ? "البيانات محلية وغير معتمدة كسجلات رسمية."
+      : "لا يمكن تحميل بيانات الإدارة حتى ضبط عنوان API.";
+  document.querySelector("[data-system-mode]").textContent = demoMode
+    ? "تجريبي — تخزين محلي"
+    : apiConfigured
+      ? "ربط — الوظائف غير الموصولة معطّلة"
+      : "الإنتاج — الخادم غير مهيأ";
+  document.querySelector("[data-system-api]").textContent = config.apiBaseUrl || "غير مضبوط";
+  document.querySelector("[data-system-users]").textContent = apiConfigured
+    ? "API: /api/admin/users"
+    : demoMode
+      ? "سجلات عرض تجريبية"
+      : "غير متاح — يلزم ربط API";
+  document.querySelector("[data-system-audit]").textContent = demoMode
+    ? "محلي تجريبي — غير رسمي"
+    : apiConfigured
+      ? "غير مربوط — يلزم حفظه والتحقق منه على الخادم"
+      : "غير متاح";
+}
+document.addEventListener("click", async (event) => {
+  const target = event.target;
+  const viewButton = target.closest("[data-view]");
+  if (viewButton) return setView(viewButton.dataset.view);
+  if (target.closest("[data-go-users]")) return setView("users");
+  if (target.closest("[data-filter-missing-org]")) {
+    organizationFilter = "__missing__";
+    document.querySelector("[data-organization-filter]").value = organizationFilter;
+    setView("users");
+    renderUsers();
+    return;
+  }
+  if (target.closest("[data-sidebar-toggle]"))
+    return document.querySelector("#admin-sidebar").classList.contains("is-open")
+      ? closeSidebar()
+      : openSidebar();
+  if (target.closest("[data-sidebar-close]")) return closeSidebar();
+  if (target.closest("[data-admin-logout]")) return;
+  if (target.closest("[data-dialog-close]")) return requestUserDialogClose();
+  if (target.closest("[data-add-user]")) return openUserDialog(null);
+  if (target.closest("[data-export-users]")) return exportUsers();
+  if (target.closest("[data-export-audit]")) return exportAudit();
+  const action = target.closest("[data-user-action]");
+
+  if (!action) return;
+  const user = users.find((item) => String(item.id) === action.dataset.userId);
+  if (!user) return;
+  if (action.dataset.userAction === "edit") return openUserDialog(user);
+  if (action.dataset.userAction === "toggle") {
+    const nextIsActive = user.isActive === false;
+    if (!nextIsActive && user.username === session.username) {
+      showError("لا يمكن إيقاف الحساب المستخدم حاليًا.");
+      return;
+    }
+    if (!nextIsActive && !window.confirm("سيُوقف هذا الحساب ولن يستطيع الوصول. هل تريد المتابعة؟")) return;
+    action.disabled = true;
+    try {
+      AwnUtils.unwrap(await adminService.setUserStatus(user.id, nextIsActive, user.revision));
+      status.textContent = nextIsActive ? "تم تفعيل الحساب." : "تم إيقاف الحساب.";
+      await refreshUsers();
+    } catch (error) {
+      showError("تعذر تحديث الحساب. لم يتم تأكيد التغيير من الخدمة.");
+      console.error("Admin status update failed", error);
+    } finally {
+      action.disabled = false;
+    }
+  }
+});
+
+document.querySelector("[data-user-search]").addEventListener("input", (event) => {
+  query = event.target.value;
+  renderUsers();
+});
+document.querySelector("[data-role-filter]").addEventListener("change", (event) => {
+  roleFilter = event.target.value;
+  renderUsers();
+});
+document.querySelector("[data-status-filter]").addEventListener("change", (event) => {
+  statusFilter = event.target.value;
+  renderUsers();
+});
+document.querySelector("[data-organization-filter]").addEventListener("change", (event) => {
+  organizationFilter = event.target.value;
+  renderUsers();
+});
+document.querySelector("[data-audit-search]").addEventListener("input", (event) => {
+  auditQuery = event.target.value;
+  renderAudit();
+});
+document.querySelector("[data-audit-action-filter]").addEventListener("change", (event) => {
+  auditActionFilter = event.target.value;
+  renderAudit();
+});
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (userDialogBusy || !form.reportValidity()) return;
+  const formError = document.querySelector("[data-form-error]");
+  formError.hidden = true;
+  const values = Object.fromEntries(new FormData(form).entries());
+  const save = document.querySelector("[data-save-user]");
+  const controls = [...form.querySelectorAll("input, select, textarea, button")].map(control => [control, control.disabled]);
+  userDialogBusy = true;
+  dialog.setAttribute("aria-busy", "true");
+  controls.forEach(([control]) => { control.disabled = true; });
+  try {
+    if (editingUserId) {
+      AwnUtils.unwrap(await adminService.updateUser(editingUserId, values));
+      status.textContent = "تم حفظ تعديلات الحساب.";
+    } else {
+      AwnUtils.unwrap(await adminService.createUser(values));
+      status.textContent =
+        window.AWN_CONFIG?.demoMode === true
+          ? "أضيف سجل المستخدم إلى بيانات العرض."
+          : "أُرسل طلب إنشاء المستخدم إلى خدمة الإدارة.";
+    }
+    window.AwnUnsavedDrafts?.markClean(form);
+    dialog.close();
+    await refreshUsers();
+  } catch (error) {
+    formError.textContent =
+      error.message === "ADMIN_USERNAME_EXISTS"
+        ? "اسم الدخول مستخدم بالفعل."
+        : error.message === "ADMIN_USER_VALIDATION_FAILED"
+          ? "تحقق من الاسم واسم الدخول والدور والجهة."
+          : connectedMode
+            ? error.message || "تعذر حفظ الحساب."
+            : "تعذر حفظ الحساب. تحقق من خدمة الإدارة.";
+    formError.hidden = false;
+  } finally {
+    controls.forEach(([control, wasDisabled]) => { control.disabled = wasDisabled; });
+    userDialogBusy = false;
+    dialog.removeAttribute("aria-busy");
+  }
+});
+dialog.addEventListener("click", (event) => {
+  if (event.target === dialog) requestUserDialogClose();
+});
+dialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  requestUserDialogClose();
+});
+
+dialog.addEventListener("close", () => {
+  editingUserId = null;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.querySelector("#admin-sidebar").classList.contains("is-open"))
+    closeSidebar();
+});
+initializeConfiguration();
+await refreshUsers();
+
+if (connectedMode) {
+  try {
+    accountOptions = await AwnHttp.data("/api/admin/users/options");
+  } catch {
+    accountOptions = { canManage: false, scopes: [] };
+  }
+  document.querySelector("[data-add-user]").disabled = !accountOptions.canManage;
+  if (!errors.textContent) {
+    document.querySelector("[data-api-state]").textContent = "متصل";
+    document.querySelector("[data-api-heading]").textContent = "الحسابات محمّلة من قاعدة البيانات";
+    document.querySelector("[data-api-description]").textContent =
+      "الدخول وقراءة الحسابات مرتبطان بالخادم. بقية الخدمات تُفعّل بالتتابع.";
+  }
+  document.querySelector("[data-system-mode]").textContent = "ربط حقيقي — إدارة الحسابات";
+}
+
+if (AWN_CONFIG.demoMode) window.AwnPeople?.mount();
+
+if (AWN_CONFIG.demoMode) window.AwnEnrollments?.mount();
+
+if (AWN_CONFIG.demoMode) window.AwnSchoolLinks?.mount();
+
+if (AWN_CONFIG.demoMode) window.AwnTimetable?.mount();
+
+window.AwnSchoolWorkflows?.mountAdmin();
+
+if (!AWN_CONFIG.demoMode) {
+  for (const id of ["school-management", "data-exchange", "grade-reopening", "grading-policies"]) {
+    document.querySelectorAll(`[data-view="${id}"],[data-panel="${id}"]`).forEach((n) => (n.hidden = true));
+  }
+}
+
+if (!AWN_CONFIG.demoMode) {
+  const options = Object.entries(AwnRoles.definitions);
+  for (const select of document.querySelectorAll('[name="role"],[data-role-filter]')) {
+    for (const [key, role] of options) {
+      if (select.name === "role" && key === "platform_owner") continue;
+      if (![...select.options].some((o) => o.value === key)) select.add(new Option(role.label, key));
+    }
+  }
+  const banner = document.querySelector('[data-panel="overview"]');
+  document
+    .querySelectorAll("[data-admin-role-label]")
+    .forEach((n) => (n.textContent = AwnRoles.definitions[AwnSession.current().role].label));
+}

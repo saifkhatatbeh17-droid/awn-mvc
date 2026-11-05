@@ -1,0 +1,9 @@
+{
+  "migrationVersion": 39,
+  "catalogSha256": "0ca6ee2da1169e793da034d7a2ad5aa38ca4d1f99ebab48ff5d74a75a4de6ee2",
+  "tables": 127,
+  "columns": 1050,
+  "foreignKeys": 289,
+  "verifiedAt": "2026-11-03T07:31:37.4925167+03:00",
+  "evidence": "Current original/restored catalog matches the independently installed 039 migration catalog; all original table data hashes match its restored backup."
+}

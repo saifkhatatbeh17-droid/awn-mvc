@@ -1,0 +1,26 @@
+.assignment-workspace{display:grid;gap:1rem;color:var(--text-primary,#1e293b)}
+.assignment-workspace [hidden]{display:none!important}
+.assignment-toolbar,.assignment-meta,.assignment-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;justify-content:space-between}
+.assignment-card,.assignment-editor{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:1.25rem;display:grid;gap:1rem;min-width:0}
+.assignment-card h3,.assignment-editor h3{font-weight:800;font-size:1.05rem;margin:0}
+.assignment-card p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+.assignment-workspace small,.assignment-muted{color:#64748b;font-size:.85rem}
+.assignment-workspace button,.assignment-link{border:1px solid #cbd5e1;padding:.6rem 1rem;border-radius:9px;font-weight:700;background:#fff;cursor:pointer;min-height:44px}
+.assignment-workspace .assignment-primary{background:#8a1538;color:white;border-color:#8a1538}
+.assignment-workspace button:disabled{opacity:.55;cursor:wait}
+.assignment-workspace :focus-visible{outline:3px solid #1b365d;outline-offset:3px}
+.assignment-workspace label{display:grid;gap:.45rem;font-weight:700;font-size:.9rem}
+.assignment-workspace input,.assignment-workspace textarea,.assignment-workspace select{border:1px solid #cbd5e1;border-radius:9px;padding:.7rem;width:100%;min-width:0;background:white;color:#1e293b;font:inherit}
+.assignment-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.assignment-wide{grid-column:1/-1}
+.assignment-badge{background:#f1f5f9;border-radius:99px;padding:.35rem .8rem;font-size:.8rem;font-weight:700}
+.assignment-badge[data-state=graded]{background:#dcfce7;color:#166534}
+.assignment-badge[data-state=returned]{background:#fff7ed;color:#9a3412}
+.assignment-feedback{background:#f8fafc;border-inline-start:3px solid #8a1538;padding:1rem;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.assignment-notice{padding:1rem;border-radius:10px;background:#f8fafc;line-height:1.8}
+.assignment-status{white-space:pre-wrap;min-height:1.8rem;line-height:1.8;outline:none}
+.assignment-status:empty{display:none}
+.assignment-status[data-error=true]{color:#b91c1c}
+.assignment-attachment{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+.assignment-preview{max-height:220px;max-width:100%;object-fit:contain;border-radius:8px}
+@media(max-width:640px){.assignment-form-grid{grid-template-columns:1fr}.assignment-card,.assignment-editor{padding:1rem}.assignment-actions{justify-content:flex-start}}

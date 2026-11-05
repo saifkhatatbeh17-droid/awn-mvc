@@ -1,0 +1,153 @@
+/* Operations uses the same AwnShell, sidebar and header as the role dashboards. */
+.ops-layout main {
+  min-width: 0;
+}
+.ops-nav-group {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px;
+}
+.ops-nav-group h2 {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  margin: 16px 14px 6px;
+}
+.ops-layout h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  margin-block: 4px 16px;
+}
+.ops-active-role {
+  display: inline-block;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+.ops-portal-label {
+  font-size: 12px;
+  color: var(--color-brand);
+  margin: 0 0 6px;
+}
+[data-ops-description] {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.9;
+  margin: 0 0 24px;
+}
+[data-ops-status]:empty {
+  display: none;
+}
+.ops-service-group {
+  margin-block: 24px;
+}
+.ops-service-group > h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 16px;
+}
+.ops-layout [data-panel="overview"] > h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.ops-service-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  transition:
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+.ops-service-card:hover {
+  border-color: var(--color-brand);
+  box-shadow: var(--shadow-sm);
+}
+.ops-service-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-size: 24px;
+}
+.ops-service-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.ops-service-card p {
+  flex: 1;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+.ops-service-card button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  margin-top: 6px;
+}
+.ops-pending {
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-brand);
+  background: var(--color-surface);
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.ops-layout .awn-context-switch {
+  min-width: 0;
+}
+.ops-layout .awn-context-switch select {
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .ops-layout .awn-header {
+    flex-wrap: wrap;
+    margin-bottom: var(--space-2, 8px);
+  }
+  .ops-layout h1 {
+    font-size: 20px;
+    margin-block: 2px 6px;
+  }
+  [data-ops-description] {
+    margin-bottom: var(--space-3, 12px);
+  }
+  .ops-layout .awn-context-switch {
+    flex-basis: 100%;
+  }
+  .ops-active-role {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    padding: 4px 10px;
+    margin-bottom: 6px;
+  }
+}
+.ops-ltr-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+}
+@media print {
+  .awn-dashboard .ops-layout {
+    margin: 0 !important;
+  }
+  [data-ops-description],
+  .ops-active-role {
+    color: var(--color-text, black);
+  }
+  .ops-service-card {
+    break-inside: avoid;
+  }
+}

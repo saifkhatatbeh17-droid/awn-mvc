@@ -1,0 +1,14 @@
+.ops-record{padding:1rem 0;border-bottom:1px solid #e2e8f0;display:grid;gap:.75rem}
+.ops-record p,.ops-snapshot p,.ops-comments blockquote{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+.ops-snapshot{display:grid;gap:1rem;max-height:480px;overflow:auto;padding:1rem;border:1px solid #e2e8f0;border-radius:10px}
+.ops-snapshot h4{font-weight:700;color:#8a1538}.ops-snapshot section{border-bottom:1px solid #f1f5f9;padding-bottom:.75rem}
+.ops-comments{display:grid;gap:.75rem}.ops-comments blockquote{max-height:160px;overflow:auto;padding:.75rem;background:white;border-radius:6px;margin-block:.5rem}
+.ops-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.ops-stats>div{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:1.25rem;display:grid;gap:.5rem}.ops-stats strong{font-size:1.8rem;color:#8a1538}
+.ops-rubric{display:grid;gap:.75rem}.ops-audiences{display:flex;flex-wrap:wrap;gap:1rem;padding:.75rem;border:1px solid #e2e8f0;border-radius:8px}
+.assignment-workspace .ops-check,.assignment-workspace .ops-audiences label{display:flex;align-items:center;gap:.5rem;line-height:1.8}
+.assignment-workspace .ops-check input,.assignment-workspace .ops-audiences input{width:20px;min-width:20px;height:20px}
+.ops-plan-widget{margin-block:1rem}.ops-record progress{width:100%;height:16px;accent-color:#8a1538}
+[data-ops-page]{scroll-margin-top:90px}
+@media(max-width:700px){.ops-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.ops-stats{grid-template-columns:1fr}}

@@ -1,0 +1,906 @@
+/* HR & Payroll Workspace - Awn MVC */
+(() => {
+  const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
+  const numFmt = (v) => Number(v ?? 0).toLocaleString("ar-JO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dateStr = (v) => v ? new Date(v).toLocaleDateString("ar-JO", { year: "numeric", month: "short", day: "numeric" }) : "—";
+
+  const runStatusLabels = {
+    draft: "مسودة",
+    calculated: "محتسب آلياً",
+    submitted: "مقدم للاعتماد",
+    approved: "معتمد رسمياً",
+    paid: "مصروف ومحوّل",
+    cancelled: "ملغى"
+  };
+
+  const contractStatusLabels = {
+    draft: "مسودة",
+    active: "سارٍ ونشط",
+    expired: "منتهٍ",
+    terminated: "مفسوخ",
+    archived: "مؤرشف"
+  };
+
+  const contractTypeLabels = {
+    full_time: "دوام كامل",
+    part_time: "دوام جزئي",
+    fixed_term: "عقد محدد المدة",
+    temporary: "مؤقت"
+  };
+
+  // Helper to show nonblocking notifications
+  function showFeedback(host, msg, kind = "info") {
+    if (window.AwnUI && typeof window.AwnUI.notify === "function") {
+      window.AwnUI.notify(host, msg, kind);
+    }
+  }
+
+  // Helper to safely ask for confirmation via dialog
+  async function confirmModal(title, body, confirmLabel = "تأكيد", danger = false) {
+    if (window.AwnUI && typeof window.AwnUI.confirm === "function") {
+      return await window.AwnUI.confirm({ title, body, confirmLabel, danger });
+    }
+    return true;
+  }
+
+  // =========================================================================
+  // 1. Mount Payroll Runs (مسيرات الرواتب)
+  // =========================================================================
+  async function mountPayroll(host, { school, role }) {
+    if (!host) return;
+    const base = `/api/payroll/${school}`;
+    host.innerHTML = `
+      <div class="payroll-workspace">
+        <div class="payroll-card">
+          <p role="status" class="payroll-msg" data-kind="loading">جارٍ تحميل مسيرات الرواتب…</p>
+        </div>
+      </div>
+    `;
+
+    let runs = [];
+    let activeFilter = "";
+
+    async function loadData() {
+      try {
+        let url = `${base}/runs?limit=50`;
+        if (activeFilter) url += `&status=${encodeURIComponent(activeFilter)}`;
+        const res = await AwnHttp.data(url);
+        runs = res.records || [];
+      } catch (err) {
+        host.innerHTML = `
+          <div class="payroll-workspace">
+            <div class="payroll-card">
+              <p class="payroll-msg" data-kind="error" role="alert">تعذر تحميل مسيرات الرواتب: ${esc(err.message)}</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      render();
+    }
+
+    function render() {
+      const canManage = ["payroll_officer", "admin", "principal"].includes(role);
+      const isApprover = ["principal", "admin"].includes(role);
+
+      host.innerHTML = `
+        <div class="payroll-workspace">
+          <div class="payroll-card">
+            <div class="payroll-header-row">
+              <div class="payroll-title-col">
+                <h2 class="payroll-title">مسيرات وكشوف الرواتب الشهرية</h2>
+                <p class="payroll-subtitle">احتساب الرواتب والبدلات والاستقطاعات مع تطبيق مبدأ فصل المُعِد عن المُعتمد (Maker-Checker).</p>
+              </div>
+              <div class="payroll-actions-row">
+                <label for="payroll-filter-status" class="sr-only">تصفية مسيرات الرواتب بحسب الحالة</label>
+                <select id="payroll-filter-status" class="payroll-select" data-filter-status>
+                  <option value="" ${activeFilter === "" ? "selected" : ""}>جميع الحالات</option>
+                  <option value="draft" ${activeFilter === "draft" ? "selected" : ""}>المسودات</option>
+                  <option value="calculated" ${activeFilter === "calculated" ? "selected" : ""}>المحتسبة</option>
+                  <option value="submitted" ${activeFilter === "submitted" ? "selected" : ""}>قيد الاعتماد</option>
+                  <option value="approved" ${activeFilter === "approved" ? "selected" : ""}>المعتمدة</option>
+                  <option value="paid" ${activeFilter === "paid" ? "selected" : ""}>المصروفة</option>
+                </select>
+                ${canManage ? `<button type="button" class="awn-btn awn-btn--primary" data-action-toggle-create>+ إنشاء دورة رواتب جديدة</button>` : ""}
+              </div>
+            </div>
+          </div>
+
+          ${canManage ? `
+            <div class="payroll-card payroll-create-section is-hidden" data-create-section>
+              <h3>بدء دورة مسير رواتب جديدة</h3>
+              <form class="payroll-form" data-form-create-run>
+                <div class="payroll-form-grid">
+                  <div class="payroll-field">
+                    <label for="run-period-start">بداية الفترة المحاسبية <span aria-hidden="true">*</span></label>
+                    <input id="run-period-start" type="date" name="periodStart" required class="payroll-control">
+                  </div>
+                  <div class="payroll-field">
+                    <label for="run-period-end">نهاية الفترة المحاسبية <span aria-hidden="true">*</span></label>
+                    <input id="run-period-end" type="date" name="periodEnd" required class="payroll-control">
+                  </div>
+                  <div class="payroll-field">
+                    <label for="run-number">رقم الدورة / المسير <span aria-hidden="true">*</span></label>
+                    <input id="run-number" type="number" name="runNo" value="1" min="1" max="120" required class="payroll-control">
+                  </div>
+                  <div class="payroll-field">
+                    <label for="run-currency">العملة <span aria-hidden="true">*</span></label>
+                    <input id="run-currency" type="text" name="currencyCode" value="JOD" maxlength="3" required class="payroll-control payroll-input-uppercase">
+                  </div>
+                </div>
+                <div class="payroll-btn-group">
+                  <button type="submit" class="awn-btn awn-btn--primary" data-submit-btn>إنشاء المسير كمسودة</button>
+                  <button type="button" class="awn-btn awn-btn--secondary" data-action-cancel-create>إلغاء</button>
+                </div>
+                <p data-create-status role="status" class="payroll-msg"></p>
+              </form>
+            </div>
+          ` : ""}
+
+          <div class="payroll-card">
+            <h3>قائمة مسيرات الرواتب</h3>
+            ${runs.length === 0 ? `
+              <p class="payroll-subtitle">لا توجد مسيرات رواتب مسجلة مطابقة للمعايير.</p>
+            ` : `
+              <div class="payroll-table-wrap">
+                <table class="payroll-table">
+                  <caption class="sr-only">قائمة مسيرات الرواتب الشهرية</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">الفترة</th>
+                      <th scope="col">الدورة</th>
+                      <th scope="col">الحالة</th>
+                      <th scope="col">عدد الموظفين</th>
+                      <th scope="col">إجمالي الاستحقاق</th>
+                      <th scope="col">إجمالي الاستقطاع</th>
+                      <th scope="col">صافي الرواتب</th>
+                      <th scope="col">الاعتماد</th>
+                      <th scope="col">الإجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${runs.map(r => `
+                      <tr>
+                        <td><strong>${dateStr(r.periodStart)} — ${dateStr(r.periodEnd)}</strong></td>
+                        <td><span class="payroll-ltr-num">#${r.runNo}</span></td>
+                        <td><span class="status-pill status-${esc(r.status)}">${esc(runStatusLabels[r.status] || r.status)}</span></td>
+                        <td><span class="payroll-ltr-num">${r.employeeCount}</span> موظف</td>
+                        <td class="payroll-cell-earning"><span class="payroll-ltr-num">${numFmt(r.totalGross)}</span> ${esc(r.currencyCode)}</td>
+                        <td class="payroll-cell-deduction"><span class="payroll-ltr-num">${numFmt(r.totalDeduction)}</span> ${esc(r.currencyCode)}</td>
+                        <td class="payroll-cell-net"><span class="payroll-ltr-num">${numFmt(r.totalNet)}</span> ${esc(r.currencyCode)}</td>
+                        <td>${r.approvedByName ? `${esc(r.approvedByName)} (${dateStr(r.approvedAt)})` : "—"}</td>
+                        <td>
+                          <div class="payroll-row-actions">
+                            <button type="button" class="payroll-action-btn" data-action-view="${esc(r.id)}">التفاصيل والبنود</button>
+                            ${canManage && (r.status === "draft" || r.status === "calculated") ? `
+                              <button type="button" class="payroll-action-btn payroll-action-btn--primary" data-action-calc="${esc(r.id)}">احتساب آلي</button>
+                            ` : ""}
+                            ${canManage && r.status === "calculated" ? `
+                              <button type="button" class="payroll-action-btn payroll-action-btn--submit" data-action-submit="${esc(r.id)}">تقديم للاعتماد</button>
+                            ` : ""}
+                            ${isApprover && r.status === "submitted" ? `
+                              <button type="button" class="payroll-action-btn payroll-action-btn--approve" data-action-approve="${esc(r.id)}">اعتماد رسمي</button>
+                            ` : ""}
+                            ${isApprover && r.status === "approved" ? `
+                              <button type="button" class="payroll-action-btn payroll-action-btn--pay" data-action-pay="${esc(r.id)}">صرف الرواتب</button>
+                            ` : ""}
+                            ${canManage && (r.status === "draft" || r.status === "calculated" || r.status === "submitted") ? `
+                              <button type="button" class="payroll-action-btn payroll-action-btn--cancel" data-action-cancel="${esc(r.id)}">إلغاء</button>
+                            ` : ""}
+                          </div>
+                        </td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <div data-run-details-host></div>
+        </div>
+      `;
+
+      // Event Listeners
+      const filterSel = host.querySelector("[data-filter-status]");
+      if (filterSel) {
+        let previousFilter = activeFilter;
+        filterSel.addEventListener("change", () => {
+          if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host)) {
+            filterSel.value = previousFilter;
+            return;
+          }
+          previousFilter = filterSel.value;
+          activeFilter = filterSel.value;
+          loadData();
+        });
+      }
+
+      if (canManage) {
+        const toggleBtn = host.querySelector("[data-action-toggle-create]");
+        const createSec = host.querySelector("[data-create-section]");
+        const cancelBtn = host.querySelector("[data-action-cancel-create]");
+        const form = host.querySelector("[data-form-create-run]");
+
+        if (toggleBtn && createSec) {
+          toggleBtn.addEventListener("click", () => {
+            createSec.classList.toggle("is-hidden");
+          });
+        }
+        if (cancelBtn && createSec) {
+          cancelBtn.addEventListener("click", () => {
+            createSec.classList.add("is-hidden");
+          });
+        }
+        if (form) {
+          form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const statusMsg = form.querySelector("[data-create-status]");
+            const submitBtn = form.querySelector("[data-submit-btn]");
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.setAttribute("aria-busy", "true");
+            }
+            statusMsg.textContent = "جارٍ إنشاء دورة الرواتب…";
+            statusMsg.dataset.kind = "loading";
+
+            const fd = new FormData(form);
+            const payload = {
+              periodStart: fd.get("periodStart"),
+              periodEnd: fd.get("periodEnd"),
+              runNo: parseInt(fd.get("runNo"), 10),
+              currencyCode: fd.get("currencyCode").trim().toUpperCase()
+            };
+
+            try {
+              await AwnHttp.data(`${base}/runs`, {
+                method: "POST",
+                body: JSON.stringify(payload)
+              });
+              if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
+              statusMsg.textContent = "تم إنشاء دورة الرواتب بنجاح!";
+              statusMsg.dataset.kind = "success";
+              setTimeout(() => loadData(), 700);
+            } catch (err) {
+              statusMsg.textContent = "فشل إنشاء الدورة: " + err.message;
+              statusMsg.dataset.kind = "error";
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute("aria-busy");
+              }
+            }
+          });
+        }
+
+        host.querySelectorAll("[data-action-calc]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.actionCalc;
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            const originalText = btn.textContent;
+            btn.textContent = "جارٍ الاحتساب…";
+            try {
+              const res = await AwnHttp.data(`${base}/runs/${id}/calculate`, { method: "POST" });
+              showFeedback(host, `تم احتساب الرواتب بنجاح لـ ${res.linesCount} موظف!`, "success");
+              loadData();
+            } catch (err) {
+              showFeedback(host, "فشل احتساب الرواتب: " + err.message, "error");
+              btn.disabled = false;
+              btn.removeAttribute("aria-busy");
+              btn.textContent = originalText;
+            }
+          });
+        });
+
+        host.querySelectorAll("[data-action-submit]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.actionSubmit;
+            const confirmed = await confirmModal(
+              "تقديم المسير للاعتماد",
+              "هل أنت متأكد من تقديم هذا المسير للمدير للاعتماد الرسمي؟",
+              "تقديم للاعتماد"
+            );
+            if (!confirmed) return;
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            try {
+              await AwnHttp.data(`${base}/runs/${id}/decision`, {
+                method: "POST",
+                body: JSON.stringify({ action: "submit" })
+              });
+              showFeedback(host, "تم تقديم المسير للاعتماد بنجاح.", "success");
+              loadData();
+            } catch (err) {
+              showFeedback(host, "تعذر تقديم المسير: " + err.message, "error");
+              btn.disabled = false;
+              btn.removeAttribute("aria-busy");
+            }
+          });
+        });
+
+        host.querySelectorAll("[data-action-approve]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.actionApprove;
+            const confirmed = await confirmModal(
+              "الاعتماد الرسمي للمسير",
+              "هل تؤكد اعتماد هذا المسير رسمياً؟ سيتم تجميد البنود محاسبياً ولا يمكن التعديل بعدها.",
+              "اعتماد رسمي"
+            );
+            if (!confirmed) return;
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            try {
+              await AwnHttp.data(`${base}/runs/${id}/decision`, {
+                method: "POST",
+                body: JSON.stringify({ action: "approve" })
+              });
+              showFeedback(host, "تم اعتماد المسير رسمياً وتجميد البنود محاسبياً.", "success");
+              loadData();
+            } catch (err) {
+              showFeedback(host, "تعذر اعتماد المسير: " + err.message, "error");
+              btn.disabled = false;
+              btn.removeAttribute("aria-busy");
+            }
+          });
+        });
+
+        host.querySelectorAll("[data-action-pay]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.actionPay;
+            const confirmed = await confirmModal(
+              "صرف الرواتب وتحويل المستحقات",
+              "هل تؤكد صرف الرواتب وتحويل المستحقات للموظفين؟",
+              "صرف الرواتب"
+            );
+            if (!confirmed) return;
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            try {
+              await AwnHttp.data(`${base}/runs/${id}/decision`, {
+                method: "POST",
+                body: JSON.stringify({ action: "pay" })
+              });
+              showFeedback(host, "تم تحويل وصرف الرواتب بنجاح.", "success");
+              loadData();
+            } catch (err) {
+              showFeedback(host, "تعذر إتمام الصرف: " + err.message, "error");
+              btn.disabled = false;
+              btn.removeAttribute("aria-busy");
+            }
+          });
+        });
+
+        host.querySelectorAll("[data-action-cancel]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.actionCancel;
+            const confirmed = await confirmModal(
+              "إلغاء دورة الرواتب",
+              "هل أنت متأكد من رغبتك بإلغاء دورة الرواتب هذه؟",
+              "إلغاء الدورة",
+              true
+            );
+            if (!confirmed) return;
+            btn.disabled = true;
+            btn.setAttribute("aria-busy", "true");
+            try {
+              await AwnHttp.data(`${base}/runs/${id}/decision`, {
+                method: "POST",
+                body: JSON.stringify({ action: "cancel" })
+              });
+              showFeedback(host, "تم إلغاء دورة الرواتب.", "info");
+              loadData();
+            } catch (err) {
+              showFeedback(host, "تعذر إلغاء المسير: " + err.message, "error");
+              btn.disabled = false;
+              btn.removeAttribute("aria-busy");
+            }
+          });
+        });
+      }
+
+      host.querySelectorAll("[data-action-view]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.actionView;
+          await loadRunDetails(id);
+        });
+      });
+    }
+
+    async function loadRunDetails(id) {
+      const detailsHost = host.querySelector("[data-run-details-host]");
+      if (!detailsHost) return;
+      detailsHost.innerHTML = `
+        <div class="payroll-card payroll-details-card">
+          <p role="status" class="payroll-msg" data-kind="loading">جارٍ تحميل بنود المسير…</p>
+        </div>
+      `;
+      try {
+        const d = await AwnHttp.data(`${base}/runs/${id}`);
+        const run = d.run;
+        const lines = d.lines || [];
+
+        detailsHost.innerHTML = `
+          <div class="payroll-card payroll-details-card">
+            <div class="payroll-header-row">
+              <div>
+                <h3 class="payroll-title">تفاصيل مسير الرواتب #${run.runNo} (${dateStr(run.periodStart)} — ${dateStr(run.periodEnd)})</h3>
+                <p class="payroll-subtitle">الحالة: <span class="status-pill status-${esc(run.status)}">${esc(runStatusLabels[run.status] || run.status)}</span> | العملة: <span class="payroll-ltr-num">${esc(run.currencyCode)}</span></p>
+              </div>
+              <button type="button" class="awn-btn awn-btn--secondary" data-action-close-details>إغلاق التفاصيل</button>
+            </div>
+
+            ${lines.length === 0 ? `
+              <p class="payroll-subtitle">لا توجد بنود محتسبة في هذا المسير بعد. اضغط على "احتساب آلي" لاحتساب رواتب الموظفين.</p>
+            ` : `
+              <div class="payroll-table-wrap">
+                <table class="payroll-table">
+                  <caption class="sr-only">تفاصيل بنود مسير الرواتب</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">الرقم الوظيفي</th>
+                      <th scope="col">الموظف</th>
+                      <th scope="col">إجمالي الاستحقاق</th>
+                      <th scope="col">إجمالي الاستقطاع</th>
+                      <th scope="col">صافي الراتب</th>
+                      <th scope="col">تفاصيل البنود (Breakdown)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${lines.map(l => {
+                      let bkd = [];
+                      try { bkd = JSON.parse(l.breakdownJson); } catch (e) {}
+                      return `
+                        <tr>
+                          <td><span class="payroll-ltr-num">${esc(l.employeeNumber)}</span></td>
+                          <td><strong>${esc(l.employeeName)}</strong></td>
+                          <td class="payroll-cell-earning"><span class="payroll-ltr-num">${numFmt(l.grossAmount)}</span> ${esc(l.currencyCode)}</td>
+                          <td class="payroll-cell-deduction"><span class="payroll-ltr-num">${numFmt(l.deductionAmount)}</span> ${esc(l.currencyCode)}</td>
+                          <td class="payroll-cell-net"><span class="payroll-ltr-num">${numFmt(l.netAmount)}</span> ${esc(l.currencyCode)}</td>
+                          <td>
+                            ${bkd.map(b => `
+                              <span class="payroll-breakdown-tag ${b.type === 'earning' ? 'payroll-breakdown-earning' : 'payroll-breakdown-deduction'}">
+                                ${esc(b.name)}: ${b.type === 'earning' ? '+' : '-'}<span class="payroll-ltr-num">${numFmt(b.amount)}</span>
+                              </span>
+                            `).join("")}
+                          </td>
+                        </tr>
+                      `;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+
+        detailsHost.querySelector("[data-action-close-details]").addEventListener("click", () => {
+          detailsHost.innerHTML = "";
+        });
+
+        detailsHost.scrollIntoView({ behavior: (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
+      } catch (err) {
+        detailsHost.innerHTML = `
+          <div class="payroll-card payroll-details-card">
+            <p class="payroll-msg" data-kind="error" role="alert">تعذر عرض التفاصيل: ${esc(err.message)}</p>
+          </div>
+        `;
+      }
+    }
+
+    await loadData();
+  }
+
+  // =========================================================================
+  // 2. Mount Contracts & Salary Structure (عقود الكادر وبنود الراتب)
+  // =========================================================================
+  async function mountContracts(host, { school, role }) {
+    if (!host) return;
+    const base = `/api/payroll/${school}`;
+    host.innerHTML = `
+      <div class="payroll-workspace">
+        <div class="payroll-card">
+          <p role="status" class="payroll-msg" data-kind="loading">جارٍ تحميل عقود الموظفين وبنود الرواتب…</p>
+        </div>
+      </div>
+    `;
+
+    let activeTab = "contracts"; // "contracts" | "components" | "create_contract"
+    let contracts = [];
+    let components = [];
+    let editingContract = null;
+
+    async function loadData() {
+      try {
+        const [cRes, compRes] = await Promise.all([
+          AwnHttp.data(`${base}/contracts?limit=50`),
+          AwnHttp.data(`${base}/components`)
+        ]);
+        contracts = cRes.records || [];
+        components = compRes.records || [];
+      } catch (err) {
+        host.innerHTML = `
+          <div class="payroll-workspace">
+            <div class="payroll-card">
+              <p class="payroll-msg" data-kind="error" role="alert">تعذر تحميل بيانات العقود: ${esc(err.message)}</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      renderShell();
+    }
+
+    function renderShell() {
+      const canManage = ["hr_officer", "admin", "principal"].includes(role);
+
+      host.innerHTML = `
+        <div class="payroll-workspace">
+          <nav class="payroll-tabs" aria-label="أقسام عقود العمل وبنود الرواتب">
+            <button type="button" class="payroll-tab-btn ${activeTab === "contracts" ? "active" : ""}" data-tab="contracts" aria-pressed="${activeTab === "contracts" ? "true" : "false"}">سجل عقود العمل</button>
+            <button type="button" class="payroll-tab-btn ${activeTab === "components" ? "active" : ""}" data-tab="components" aria-pressed="${activeTab === "components" ? "true" : "false"}">دليل بنود الرواتب والبدلات</button>
+            ${canManage ? `<button type="button" class="payroll-tab-btn ${activeTab === "create_contract" ? "active" : ""}" data-tab="create_contract" aria-pressed="${activeTab === "create_contract" ? "true" : "false"}">+ توثيق عقد جديد</button>` : ""}
+          </nav>
+          <div data-tab-content></div>
+        </div>
+      `;
+
+      host.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host)) return;
+          if (btn.dataset.tab === "create_contract" && activeTab !== "create_contract") {
+            editingContract = null;
+          }
+          activeTab = btn.dataset.tab;
+          renderShell();
+          renderContent();
+        });
+      });
+
+      renderContent();
+    }
+
+    function renderContent() {
+      const container = host.querySelector("[data-tab-content]");
+      if (!container) return;
+      const canManage = ["hr_officer", "admin", "principal"].includes(role);
+
+      if (activeTab === "contracts") {
+        container.innerHTML = `
+          <div class="payroll-card">
+            <h3>عقود الكادر الإداري والتعليمي</h3>
+            ${contracts.length === 0 ? `
+              <p class="payroll-subtitle">لا توجد عقود مسجلة حالياً في المدرسة.</p>
+            ` : `
+              <div class="payroll-table-wrap">
+                <table class="payroll-table">
+                  <caption class="sr-only">قائمة عقود الكادر الإداري والتعليمي</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">رقم العقد</th>
+                      <th scope="col">الموظف</th>
+                      <th scope="col">الرقم الوظيفي</th>
+                      <th scope="col">نوع العقد</th>
+                      <th scope="col">تاريخ البداية</th>
+                      <th scope="col">تاريخ النهاية</th>
+                      <th scope="col">الحالة</th>
+                      ${canManage ? `<th scope="col">الإجراءات</th>` : ""}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${contracts.map(c => `
+                      <tr>
+                        <td><strong><span class="payroll-ltr-num">${esc(c.contractNumber)}</span></strong></td>
+                        <td>${esc(c.employeeName)}</td>
+                        <td><span class="payroll-ltr-num">${esc(c.employeeNumber)}</span></td>
+                        <td>${esc(contractTypeLabels[c.contractType] || c.contractType)}</td>
+                        <td>${dateStr(c.startDate)}</td>
+                        <td>${dateStr(c.endDate)}</td>
+                        <td><span class="status-pill status-${esc(c.status)}">${esc(contractStatusLabels[c.status] || c.status)}</span></td>
+                        ${canManage ? `
+                          <td>
+                            <button type="button" class="payroll-action-btn" data-action-edit-contract="${esc(c.id)}">تعديل</button>
+                          </td>
+                        ` : ""}
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+
+        if (canManage) {
+          container.querySelectorAll("[data-action-edit-contract]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const target = contracts.find(x => String(x.id) === String(btn.dataset.actionEditContract));
+              if (!target) return;
+              editingContract = target;
+              activeTab = "create_contract";
+              renderShell();
+            });
+          });
+        }
+      } else if (activeTab === "components") {
+        container.innerHTML = `
+          <div class="payroll-card">
+            <div class="payroll-header-row">
+              <h3 class="payroll-title">دليل بنود الرواتب والبدلات والاستقطاعات المعتمدة</h3>
+            </div>
+            <div class="payroll-table-wrap">
+              <table class="payroll-table">
+                <caption class="sr-only">دليل بنود الرواتب والبدلات والاستقطاعات المعتمدة</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">رمز البند</th>
+                    <th scope="col">اسم البند</th>
+                    <th scope="col">النوع</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${components.map(comp => `
+                    <tr>
+                      <td><code><span class="payroll-ltr-num">${esc(comp.code)}</span></code></td>
+                      <td><strong>${esc(comp.name)}</strong></td>
+                      <td>
+                        <span class="status-pill ${comp.componentType === 'earning' ? 'status-active' : 'status-cancelled'}">
+                          ${comp.componentType === 'earning' ? 'استحقاق (إضافة)' : 'استقطاع (خصم)'}
+                        </span>
+                      </td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (activeTab === "create_contract") {
+        const ec = editingContract;
+        const startVal = ec && ec.startDate ? String(ec.startDate).slice(0, 10) : "";
+        const endVal = ec && ec.endDate ? String(ec.endDate).slice(0, 10) : "";
+        container.innerHTML = `
+          <div class="payroll-card">
+            <h3>${ec ? `تعديل عقد العمل: ${esc(ec.contractNumber)}` : "توثيق عقد عمل جديد لموظف"}</h3>
+            <form class="payroll-form" data-form-contract>
+              <input type="hidden" name="id" value="${esc(ec?.id || "")}">
+              <input type="hidden" name="revision" value="${esc(ec?.revision || "")}">
+              <div class="payroll-form-grid">
+                <div class="payroll-field">
+                  <label for="contract-employee-id">معرف الموظف (UUID) <span aria-hidden="true">*</span></label>
+                  <input id="contract-employee-id" type="text" name="employeeId" value="${esc(ec?.employeeId || "")}" required placeholder="معرف EmployeeId" class="payroll-control">
+                </div>
+                <div class="payroll-field">
+                  <label for="contract-number">رقم العقد الرسمي <span aria-hidden="true">*</span></label>
+                  <input id="contract-number" type="text" name="contractNumber" value="${esc(ec?.contractNumber || "")}" required placeholder="مثال: CNT-2026-001" class="payroll-control">
+                </div>
+                <div class="payroll-field">
+                  <label for="contract-type">نوع العقد <span aria-hidden="true">*</span></label>
+                  <select id="contract-type" name="contractType" required class="payroll-control">
+                    <option value="full_time" ${ec?.contractType === "full_time" ? "selected" : ""}>دوام كامل (Full-Time)</option>
+                    <option value="part_time" ${ec?.contractType === "part_time" ? "selected" : ""}>دوام جزئي (Part-Time)</option>
+                    <option value="fixed_term" ${ec?.contractType === "fixed_term" ? "selected" : ""}>محدد المدة (Fixed-Term)</option>
+                    <option value="temporary" ${ec?.contractType === "temporary" ? "selected" : ""}>مؤقت (Temporary)</option>
+                  </select>
+                </div>
+                <div class="payroll-field">
+                  <label for="contract-status">الحالة <span aria-hidden="true">*</span></label>
+                  <select id="contract-status" name="status" required class="payroll-control">
+                    <option value="active" ${ec?.status === "active" ? "selected" : ""}>سارٍ ونشط</option>
+                    <option value="draft" ${ec?.status === "draft" ? "selected" : ""}>مسودة</option>
+                    <option value="expired" ${ec?.status === "expired" ? "selected" : ""}>منتهٍ</option>
+                    <option value="terminated" ${ec?.status === "terminated" ? "selected" : ""}>مفسوخ</option>
+                    <option value="archived" ${ec?.status === "archived" ? "selected" : ""}>مؤرشف</option>
+                  </select>
+                </div>
+                <div class="payroll-field">
+                  <label for="contract-start-date">تاريخ بداية العقد <span aria-hidden="true">*</span></label>
+                  <input id="contract-start-date" type="date" name="startDate" value="${esc(startVal)}" required class="payroll-control">
+                </div>
+                <div class="payroll-field">
+                  <label for="contract-end-date">تاريخ نهاية العقد (اختياري)</label>
+                  <input id="contract-end-date" type="date" name="endDate" value="${esc(endVal)}" class="payroll-control">
+                </div>
+              </div>
+              <div class="payroll-btn-group">
+                <button type="submit" class="awn-btn awn-btn--primary" data-submit-btn>${ec ? "حفظ تعديلات العقد" : "حفظ وتوثيق العقد"}</button>
+                <button type="reset" class="awn-btn awn-btn--secondary">إعادة تعيين</button>
+              </div>
+              <p data-contract-status role="status" class="payroll-msg"></p>
+            </form>
+          </div>
+        `;
+
+        const form = container.querySelector("[data-form-contract]");
+        if (form) {
+          form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const statusEl = form.querySelector("[data-contract-status]");
+            const submitBtn = form.querySelector("[data-submit-btn]");
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.setAttribute("aria-busy", "true");
+            }
+            statusEl.textContent = "جارٍ حفظ العقد…";
+            statusEl.dataset.kind = "loading";
+
+            const fd = new FormData(form);
+            const idVal = (fd.get("id") || "").trim();
+            const revVal = (fd.get("revision") || "").trim();
+            const payload = {
+              id: idVal || null,
+              revision: idVal ? revVal : null,
+              employeeId: fd.get("employeeId").trim(),
+              contractNumber: fd.get("contractNumber").trim(),
+              contractType: fd.get("contractType"),
+              status: fd.get("status"),
+              startDate: fd.get("startDate"),
+              endDate: fd.get("endDate") || null,
+              documentFileObjectId: ec?.documentFileId || null
+            };
+
+            try {
+              await AwnHttp.data(`${base}/contracts`, {
+                method: "POST",
+                body: JSON.stringify(payload)
+              });
+              if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
+              editingContract = null;
+              statusEl.textContent = "تم توثيق العقد بنجاح!";
+              statusEl.dataset.kind = "success";
+              setTimeout(async () => {
+                await loadData();
+                activeTab = "contracts";
+                renderShell();
+              }, 800);
+            } catch (err) {
+              statusEl.textContent = "فشل حفظ العقد: " + err.message;
+              statusEl.dataset.kind = "error";
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute("aria-busy");
+              }
+            }
+          });
+        }
+      }
+    }
+
+    await loadData();
+  }
+
+  // =========================================================================
+  // 3. Mount Employee Self-Service Payslips (كشوفات الراتب الذاتية)
+  // =========================================================================
+  async function mountMyPayslips(host, { school }) {
+    if (!host) return;
+    const base = `/api/payroll/${school}`;
+    host.innerHTML = `
+      <div class="payroll-workspace">
+        <div class="payroll-card">
+          <p role="status" class="payroll-msg" data-kind="loading">جارٍ تحميل كشوفات راتبك الشخصية…</p>
+        </div>
+      </div>
+    `;
+
+    try {
+      const res = await AwnHttp.data(`${base}/my-payslips`);
+      const records = res.records || [];
+
+      if (records.length === 0) {
+        host.innerHTML = `
+          <div class="payroll-workspace">
+            <div class="payroll-card">
+              <h3>كشوفات الراتب الشخصية</h3>
+              <p class="payroll-subtitle">لا توجد كشوفات رواتب معتمدة أو مصروفة لحسابك حالياً في هذه المدرسة.</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      host.innerHTML = `
+        <div class="payroll-workspace">
+          <div class="payroll-card">
+            <h2>كشوفات الراتب المعتمدة</h2>
+            <p class="payroll-subtitle">استعراض وطباعة تفاصيل المستحقات الشهرية والاستقطاعات وصافي الراتب المحول.</p>
+          </div>
+
+          ${records.map(p => {
+            let bkd = [];
+            try { bkd = JSON.parse(p.breakdownJson); } catch (e) {}
+            const earnings = bkd.filter(b => b.type === "earning");
+            const deductions = bkd.filter(b => b.type === "deduction");
+
+            return `
+              <div class="payslip-box">
+                <div class="payslip-header">
+                  <div>
+                    <h3 class="payroll-title">كشف راتب عن الفترة: ${dateStr(p.periodStart)} — ${dateStr(p.periodEnd)}</h3>
+                    <p class="payroll-subtitle">دورة رقم: <span class="payroll-ltr-num">#${p.runNo}</span> | الحالة: <span class="status-pill status-${esc(p.runStatus)}">${esc(runStatusLabels[p.runStatus] || p.runStatus)}</span></p>
+                  </div>
+                  <div class="payslip-net-box">
+                    <span class="payslip-net-label">صافي الراتب المستحق</span>
+                    <div class="payslip-net-value"><span class="payroll-ltr-num">${numFmt(p.netAmount)}</span> ${esc(p.currencyCode)}</div>
+                  </div>
+                </div>
+
+                <div class="payslip-sections">
+                  <div class="payslip-col">
+                    <h4>الاستحقاقات والبدلات (+)</h4>
+                    ${earnings.length === 0 ? `<p class="payroll-subtitle">لا توجد بنود إضافية.</p>` : `
+                      <table class="payslip-table">
+                        <caption class="sr-only">تفاصيل الاستحقاقات والبدلات</caption>
+                        <tbody>
+                          ${earnings.map(e => `
+                            <tr>
+                              <td>${esc(e.name)}</td>
+                              <td class="payroll-cell-earning">+<span class="payroll-ltr-num">${numFmt(e.amount)}</span> ${esc(p.currencyCode)}</td>
+                            </tr>
+                          `).join("")}
+                          <tr class="payslip-total-row">
+                            <td>إجمالي الاستحقاق</td>
+                            <td class="payroll-cell-earning"><span class="payroll-ltr-num">${numFmt(p.grossAmount)}</span> ${esc(p.currencyCode)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    `}
+                  </div>
+
+                  <div class="payslip-col">
+                    <h4>الاستقطاعات والخصومات (-)</h4>
+                    ${deductions.length === 0 ? `<p class="payroll-subtitle">لا توجد استقطاعات مسجلة.</p>` : `
+                      <table class="payslip-table">
+                        <caption class="sr-only">تفاصيل الاستقطاعات والخصومات</caption>
+                        <tbody>
+                          ${deductions.map(d => `
+                            <tr>
+                              <td>${esc(d.name)}</td>
+                              <td class="payroll-cell-deduction">-<span class="payroll-ltr-num">${numFmt(d.amount)}</span> ${esc(p.currencyCode)}</td>
+                            </tr>
+                          `).join("")}
+                          <tr class="payslip-total-row">
+                            <td>إجمالي الاستقطاع</td>
+                            <td class="payroll-cell-deduction"><span class="payroll-ltr-num">${numFmt(p.deductionAmount)}</span> ${esc(p.currencyCode)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    `}
+                  </div>
+                </div>
+
+                <div class="payslip-actions">
+                  <button type="button" class="awn-btn awn-btn--secondary" onclick="window.print()">طباعة الكشف</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } catch (err) {
+      const isUnlinked = err.status === 409 || String(err.message || "").includes("ربط حسابك بملف موظف");
+      host.innerHTML = `
+        <div class="payroll-workspace">
+          <div class="payroll-card">
+            ${isUnlinked ? `
+              <div class="awn-empty">
+                <h3>كشوفات الراتب الذاتية</h3>
+                <p class="payroll-subtitle">${esc(err.message || "حسابك غير مرتبط بملف موظف فعال في المدرسة بعد.")}</p>
+                <p class="awn-hint">تواصل مع إدارة المدرسة أو الموارد البشرية لربط حسابك بسجل وظيفي فعال.</p>
+              </div>
+            ` : `
+              <p class="payroll-msg" data-kind="error" role="alert">تعذر تحميل كشوفات الراتب: ${esc(err.message)}</p>
+            `}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  window.AwnPayroll = Object.freeze({
+    mountPayroll,
+    mountContracts,
+    mountMyPayslips
+  });
+})();

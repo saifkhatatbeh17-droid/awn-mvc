@@ -1,0 +1,382 @@
+﻿@import url("teacher-home.css");
+@import url("teacher-preparation.css");
+@import url("teacher-schedule.css");
+@import url("teacher-attendance.css");
+.sql-role-dashboard {
+  color: var(--color-text, #17304d);
+  font-family: var(--font-family-base, sans-serif);
+}
+.sql-role-dashboard [hidden] {
+  display: none !important;
+}
+.sql-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.sql-page-heading h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  margin: 4px 0;
+}
+.sql-eyebrow {
+  font-size: 12px;
+  color: var(--color-brand, #8a1538);
+}
+.sql-page-heading p {
+  line-height: 1.8;
+  color: var(--color-text-muted, #64748b);
+}
+.sql-service-note {
+  padding: 12px 16px;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-inline-start: 3px solid var(--color-brand, #8a1538);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.9;
+  margin-bottom: 20px;
+}
+.sql-card {
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 16px;
+  padding: clamp(16px, 2vw, 24px);
+  margin-bottom: 20px;
+  min-width: 0;
+}
+.sql-card h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+.sql-card h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+.sql-card p {
+  line-height: 1.9;
+  margin-block: 8px;
+}
+.sql-muted {
+  color: var(--color-text-muted, #64748b);
+  font-size: 13px;
+}
+.sql-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+.sql-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 16px;
+  margin-block: 20px;
+}
+.sql-kpis .sql-card {
+  margin: 0;
+}
+.sql-kpis strong {
+  display: block;
+  font-size: 30px;
+  color: var(--color-brand, #8a1538);
+  margin-top: 10px;
+}
+.sql-welcome {
+  background: linear-gradient(120deg, #8a1538, #63203b);
+  color: #fff;
+}
+.sql-welcome p {
+  color: #f1e4e9;
+}
+.sql-role-dashboard button,
+.sql-role-dashboard .sql-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border, #d8dfe8);
+  border-radius: 10px;
+  background: var(--color-surface, #fff);
+  color: var(--color-brand, #8a1538);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.sql-role-dashboard button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sql-role-dashboard button:hover:not(:disabled) {
+  background: #f7f0f3;
+}
+.sql-role-dashboard :is(button, input, select, a):focus-visible {
+  outline: 3px solid var(--color-brand, #8a1538);
+  outline-offset: 3px;
+}
+.sql-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.sql-badge {
+  display: inline-block;
+  border-radius: 30px;
+  padding: 5px 10px;
+  font-size: 12px;
+  background: #f0f5fb;
+  color: #17304d;
+  margin: 4px;
+}
+.sql-badge--denied {
+  background: #f8eeee;
+  color: #8a3544;
+}
+.sql-pending {
+  border-inline-start: 4px solid #b68151;
+}
+.sql-error {
+  border-inline-start: 4px solid #b42318;
+}
+.sql-error [role="alert"] {
+  color: #a21c1c;
+}
+.sql-child-switcher {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sql-role-dashboard label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.sql-role-dashboard input,
+.sql-role-dashboard select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border, #ccd6e3);
+  border-radius: 10px;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #17304d);
+  font: inherit;
+}
+.sql-role-dashboard form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 18px;
+}
+.sql-role-dashboard table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.sql-role-dashboard :is(th, td) {
+  text-align: start;
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  padding: 12px;
+  line-height: 1.8;
+}
+.sql-role-dashboard th {
+  color: var(--color-brand, #8a1538);
+  background: #faf5f7;
+}
+.sql-overflow {
+  overflow-x: auto;
+}
+.sql-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+@media (max-width: 600px) {
+  .sql-page-heading {
+    align-items: start;
+  }
+  .sql-page-heading > button {
+    width: 100%;
+  }
+  .sql-child-switcher label {
+    width: 100%;
+  }
+  .sql-calendar form > label {
+    width: 100%;
+  }
+}
+@media print {
+  .sql-service-note,
+  .sql-child-switcher,
+  [data-sql-refresh],
+  .sql-role-dashboard button {
+    display: none !important;
+  }
+  .sql-card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
+/* SQL Razor shell supplies its own geometry instead of relying on demo utility classes. */
+body:has(.sql-role-workspace) aside.awn-sidebar {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 60;
+  transform: translateX(0) !important;
+}
+body:has(.sql-role-workspace) #sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  background: #24151b66;
+  z-index: 55;
+}
+body:has(.sql-role-workspace) #sidebar-overlay.hidden {
+  display: none;
+}
+@media (max-width: 1023px) {
+  body:has(.sql-role-workspace) aside.awn-sidebar {
+    transform: translateX(105%) !important;
+  }
+  body:has(.sql-role-workspace) aside.awn-sidebar.is-open {
+    transform: translateX(0) !important;
+  }
+}
+@media print {
+  body:has(.sql-role-workspace) aside.awn-sidebar,
+  body:has(.sql-role-workspace) .awn-header {
+    display: none !important;
+  }
+  .awn-dashboard .sql-role-workspace {
+    margin: 0 !important;
+  }
+}
+.sql-role-dashboard .sql-welcome h2 {
+  color: #fff !important;
+}
+.sql-role-dashboard [data-wf-host] form {
+  align-items: start;
+}
+.sql-role-dashboard textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.sql-role-dashboard [data-wf-host] form > label {
+  flex: 1 1 240px;
+}
+.sql-role-dashboard fieldset {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid var(--color-border);
+  padding: 12px;
+  border-radius: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sql-role-dashboard fieldset label {
+  flex: 1 1 200px;
+}
+.sql-role-dashboard [data-wf-message] {
+  line-height: 1.9;
+  margin-bottom: 16px;
+}
+.sql-role-dashboard [data-wf-message][role="alert"] {
+  color: #b42318;
+}
+.wf-attachments {
+  flex-basis: 100%;
+  padding: 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: 10px;
+}
+.wf-pre {
+  white-space: pre-wrap;
+}
+.sql-role-dashboard details {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.sql-role-dashboard summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.sql-role-dashboard [data-wf-host] td input {
+  min-width: 100px;
+  max-width: 260px;
+}
+.awn-context-switch {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  max-width: 250px;
+}
+.awn-context-switch select {
+  max-width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.awn-context-switch [role="status"] {
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  .awn-header:has(.awn-context-switch) {
+    flex-wrap: wrap;
+  }
+  .awn-context-switch {
+    width: 100%;
+    max-width: none;
+  }
+}
+.sql-role-dashboard table.wf-visual-roster {
+  display: block;
+}
+.wf-visual-roster thead {
+  display: none;
+}
+.wf-visual-roster tbody {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.wf-visual-roster tr {
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 10px;
+}
+.wf-visual-roster td {
+  border: 0 !important;
+  padding: 6px !important;
+}
+.wf-visual-roster td select,
+.wf-visual-roster td input {
+  width: 100%;
+  max-width: 100% !important;
+}

@@ -1,0 +1,139 @@
+@inject awn_mvc.Authentication.FrontendRuntime Runtime
+@{
+    ViewData["BodyClass"] = "admin-app";
+}
+@section Head {
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#8a1538">
+    <meta name="awn-api-base-url" content="@ViewData["AwnApiBaseUrl"]">
+    <meta name="awn-demo-mode" content="@ViewData["AwnDemoMode"]">
+    <title>إدارة النظام | عون</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link rel="stylesheet" href="assets/css/variables.css">
+    <link rel="stylesheet" href="assets/css/admin-dashboard.css">
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "3" : "timetable-20261101")"></script>
+  
+    <link rel="stylesheet" href="assets/css/brand.css?v=1">
+    <link rel="stylesheet" href="assets/css/sidebar.css?v=1">
+    <script defer src="js/components/sidebar.js?v=1"></script>
+  <link rel="stylesheet" href="assets/css/components.css?v=1">
+    <link rel="stylesheet" href="assets/css/app-shell.css?v=1">
+    <script src="js/config/app-config.js"></script>
+    <script src="js/config/roles.js"></script>
+    <script src="js/utils/shared.js"></script>
+    <script src="js/services/http-client.js"></script>
+    <script src="js/services/demo-store.js"></script>
+    <script src="js/services/session.js"></script>
+    <script src="js/components/ui.js"></script>
+    <script src="js/components/brand.js"></script>
+    <script src="js/components/app-shell.js"></script>
+  <link rel="stylesheet" href="assets/css/assignments.css">
+<link rel="stylesheet" href="assets/css/gradebook.css">
+<link rel="stylesheet" href="assets/css/school-administration.css">
+<link rel="stylesheet" href="assets/css/openemis-exchange.css">
+
+}
+
+    <a class="admin-skip-link" href="#admin-main">انتقل إلى المحتوى</a>
+    <div class="admin-layout">
+      <div class="admin-backdrop" data-sidebar-close hidden></div>
+      <aside class="admin-sidebar awn-sidebar" id="admin-sidebar" aria-label="القائمة الرئيسية" data-app-sidebar></aside>
+
+      <div class="admin-workspace">
+        <header class="admin-topbar" data-app-header></header>
+
+        <main class="admin-main" id="admin-main" tabindex="-1">
+@if (!Runtime.DemoMode) { <p class="admin-banner" role="status">هذه مساحة إدارة الحسابات والصلاحيات التقنية. شؤون الموظفين والقبول والتسجيل وإعداد المدرسة ضمن مساحات عمل مستقلة. يُعرض أول 1000 حساب ضمن صلاحياتك.</p> }
+          <div class="admin-page-heading"><div><p class="admin-eyebrow">منصة عون التعليمية</p><h1 data-page-title>نظرة عامة</h1><p data-page-description>متابعة الحسابات وجودة البيانات والأنشطة الإدارية.</p></div><span class="admin-date" data-current-date></span></div>
+          <p class="admin-alert" data-admin-error role="alert" hidden></p>
+          <p class="admin-live-region" data-admin-status role="status" aria-live="polite"></p>
+
+          <section class="admin-view" id="view-overview" data-panel="overview" aria-labelledby="overview-heading">
+            <h2 class="admin-visually-hidden" id="overview-heading">ملخص المنظومة</h2>
+            <div class="admin-banner"><div><span class="admin-banner__tag">لوحة آدمن النظام</span><h2>مرحبًا، <span data-admin-name>@(ViewData["Account"] is awn_mvc.Authentication.AccountSession account ? account.Name : "آدمن النظام")</span></h2><p>تابع الحسابات وجودة بياناتها وآخر التغييرات الإدارية.</p></div><div class="admin-banner__seal" aria-hidden="true"><span>عون</span><small>إدارة المنظومة</small></div></div>
+            <div class="admin-stats" aria-label="إحصاءات المستخدمين">
+              <article class="admin-stat"><span class="admin-stat__icon" aria-hidden="true">♙</span><span class="admin-stat__label">إجمالي الحسابات</span><strong data-stat="total">—</strong><small>حساب مسجل</small></article>
+              <article class="admin-stat"><span class="admin-stat__icon admin-stat__icon--green" aria-hidden="true">✓</span><span class="admin-stat__label">الحسابات النشطة</span><strong data-stat="active">—</strong><small>يمكنها الوصول</small></article>
+              <article class="admin-stat"><span class="admin-stat__icon admin-stat__icon--gold" aria-hidden="true">⊘</span><span class="admin-stat__label">الحسابات الموقوفة</span><strong data-stat="inactive">—</strong><small>الوصول موقوف</small></article>
+              <article class="admin-stat"><span class="admin-stat__icon" aria-hidden="true">▤</span><span class="admin-stat__label">الهيئات التعليمية</span><strong data-stat="educators">—</strong><small>معلم ومدير ومشرف</small></article>
+              <article class="admin-stat"><span class="admin-stat__icon admin-stat__icon--gold" aria-hidden="true">⌂</span><span class="admin-stat__label">الجهات المسجلة</span><strong data-stat="organizations">—</strong><small>مدرسة أو جهة فريدة</small></article>
+            </div>
+            <div class="admin-content-grid">
+              <section class="admin-card"><div class="admin-card__heading"><div><h2>توزيع الحسابات</h2><p>عدد الحسابات حسب الدور المسجل.</p></div><button class="admin-text-button" type="button" data-go-users>عرض المستخدمين</button></div><div class="admin-role-list" data-role-summary></div></section>
+              <section class="admin-card"><div class="admin-card__heading"><div><h2>حالة الواجهة</h2><p>مؤشرات إعداد الربط.</p></div><span class="admin-pill" data-api-state>تجريبي</span></div><div class="admin-connection-body"><span class="admin-connection-mark" aria-hidden="true">✓</span><div><strong data-api-heading>الواجهة تعمل في وضع تجريبي</strong><p data-api-description>البيانات محلية وغير معتمدة كسجلات رسمية.</p></div></div><button class="admin-secondary-button" type="button" data-view="system">تفاصيل الربط</button></section>
+              <section class="admin-card admin-quality-card"><div class="admin-card__heading"><div><h2>جودة بيانات الحسابات</h2><p>رصد الحسابات التي تحتاج استكمال جهة العمل.</p></div><span class="admin-pill" data-quality-state>جاري الفحص</span></div><div class="admin-quality-count"><strong data-quality-missing>—</strong><span data-quality-message>حسابات بلا جهة مسجلة</span></div><button class="admin-text-button" type="button" data-filter-missing-org>مراجعة الحسابات الناقصة</button></section>
+            </div>
+            <section class="admin-card admin-recent"><div class="admin-card__heading"><div><h2>أحدث الحسابات</h2><p>مراجعة سريعة للحسابات المسجلة.</p></div><button class="admin-text-button" type="button" data-go-users>إدارة الحسابات</button></div><div class="admin-table-wrap"><table class="admin-table"><caption class="admin-visually-hidden">أحدث حسابات المستخدمين</caption><thead><tr><th scope="col">المستخدم</th><th scope="col">اسم الدخول</th><th scope="col">الدور</th><th scope="col">الحالة</th></tr></thead><tbody data-recent-users></tbody></table></div></section>
+            <section class="admin-card admin-recent"><div class="admin-card__heading"><div><h2>آخر النشاطات</h2><p data-recent-activity-note>تغييرات الإدارة المسجلة في هذا المتصفح.</p></div><button class="admin-text-button" type="button" data-view="activity">فتح سجل النشاط</button></div><div class="admin-table-wrap"><table class="admin-table"><caption class="admin-visually-hidden">آخر النشاطات الإدارية</caption><thead><tr><th scope="col">الوقت</th><th scope="col">الإجراء</th><th scope="col">@(Runtime.DemoMode ? "الحساب" : "السجل")</th></tr></thead><tbody data-recent-activity></tbody></table></div></section>
+          </section>
+
+          <section class="admin-view" id="view-users" data-panel="users" aria-labelledby="users-heading" hidden>
+            <div class="admin-card"><div class="admin-card__heading admin-card__heading--users"><div><h2 id="users-heading">إدارة المستخدمين</h2><p>ابحث حسب الاسم أو اسم الدخول أو الجهة، ثم راجع الحالة والصلاحيات الوظيفية.</p></div><div class="admin-actions"><button class="admin-secondary-button" type="button" data-export-users>تصدير CSV</button><button class="admin-primary-button" type="button" data-add-user>＋ إضافة مستخدم</button></div></div>
+              <div class="admin-toolbar admin-toolbar--users">
+                <label class="admin-search"><span aria-hidden="true">⌕</span><span class="admin-visually-hidden">بحث عن مستخدم أو جهة</span><input type="search" data-user-search placeholder="الاسم أو اسم الدخول أو الجهة" autocomplete="off"></label>
+                <label class="admin-filter"><span>الدور</span><select data-role-filter><option value="all">جميع الأدوار</option><option value="admin">آدمن النظام</option><option value="principal">مدير مدرسة</option><option value="supervisor">مشرف تربوي</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option></select></label>
+                <label class="admin-filter"><span>الحالة</span><select data-status-filter><option value="all">كل الحالات</option><option value="active">نشط</option><option value="inactive">موقوف</option></select></label>
+                <label class="admin-filter"><span>الجهة</span><select data-organization-filter><option value="all">كل الجهات</option><option value="__missing__">بلا جهة مسجلة</option></select></label>
+                <span class="admin-result-count" data-user-count aria-live="polite"></span>
+              </div>
+              <div class="admin-table-wrap"><table class="admin-table admin-table--users"><caption class="admin-visually-hidden">قائمة حسابات المنظومة</caption><thead><tr><th scope="col">المستخدم</th><th scope="col">اسم الدخول</th><th scope="col">الدور</th><th scope="col">الجهة</th><th scope="col">الحالة</th><th scope="col">الإجراءات</th></tr></thead><tbody data-users-body></tbody></table></div><p class="admin-empty" data-users-empty hidden>لا توجد حسابات مطابقة لخيارات البحث.</p>
+            </div>
+          </section>
+
+          <section class="admin-view" id="view-activity" data-panel="activity" aria-labelledby="activity-heading" hidden>
+            <section class="admin-card">
+              <div class="admin-card__heading"><div><h2 id="activity-heading">سجل النشاط الإداري</h2><p>متابعة إنشاء الحسابات وتعديلها وتغيير حالتها.</p></div><button class="admin-secondary-button" type="button" data-export-audit>تصدير السجل CSV</button></div>
+              <div class="admin-note admin-audit-note" data-audit-boundary>هذا سجل محلي تجريبي محفوظ في هذا المتصفح، ويمكن تغييره من أدوات المتصفح. لا يُعد سجل تدقيق رسميًا؛ يجب حفظ سجلات الإنتاج والتحقق منها على الخادم.</div>
+              <p class="admin-alert" data-audit-unavailable role="status" hidden>سجل التدقيق غير مربوط بالخادم في هذه النسخة.</p>
+              <div class="admin-toolbar admin-toolbar--audit" data-audit-controls>
+                <label class="admin-search"><span aria-hidden="true">⌕</span><span class="admin-visually-hidden">بحث في سجل النشاط</span><input type="search" data-audit-search placeholder="ابحث بالمنفذ أو الحساب أو التفاصيل" autocomplete="off"></label>
+                <label class="admin-filter"><span>الإجراء</span><select data-audit-action-filter><option value="all">جميع الإجراءات</option><option value="create">إنشاء حساب</option><option value="update">تعديل بيانات</option><option value="activate">تفعيل حساب</option><option value="deactivate">إيقاف حساب</option></select></label>
+                <span class="admin-result-count" data-audit-count aria-live="polite"></span>
+              </div>
+              <div class="admin-table-wrap" data-audit-table-wrap><table class="admin-table admin-table--audit"><caption class="admin-visually-hidden">سجل النشاط الإداري المحلي</caption><thead><tr><th scope="col">التاريخ والوقت</th><th scope="col">منفذ الإجراء</th><th scope="col">الإجراء</th><th scope="col">الحساب المتأثر</th><th scope="col">التفاصيل</th></tr></thead><tbody data-audit-body></tbody></table></div>
+              <p class="admin-empty" data-audit-empty hidden>لا توجد نشاطات مطابقة.</p>
+            </section>
+          </section>
+
+          <section class="admin-view" id="view-system" data-panel="system" aria-labelledby="system-heading" hidden>
+            <section class="admin-card"><div class="admin-card__heading"><div><h2 id="system-heading">حالة الربط والتشغيل</h2><p>مؤشرات إعداد الواجهة، وليست فحصًا لصحة الخادم.</p></div></div><dl class="admin-system-list"><div><dt>وضع البيانات</dt><dd data-system-mode>—</dd></div><div><dt>عنوان خدمة API</dt><dd data-system-api>—</dd></div><div><dt>التحقق من الجلسة</dt><dd>مسؤولية الخادم عند ربط API</dd></div><div><dt>إدارة المستخدمين</dt><dd data-system-users>—</dd></div><div><dt>سجل التدقيق</dt><dd data-system-audit>—</dd></div></dl><div class="admin-note"><strong>مهم:</strong> صلاحيات الواجهة للعرض فقط. يجب أن يتحقق خادم .NET من دور آدمن النظام وأن يحفظ سجل التدقيق قبل أي عملية إدارية.</div></section>
+          </section>
+          <section class="admin-view" id="view-school-management" data-panel="school-management" hidden aria-labelledby="school-management-heading">
+            <h2 id="school-management-heading" class="admin-visually-hidden">إدارة المدارس والتشغيل</h2>
+            <div data-school-admin-workspace></div>
+          </section>
+          <section class="admin-view" id="view-data-exchange" data-panel="data-exchange" hidden aria-labelledby="data-exchange-heading">
+            <h2 id="data-exchange-heading" class="admin-visually-hidden">استيراد وتصدير OpenEMIS</h2>
+            <div data-openemis-workspace></div>
+          </section>
+        <section class="admin-view" id="view-grade-reopening" data-panel="grade-reopening" hidden><div id="gradebook-workspace" class="assignment-workspace"></div></section>
+<section class="admin-view" id="view-grading-policies" data-panel="grading-policies" hidden><div id="grading-policies-workspace" class="assignment-workspace"></div></section>
+</main>
+      </div>
+    </div>
+
+    <dialog class="admin-dialog" data-user-dialog aria-labelledby="user-dialog-title"><form class="admin-dialog__form" data-user-form>
+      <div class="admin-dialog__heading"><div><p class="admin-eyebrow">إدارة الحسابات</p><h2 id="user-dialog-title" data-dialog-title>إضافة مستخدم</h2></div><button class="admin-icon-button" type="button" aria-label="إغلاق النافذة" data-dialog-close>×</button></div>
+      <p class="admin-dialog__notice" data-dialog-notice>في وضع التجربة يُضاف سجل محلي فقط. إنشاء بيانات الدخول الفعلية يتم عبر الخادم.</p><p class="admin-alert" data-form-error role="alert" hidden></p>
+      <label class="admin-field"><span>الاسم الكامل</span><input name="name" required minlength="2" maxlength="100" autocomplete="name"></label>
+      <label class="admin-field"><span>اسم الدخول</span><input name="username" required minlength="3" maxlength="50" autocomplete="off" dir="ltr"></label>
+      <label class="admin-field"><span>الدور الوظيفي</span><select name="role" required><option value="">اختر الدور</option><option value="principal">مدير مدرسة</option><option value="supervisor">مشرف تربوي</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option><option value="admin">آدمن النظام</option></select></label>
+      <label class="admin-field"><span>اسم المدرسة أو الجهة</span>@if (!Runtime.DemoMode) { <input name="organization" maxlength="120" required readonly value="إدارة المنظومة"> } else { <input name="organization" maxlength="120" required> }</label>
+      @if (!Runtime.DemoMode) { <label class="admin-field"><span>نطاق الحساب</span><select name="scope" required></select></label><input type="hidden" name="revision"><input type="hidden" name="grantId"> }
+      <div class="admin-dialog__actions"><button class="admin-secondary-button" type="button" data-dialog-close>إلغاء</button><button class="admin-primary-button" type="submit" data-save-user>حفظ المستخدم</button></div>
+    </form></dialog>
+  <script src="js/core/bootstrap.js"></script>
+    <script src="js/services/family-directory.js"></script>
+<script src="js/services/grading-policy-service.js"></script>
+<script src="js/services/gradebook-service.js"></script>
+<script src="js/features/gradebook.js"></script>
+<script src="js/features/grading-policies.js"></script>
+
+
+
+
+

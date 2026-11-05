@@ -1,0 +1,94 @@
+const { reportRoot: awnReportRoot } = require("../../scripts/output-paths.cjs");
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const root=path.resolve(__dirname,'../..'),base=process.env.AWN_ACADEMIC_QA_URL||'http://localhost:5067';
+const context=JSON.parse(fs.readFileSync(path.join(awnReportRoot, 'artifacts/academic-qa-context.json'),'utf8').replace(/^\uFEFF/,''));
+assert(/^Awn_AcademicQA_\d{8}_\d{6}_[a-f0-9]{6}$/.test(context.Database),'Only an isolated QA database may be tested');
+const secret=fs.readFileSync(process.env.AWN_ADMIN_CREDENTIAL_FILE,'utf8'),password=secret.match(/^Password: (.+)$/m)[1].trim();
+let cases=0;
+function client(){const cookies=new Map();let csrf='';return{
+ async request(route,options={}){const r=await fetch(base+route,{...options,redirect:'manual',headers:{Cookie:[...cookies].map(([k,v])=>k+'='+v).join('; '),...options.headers}});for(const raw of r.headers.getSetCookie()){const first=raw.split(';')[0],i=first.indexOf('=');cookies.set(first.slice(0,i),first.slice(i+1));}csrf=r.headers.get('X-XSRF-TOKEN')||csrf;return r;},
+ send(route,body,method='POST'){return this.request(route,{method,headers:{'Content-Type':'application/json','X-XSRF-TOKEN':csrf},body:JSON.stringify(body)});},
+ async login(username){const page=await(await this.request('/index.html')).text();csrf=page.match(/name="awn-csrf-token" content="([^"]+)"/)[1];await expect(await this.send('/api/auth/login',{username,password}),200,'login '+username);},
+ async data(route){return(await expect(await this.request(route),200,route)).data;},async logout(){await this.send('/api/auth/logout',{});}
+};}
+async function expect(response,status,label){const text=await response.text();assert.equal(response.status,status,label+': '+text);cases++;return text?JSON.parse(text):null;}
+(async()=>{
+ const admin=client(),school=context.PrimarySchoolId,other=context.OtherSchoolId,endpoint=(s=school)=>'/api/enrollments/'+s;
+ await expect(await admin.request(endpoint()),401,'Anonymous denied');await admin.login('awn.admin');assert.equal((await admin.data('/api/academic/qa-context')).database,context.Database);
+ const rows=async(s=school)=>(await admin.data(endpoint(s)+'?limit=200')).records;
+ const current=async id=>(await rows()).find(r=>r.id===id);
+ const body=row=>Object.fromEntries(Object.entries(row).filter(([key])=>['studentId','yearId','classId','startDate','endDate','status','revision'].includes(key)));
+ const create=async input=>(await expect(await admin.send(endpoint(),input),201,'Create enrollment')).data.id;
+ const patch=async(row,changes={},code=200)=>expect(await admin.send(endpoint()+'/'+row.id,{...body(row),...changes},'PATCH'),code,'Patch enrollment');
+ const academic=async(kind,input,s=school)=>(await expect(await admin.send('/api/academic/'+s+'/'+kind,input),201,'Academic fixture '+kind)).data.id;
+ const profile=async(number,status='active')=>(await expect(await admin.send('/api/people/'+school+'/students',{givenName:'Enrollment QA',familyName:number,number,status}),201,'Student fixture')).data.id;
+ const year=await academic('years',{code:'E-2050',name:'Enrollment year',startDate:'2050-09-01',endDate:'2051-08-31',status:'planned'});
+ const stage=await academic('stages',{code:'E-ST',name:'Enrollment stage',sortOrder:10,status:'active'});
+ const grade=await academic('grades',{code:'E-G',name:'Enrollment grade',stageId:stage,sortOrder:1,status:'active'});
+ const section=async(code,capacity=1)=>academic('classes',{code,name:code,yearId:year,gradeId:grade,capacity,status:'active'});
+ const a=await section('E-A'),b=await section('E-B'),c=await section('E-C',null),d=await section('E-D'),e=await section('E-E',3),f=await section('E-F',3);
+ const s1=await profile('E-1'),s2=await profile('E-2'),s3=await profile('E-3'),s4=await profile('E-4'),s5=await profile('E-5'),inactive=await profile('E-INACTIVE','inactive');
+ const baseInput={studentId:s1,yearId:year,classId:a,startDate:'2050-09-01',status:'active'};
+ await expect(await admin.send(endpoint(),{...baseInput,actorUserId:crypto.randomUUID()}),400,'Unknown actor rejected');
+ await expect(await admin.send(endpoint(),{...baseInput,studentId:null}),400,'Student required');
+ await expect(await admin.send(endpoint(),{...baseInput,startDate:'2050-08-31'}),400,'Before year');
+ await expect(await admin.send(endpoint(),{...baseInput,startDate:'2051-09-01'}),400,'After year');
+ await expect(await admin.send(endpoint(),{...baseInput,status:'completed',endDate:'2051-01-01',note:'End'}),400,'Create active only');
+ await expect(await admin.send(endpoint(),{...baseInput,endDate:'2051-01-01'}),400,'Active has no end');
+ await expect(await admin.send(endpoint(),{...baseInput,studentId:inactive}),409,'Inactive student denied');
+ const foreignStudent=(await admin.data('/api/people/'+other+'/students?limit=200')).records[0];
+ const foreignClass=(await admin.data('/api/academic/'+other+'/classes?includeArchived=true&limit=200')).records.find(r=>r.status==='active');
+ await expect(await admin.send(endpoint(),{...baseInput,studentId:foreignStudent.id}),400,'Foreign student');
+ await expect(await admin.send(endpoint(),{...baseInput,yearId:foreignClass.yearId}),400,'Foreign year');
+ await expect(await admin.send(endpoint(),{...baseInput,classId:foreignClass.id}),400,'Foreign class');
+ await expect(await admin.request(endpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(baseInput)}),400,'CSRF required');
+ const id1=await create(baseInput),id2=await create({...baseInput,studentId:s2,classId:b});
+ await expect(await admin.send(endpoint(),{...baseInput,classId:c}),409,'Duplicate active student/year');
+ await expect(await admin.send(endpoint(),{...baseInput,studentId:s3}),409,'Full class');
+ let old=await current(id1);assert(old.revision&&old.studentName&&old.gradeName);cases++;
+ await patch(old,{studentId:s3},409);await patch(old,{classId:c},409);await patch(old,{yearId:foreignClass.yearId},409);
+ await patch(old,{revision:'AAAAAAAAAAA='},409);await patch(old,{status:'withdrawn',note:'Reason'},400);await patch(old,{status:'completed',endDate:'2051-01-01',note:' '},400);
+ await patch(old,{status:'completed',endDate:'2050-08-31',note:'Invalid'},400);
+ const transfer=(row,classId,startDate='2050-10-01')=>admin.send(endpoint()+'/'+row.id+'/transfer',{classId,startDate,revision:row.revision,note:'Class transfer'});
+ await expect(await transfer(old,a),400,'Same-class transfer');await expect(await transfer(old,c,'2050-09-01'),400,'Transfer after original start');
+ await expect(await transfer(old,foreignClass.id),400,'Transfer foreign class');
+ const beforeAudit=(await admin.data('/api/admin/audit')).filter(r=>r.targetId===id1).length;
+ await expect(await transfer(old,b),409,'Full target transfer rollback');
+ let untouched=await current(id1);assert.equal(untouched.status,'active');assert.equal(untouched.endDate,null);assert.equal(untouched.revision,old.revision);assert.equal((await admin.data('/api/admin/audit')).filter(r=>r.targetId===id1).length,beforeAudit);cases++;
+ const transferred=(await expect(await transfer(old,c),201,'Atomic transfer')).data.id;
+ assert.equal((await current(id1)).status,'transferred');assert.equal((await current(id1)).endDate,'2050-09-30');assert.equal((await current(transferred)).startDate,'2050-10-01');cases++;
+ await patch(await current(id1),{startDate:'2050-09-02',status:'active',endDate:null},409);await expect(await transfer(old,c),409,'Stale transfer rejected');
+ const fixture=(action,extra=[])=>require('node:child_process').execFileSync('powershell',['-NoProfile','-File',path.join(__dirname,'fixtures.ps1'),'-Action',action,...extra],{stdio:'pipe'});
+ fixture('Attendance',['-EnrollmentId',transferred]);
+ let historical=await current(transferred);
+ await patch(historical,{startDate:'2050-10-02'},409);
+ await patch(historical,{status:'cancelled',endDate:'2050-11-01',note:'Cancellation'},409);
+ await patch(historical,{status:'completed',endDate:'2050-10-14',note:'Before attendance'},409);
+ await expect(await transfer(historical,e,'2050-10-10'),409,'Transfer cannot truncate attendance');assert.equal((await current(transferred)).status,'active');cases++;
+ await patch(historical,{status:'completed',endDate:'2050-11-01',note:'Term completed'});
+ await expect(await admin.send(endpoint(),{...baseInput,classId:c,startDate:'2050-10-20'}),409,'Historical overlap');
+ const reentry=await create({...baseInput,classId:c,startDate:'2050-11-02'});
+ await patch(await current(reentry),{status:'cancelled',endDate:'2050-11-02',note:'Entry error'});
+ await create({...baseInput,classId:c,startDate:'2050-11-02'});
+ const races=await Promise.all([admin.send(endpoint(),{...baseInput,studentId:s3,classId:d}),admin.send(endpoint(),{...baseInput,studentId:s4,classId:d})]);assert.deepEqual(races.map(r=>r.status).sort(),[201,409]);cases++;
+ const duplicates=await Promise.all([admin.send(endpoint(),{...baseInput,studentId:s5,classId:e}),admin.send(endpoint(),{...baseInput,studentId:s5,classId:f})]);assert.deepEqual(duplicates.map(r=>r.status).sort(),[201,409]);cases++;
+ const r2=await current(id2);const versions=await Promise.all([admin.send(endpoint()+'/'+id2,{...body(r2),startDate:'2050-09-02'},'PATCH'),admin.send(endpoint()+'/'+id2,{...body(r2),startDate:'2050-09-03'},'PATCH')]);assert.deepEqual(versions.map(r=>r.status).sort(),[200,409]);cases++;
+ const option=await admin.data(endpoint()+'/options/classes?yearId='+year);assert.equal(option.records.find(r=>r.id===d).activeCount,1);assert.equal(option.records.find(r=>r.id===a).activeCount,0);cases++;
+ const students=await admin.data(endpoint()+'/options/students?search=E-1&limit=1');assert(students.records.some(r=>r.id===s1));assert(!('email'in students.records[0]));cases++;
+ await expect(await admin.request(endpoint()+'/options/classes'),400,'Class requires year');
+ await expect(await admin.request(endpoint()+'?limit=201'),400,'List bounded');await expect(await admin.request(endpoint()+'?status=invalid'),400,'Invalid status');
+ assert((await admin.data(endpoint()+'?status=transferred')).records.some(r=>r.id===id1));cases++;
+ assert.equal((await admin.data(endpoint()+'?search=NOT-A-STUDENT')).total,0);cases++;
+ const page=await admin.data(endpoint()+'?limit=1&offset=1');assert.equal(page.records.length,1);cases++;
+ const audit=await admin.data('/api/admin/audit');assert(audit.some(r=>r.targetId===transferred&&r.action==='enrollments.transfer.in'&&r.targetName.includes('Enrollment')));cases++;
+ const principal=client();await principal.login('principal');await expect(await principal.request(endpoint()),403,'Principal admin interface not granted');await principal.logout();
+ const teacher=client();await teacher.login('teacher');await expect(await teacher.request(endpoint()+'/options/students'),403,'Teacher cannot enumerate enrollment options');await teacher.logout();
+ const qaName='awn.enrollment.qa.'+crypto.randomUUID().replaceAll('-','');
+ await expect(await admin.send('/api/admin/users',{name:'Enrollment scope QA',username:qaName,role:'admin',scope:'school:'+school}),201,'Scoped admin fixture');
+ const scoped=client();await scoped.login(qaName);await expect(await scoped.request(endpoint()),200,'Scoped read');await expect(await scoped.request(endpoint(other)),404,'Cross-school read');
+ await expect(await scoped.send(endpoint(other),baseInput),404,'Cross-school write');
+ fixture('DenyManage',['-Username',qaName]);await expect(await scoped.send(endpoint(),baseInput),403,'Explicit write deny');assert.equal((await scoped.data(endpoint())).canManage,false);cases++;
+ fixture('DenyRead',['-Username',qaName]);await expect(await scoped.request(endpoint()),403,'Explicit read deny');await scoped.logout();await admin.logout();
+ fs.writeFileSync(path.join(awnReportRoot, 'artifacts/enrollment-api-qa-result.json'),JSON.stringify({verifiedAt:new Date().toISOString(),database:context.Database,cases,result:'PASS'},null,2));
+ console.log('PASS '+cases+' enrollment API checks: scope, dates, duplicates, capacity races, lifecycle, atomic transfer/rollback, attendance history, permissions and audit.');
+})().catch(error=>{console.error(error.stack);process.exitCode=1});

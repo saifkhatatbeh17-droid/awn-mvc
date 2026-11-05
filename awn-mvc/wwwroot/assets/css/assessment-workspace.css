@@ -1,0 +1,112 @@
+[data-as-host] {
+  min-width: 0;
+}
+[data-as-host] form,
+[data-as-host] fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+[data-as-host] fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+[data-as-host] form {
+  margin-block: 20px;
+}
+[data-as-host] textarea {
+  min-height: 110px;
+  resize: vertical;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.8;
+}
+[data-as-host] fieldset:disabled {
+  opacity: 0.65;
+}
+[data-as-host] h4 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+[data-as-message] {
+  line-height: 1.9;
+  font-size: 13px;
+}
+[data-as-message]:empty {
+  display: none;
+}
+[data-as-message][role="alert"] {
+  color: var(--color-danger);
+}
+.as-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.as-exam-line,
+.as-attempt-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-border);
+  padding-block: 16px;
+}
+.as-exam-line > p {
+  flex: 1;
+  min-width: 140px;
+}
+.as-exam-line input {
+  max-width: 120px;
+}
+.as-picker-item {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.sql-role-dashboard .as-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+}
+.sql-role-dashboard .as-option input {
+  width: 20px;
+  min-height: 20px;
+  flex: none;
+  accent-color: var(--color-brand);
+}
+.as-reference {
+  padding: 12px;
+  border-inline-start: 3px solid var(--color-brand);
+  background: var(--color-brand-soft);
+}
+[data-as-countdown] {
+  font-weight: 600;
+  color: var(--color-brand);
+}
+@media (max-width: 600px) {
+  .as-exam-line,
+  .as-attempt-row {
+    align-items: flex-start;
+  }
+  .as-exam-line > p {
+    flex-basis: 100%;
+  }
+}
+@media print {
+  [data-as-host] nav,
+  [data-as-host] button {
+    display: none !important;
+  }
+  [data-as-host] .sql-card {
+    break-inside: avoid;
+  }
+}

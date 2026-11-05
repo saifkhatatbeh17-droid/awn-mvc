@@ -1,0 +1,24 @@
+@model System.Text.Json.JsonElement
+@using System.Text.Json
+@using System.Globalization
+@{
+ Layout=null;
+ var c=Model.GetProperty("certificate");var item=Model.GetProperty("item");
+ var details=JsonSerializer.Deserialize<JsonElement>(item.GetProperty("details").GetString()!);
+ var verification=Model.GetProperty("verificationPath").GetString();
+ string Read(JsonElement v,string key)=>v.TryGetProperty(key,out var p)&&p.ValueKind!=JsonValueKind.Null?p.ToString():"—";
+ string Amount(JsonElement v,string key)=>decimal.TryParse(Read(v,key),NumberStyles.Number,CultureInfo.InvariantCulture,out var n)?n.ToString("0.####",CultureInfo.InvariantCulture):Read(v,key);
+ var revoked=c.GetProperty("revokedAt").ValueKind!=JsonValueKind.Null;
+}
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>كشف نتائج رسمي | عون</title><link rel="stylesheet" href="/assets/css/variables.css"><link rel="stylesheet" href="/assets/css/grading-workspace.css"></head>
+<body class="gr-certificate"><nav class="gr-print-actions"><button type="button" data-gr-print>طباعة / حفظ PDF</button><a href="/index.html">العودة إلى عون</a></nav>
+<main><header><p>منظومة عون المدرسية</p><h1>كشف نتائج منشور</h1><h2>@Read(item,"schoolName")</h2></header>
+@if(item.GetProperty("superseded").GetBoolean()){<p class="gr-document-warning">نسخة تاريخية؛ نُشرت نتيجة أحدث لهذا المبحث.</p>}
+@if(revoked){<p class="gr-document-warning">الشهادة ملغاة: @Read(c,"revocationReason")</p>}
+<dl><div><dt>اسم الطالب / الطالبة</dt><dd>@Read(details,"studentName")</dd></div><div><dt>الرقم المدرسي</dt><dd>@Read(details,"studentCode")</dd></div><div><dt>الشعبة</dt><dd>@Read(item,"className")</dd></div><div><dt>العام والفصل</dt><dd>@Read(item,"yearName") · @Read(item,"termName")</dd></div><div><dt>المبحث</dt><dd>@Read(item,"subjectName")</dd></div><div><dt>نسخة النتيجة</dt><dd>@Read(item,"version")</dd></div></dl>
+<table><caption>تفصيل مكونات التقييم المعتمدة</caption><thead><tr><th scope="col">المكون / المهارة</th><th scope="col">العلامة / المستوى</th><th scope="col">الحد الأعلى</th><th scope="col">الوزن %</th><th scope="col">الملاحظة</th></tr></thead><tbody>
+@foreach(var row in details.GetProperty("components").EnumerateArray()){<tr><td>@Read(row,"name")</td><td>@(row.GetProperty("score").ValueKind==JsonValueKind.Null?Read(row,"level"):Amount(row,"score"))</td><td>@Amount(row,"maximumScore")</td><td>@Amount(row,"weight")</td><td>@Read(row,"feedback")</td></tr>}
+</tbody></table>
+<p class="gr-final-score">النتيجة: @if(item.GetProperty("score").ValueKind==JsonValueKind.Null){<span>تقييم وصفي حسب المهارات</span>}else{<bdi dir="ltr">@(Amount(item,"score")+" / "+Amount(item,"maximumScore"))</bdi>}</p>
+<footer><div><p>رقم الوثيقة: <b dir="ltr">@Read(c,"serial")</b></p><p>تاريخ الإصدار: @Read(c,"issuedAt")</p><p>امسح الرمز للتحقق من صلاحية الوثيقة. تتغير الحالة إذا نُشرت نسخة أحدث.</p></div>@if(verification is not null){<div><div data-gr-qr data-verification-path="@verification" aria-label="رمز التحقق من الشهادة"></div><a href="@verification" data-gr-verify>التحقق من صحة الوثيقة</a></div>}</footer>
+</main><script src="/js/vendor/qrcode.js"></script><script src="/js/features/certificate-document.js"></script></body></html>

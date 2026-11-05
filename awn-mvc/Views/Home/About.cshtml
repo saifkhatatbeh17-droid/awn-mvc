@@ -1,0 +1,122 @@
+@{
+    ViewData["BodyClass"] = "awn-story";
+}
+@section Head {
+
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="عون تجمع إدارة المدرسة والتعلم والتواصل في تجربة واحدة، بهوية مدرستك. تعرّف إلى المنظومة المصممة للمدارس الخاصة في الأردن.">
+<meta name="theme-color" content="#32131e"><meta name="awn-api-base-url" content="@ViewData["AwnApiBaseUrl"]"><meta name="awn-demo-mode" content="@ViewData["AwnDemoMode"]">
+<title>من نحن | عون — مساحة تجمع مدرستك</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/variables.css">
+<link rel="stylesheet" href="assets/css/about.css?v=25">
+<link rel="stylesheet" href="assets/css/about-hero.css?v=1">
+<link rel="stylesheet" href="assets/css/about-experience.css?v=1">
+<script defer src="js/components/about-experience.js?v=1"></script>
+<link rel="stylesheet" href="assets/css/brand.css?v=1"><script defer src="js/components/about.js?v=22"></script>
+<link rel="stylesheet" href="assets/css/components.css?v=1">
+<link rel="stylesheet" href="assets/css/about-hero-refresh.css" asp-append-version="true">
+<script defer src="js/components/about-hero-refresh.js" asp-append-version="true"></script>
+    
+    <script src="js/config/app-config.js"></script>
+    <script src="js/config/roles.js"></script>
+    <script src="js/utils/shared.js"></script>
+    <script src="js/services/http-client.js"></script>
+    <script src="js/services/demo-store.js"></script>
+    <script src="js/services/session.js"></script>
+    <script src="js/components/ui.js"></script>
+    <script src="js/components/brand.js"></script>
+  
+}
+
+<svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+<symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="icon-book" viewBox="0 0 24 24"><path d="M12 5v15M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v14h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/></symbol>
+<symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></symbol>
+</defs></svg>
+<a class="skip-link" href="#main-content">انتقل إلى المحتوى</a>
+<header class="site-header" id="top"><div class="shell nav-inner">
+<span data-awn-brand data-brand-href="about.html"></span>
+<nav class="desktop-nav" aria-label="القائمة الرئيسية"><a href="#story">حكاية عون</a><a href="#roles">لمن صُممت؟</a><a href="#journey">التجربة</a><a href="#questions">أسئلة تهمّك</a></nav>
+<div class="nav-actions"><a class="login-link" href="index.html">الدخول للمنظومة<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a><button class="menu-toggle" id="menu-toggle" type="button" aria-label="فتح القائمة" aria-controls="mobile-nav" aria-expanded="false"><span></span><span></span></button></div>
+</div><nav id="mobile-nav" class="mobile-nav" aria-label="قائمة الهاتف" hidden><a href="#story">حكاية عون</a><a href="#roles">لمن صُممت؟</a><a href="#journey">التجربة</a><a href="#questions">أسئلة تهمّك</a><a href="#demo">طلب عرض لمدرستك</a></nav></header>
+<main id="main-content">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-atmosphere" aria-hidden="true"><span class="aurora aurora-one"></span><span class="aurora aurora-two"></span><span class="orbital orbital-one"></span><span class="orbital orbital-two"></span><span class="star-field"></span></div>
+  <div class="shell experience-toolbar"><span class="experience-label"><span></span>تفاصيل تتصل. وأثر يمتد.</span><button class="motion-control" type="button" aria-pressed="false" hidden>إيقاف التأثيرات المتحركة</button></div>
+  <div class="shell hero-stage">
+    <div class="hero-message">
+      <p class="hero-audience">عون للمدارس الخاصة في الأردن</p>
+      <h1 class="hero-title" id="hero-title">إدارة أوضح لمدرستك.<span>ومساحة أكبر للتعلّم.</span></h1>
+      <p class="hero-description">اجمع الإدارة والمعلمين والطلبة والأسرة في مساحة واحدة. خطط، واجبات، ومتابعة يومية بهوية مدرستك، لتبقى الصورة واضحة للجميع.</p>
+      <div class="hero-ctas">
+        <a class="hero-primary" href="#demo">اطلب عرضًا لمدرستك<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+        <a class="hero-secondary" href="#roles"><span>استكشف تجربة عون</span><svg class="icon" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+      </div>
+      <ul class="hero-assurances"><li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg>لكل دور مساحته</li><li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg>باسم مدرستك وهويتها</li></ul>
+    </div>
+    <figure class="hero-preview" data-hero-preview aria-labelledby="connection-caption">
+      <figcaption class="hero-preview__caption" id="connection-caption"><span>كل دور. صورة أوضح.</span><small>تصوّر توضيحي</small></figcaption>
+      <div class="hero-preview__switch" role="group" aria-label="اختر مساحة لمعاينتها" hidden>
+        <button type="button" data-hero-lens="principal" aria-pressed="true">الإدارة</button>
+        <button type="button" data-hero-lens="teacher" aria-pressed="false">المعلم</button>
+        <button type="button" data-hero-lens="student" aria-pressed="false">الطالب</button>
+        <button type="button" data-hero-lens="parent" aria-pressed="false">ولي الأمر</button>
+      </div>
+      <section class="hero-preview__scene" data-hero-scene aria-live="polite" aria-atomic="true" aria-labelledby="hero-scene-title">
+        <div class="hero-preview__scene-heading"><span>من يوم المدرسة</span><span class="hero-preview__label" data-hero-label>الإدارة</span></div>
+        <h2 id="hero-scene-title" data-hero-scene-title>الصورة أوضح. والقرار أقرب.</h2>
+        <p data-hero-scene-description>تابع ما يحتاج اهتمامك، ثم انتقل إلى التفاصيل.</p>
+        <div class="hero-preview__cards">
+          <article class="hero-preview__card" data-hero-card><span class="hero-preview__step" aria-hidden="true">01</span><div><h3>متابعة اليوم الدراسي</h3><p>الحضور، الجدول، وحصص التغطية في سياق واحد.</p></div></article>
+          <article class="hero-preview__card" data-hero-card><span class="hero-preview__step" aria-hidden="true">02</span><div><h3>المراجعة والاعتماد</h3><p>راجع ما أُرسل إليك، واعرف الخطوة التالية.</p></div></article>
+          <article class="hero-preview__card" data-hero-card><span class="hero-preview__step" aria-hidden="true">03</span><div><h3>تواصل يصل لأصحابه</h3><p>تعاميم ومواعيد، لكلٍّ منها وجهته.</p></div></article>
+        </div>
+      </section>
+      <button class="hero-preview__explore" type="button" data-hero-explore hidden>استكشف مساحة الإدارة ←</button>
+    </figure>
+  </div>
+  <div class="shell hero-bottom"><p><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>إدارة، تعلّم، وتواصل في مكان واحد</p><p>بالعربية، من أول خطوة</p><a href="#story">حكاية بدأت من المدرسة<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a></div>
+</section>
+
+<section class="story section-space shell" id="story" aria-labelledby="story-title"><div class="story-heading"><h2 id="story-title">وراء كل مدرسة،<br>جهد يستحق <em>عونًا.</em></h2><div class="story-signature" aria-hidden="true">عَون / اسمٌ على مسمّى</div></div><div class="story-body"><p class="large-copy">المعلم يريد أن يعلّم. المدير يريد أن يرى الصورة كاملة. والأسرة تريد أن تطمئن.</p><p>بدأت فكرة عون من احتياج بسيط: أن يجد كل شخص في المدرسة ما يحتاجه، في مكان واضح. بدل أن تتوزع الخطط والواجبات والنتائج بين ملفات ورسائل متفرقة، تلتقي في تجربة مترابطة.</p><p>نطوّر عون للمدارس الخاصة في الأردن، بلغتها وسياق عملها، مع مساحة لكل مدرسة لتحتفظ بشخصيتها وتنظّم تجربتها حول احتياجاتها.</p><a class="inline-link" href="#journey">شاهد كيف تتصل التفاصيل<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a></div></section>
+
+<section class="roles-section section-space" id="roles" aria-labelledby="roles-title"><div class="shell"><div class="section-heading"><h2 id="roles-title">مدرسة واحدة.<br><em>وجهة واضحة لكل شخص.</em></h2><p>اختر دورًا، واكتشف كيف تساعد عون<br>في ترتيب يومه المدرسي.</p></div>
+<div class="role-tabs" role="tablist" aria-label="أدوار المنظومة">
+<button type="button" id="tab-teacher" role="tab" aria-controls="role-panel" aria-selected="true" data-role="teacher">المعلم</button>
+<button type="button" id="tab-principal" role="tab" aria-controls="role-panel" aria-selected="false" tabindex="-1" data-role="principal">مدير المدرسة</button>
+<button type="button" id="tab-student" role="tab" aria-controls="role-panel" aria-selected="false" tabindex="-1" data-role="student">الطالب</button>
+<button type="button" id="tab-parent" role="tab" aria-controls="role-panel" aria-selected="false" tabindex="-1" data-role="parent">ولي الأمر</button>
+<button type="button" id="tab-supervisor" role="tab" aria-controls="role-panel" aria-selected="false" tabindex="-1" data-role="supervisor">المشرف</button>
+<button type="button" id="tab-admin" role="tab" aria-controls="role-panel" aria-selected="false" tabindex="-1" data-role="admin">مسؤول المدرسة</button>
+</div>
+<div id="role-panel" class="role-panel" role="tabpanel" aria-labelledby="tab-teacher" tabindex="0">
+<div class="role-copy"><h3 id="role-title">مساحة أوسع للتعليم.</h3><p id="role-description">خطّط للدرس، تابع حضور طلبتك، وأعطِ كل تسليم ملاحظته. أدوات يومك قريبة، والسياق واضح من التحضير إلى التقييم.</p><ul id="role-features" class="check-list"><li>خطط دروس محفوظة ومراجعات واضحة</li><li>واجبات وتسليمات في مسار واحد</li><li>علامات وتغذية راجعة لكل طالب</li></ul><a class="inline-link" href="index.html">استكشف بوابة الدخول<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a></div>
+<div class="product-preview" aria-label="مثال توضيحي للواجهة"><div class="preview-bar"><span class="preview-brand">عون <span>/</span> <span id="preview-role">مساحة المعلم</span></span><span class="preview-avatar" aria-hidden="true">ع</span></div><div class="preview-content"><div class="preview-welcome"><span id="preview-greeting">يوم تعلّم جديد.</span><small>معاينة توضيحية</small></div><h4 id="preview-title">من التحضير إلى الأثر</h4><div id="preview-rows"><div class="preview-row"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg><div><strong>خطة درس: الفكرة الرئيسة</strong><small>اللغة العربية · العاشر</small></div><span class="preview-status">مسودة</span></div><div class="preview-row"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><div><strong>التسليمات بانتظارك</strong><small>قراءة الإجابات وكتابة الملاحظات</small></div><span class="preview-status">للمراجعة</span></div><div class="preview-row"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg><div><strong>سجل العلامات</strong><small>رصد واضح، ثم اعتماد ونشر</small></div><span class="preview-status">متابعة</span></div></div><div class="preview-bottom"><span class="status-dot"></span><span id="preview-footnote">السياق حاضر: الشعبة، المبحث، والفصل.</span></div></div></div>
+</div></div></section>
+
+<section class="journey section-space shell" id="journey" aria-labelledby="journey-title"><div class="section-heading"><h2 id="journey-title">التعلّم رحلة.<br>وعون تصل <em>خطواتها.</em></h2><p>القيمة في وصول العمل إلى الشخص التالي،<br>بسياقه وملاحظاته وتاريخه.</p></div><ol class="journey-track"><li><span class="step-no">01</span><h3>يبدأ بخطة</h3><p>يحضّر المعلم درسه، ويحتفظ بنسخه، ويرسله للمراجعة.</p><span class="step-owner">المعلم والمشرف</span></li><li><span class="step-no">02</span><h3>يتحوّل إلى مشاركة</h3><p>يجد الطالب واجبه، يكتب إجابته، ويسلّم عمله من مساحته.</p><span class="step-owner">المعلم والطالب</span></li><li><span class="step-no">03</span><h3>ينمو بالملاحظة</h3><p>يصحح المعلم ويضيف تغذية راجعة، وتراجع الإدارة النتائج قبل نشرها.</p><span class="step-owner">المعلم والإدارة</span></li><li><span class="step-no">04</span><h3>وتكتمل الصورة</h3><p>تظهر النتيجة المعتمدة للطالب وولي أمره، لتصبح المتابعة أكثر وضوحًا.</p><span class="step-owner">الطالب والأسرة</span></li></ol></section>
+
+<section class="identity-section section-space" id="identity" aria-labelledby="identity-title"><div class="shell identity-layout"><div class="identity-copy"><h2 id="identity-title">اسمها مدرستك.<br>وشخصيتها <em>كذلك.</em></h2><p>عون هي الأساس، وهوية مدرستك هي الواجهة. الاسم والشعار والألوان يرافقون المستخدم في تجربته اليومية.</p><p>جرّب لونًا لترى الفكرة. هذه معاينة بصرية، ولا تغيّر إعدادات أي مدرسة.</p><div class="theme-options" role="group" aria-label="جرّب لون هوية المدرسة"><button type="button" class="theme-option burgundy" data-theme="burgundy" aria-label="هوية عنّابية" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></button><button type="button" class="theme-option forest" data-theme="forest" aria-label="هوية خضراء" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></button><button type="button" class="theme-option blue" data-theme="blue" aria-label="هوية زرقاء" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></button><span id="theme-label" aria-live="polite">عنّابي عون</span></div></div>
+<div class="school-stationery" data-theme="burgundy"><div class="stationery-sheet back-sheet" aria-hidden="true"></div><div class="stationery-sheet front-sheet"><div class="school-mark"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg><div>مدرستك<small>مساحة التعلّم الخاصة بنا</small></div></div><div class="sheet-rule"></div><h3>أهلًا بيومٍ<br>مليء بالاحتمالات.</h3><p>خططي <span>·</span> واجباتي <span>·</span> إنجازاتي</p><div class="sheet-lines" aria-hidden="true"><span></span><span></span><span></span></div><div class="sheet-foot"><span>بهويتنا. ولأجل طلبتنا.</span><strong>بدعم عون</strong></div></div><p class="stationery-caption">هوية واحدة، عبر تجربة المدرسة.</p></div></div></section>
+
+<section class="ai-section section-space shell" aria-labelledby="ai-title"><div class="ai-paper"><div class="ai-paper-heading"><svg class="icon" aria-hidden="true"><use href="#icon-star"/></svg><strong>من المرجع إلى مسودة</strong><span>مثال توضيحي</span></div><div class="reference-fragment"><span>المرجع الذي تختاره</span><p>«يستخرج الطالب الفكرة الرئيسة، ويدعم فهمه بدليل من النص.»</p></div><div class="ai-paper-divider" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></div><div class="draft-fragment"><strong>اقتراح قابل للتحرير</strong><p>قراءة فردية، مناقشة الدليل، ثم كتابة ملخص قصير.</p><span><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg>تراجعه أنت قبل إدراجه في الخطة</span></div></div><div class="ai-copy"><h2 id="ai-title">مساعدة ذكية.<br><em>والقرار لك.</em></h2><p>الفكرة أن يختصر المساعد بداية العمل: تنظيم مرجع، واقتراح نشاط، وصياغة مسودة. يبقى المعلم صاحب الخبرة والمراجعة والقرار.</p><ul class="plain-list"><li>ينطلق من مرجع تسميه وتختاره.</li><li>يعرض مسودة يمكنك تعديلها.</li><li>تختار أنت ما يُدرج في خطتك.</li></ul><p class="honest-note">المساعد في النسخة الحالية محاكاة توضيحية. تشغيل الذكاء الاصطناعي الفعلي يأتي مع ربط الخدمة.</p></div></section>
+
+<section class="principles-section"><div class="shell principles-layout"><h2>ما نؤمن به،<br>يظهر في <em>التفاصيل.</em></h2><div class="principles-list"><article><h3>وضوح يخفّف العبء</h3><p>المهمة التالية ظاهرة، وحالة العمل مفهومة، والمعلومة في سياقها.</p></article><article><h3>المدرسة تحتفظ بشخصيتها</h3><p>هوية مستقلة ومساحات بحسب الأدوار وعلاقات المدرسة.</p></article><article><h3>التقنية في خدمة الإنسان</h3><p>أدوات تدعم جهد المعلم وتقرّب الأسرة من تجربة الطالب.</p></article></div></div></section>
+
+<section class="faq-section section-space shell" id="questions" aria-labelledby="questions-title"><h2 id="questions-title">صورة أوضح،<br><em>قبل أن نبدأ.</em></h2><div class="faq-list">
+<details><summary>ما هي عون، ولمن صُممت؟<span aria-hidden="true">+</span></summary><p>عون منظومة لإدارة التعلم والعمل المدرسي، موجّهة للمدارس الخاصة في الأردن. تجمع مساحات الإدارة والإشراف والتعليم والتواصل، مع تجربة لكل من المعلم والطالب وولي الأمر.</p></details>
+<details><summary>هل تظهر المنظومة باسم مدرستنا؟<span aria-hidden="true">+</span></summary><p>نعم، تدعم الواجهات تخصيص اسم المدرسة وشعارها وألوانها. تبقى عون اسم المنتج، وتظهر مدرستك بهويتها اليومية أمام مستخدميها.</p></details>
+<details><summary>ما الذي يمكن تجربته حاليًا؟<span aria-hidden="true">+</span></summary><p>النسخة الحالية فرونت إند بمحاكاة محلية: إعداد المدرسة، الخطط، الحضور، الواجبات والتسليم، النتائج، الرسائل، والاختبارات الصفية. البيانات التجريبية محفوظة في المتصفح؛ التزامن بين الأجهزة والإرسال الخارجي وتشغيل AI الفعلي يحتاج ربط الخادم.</p></details>
+<details><summary>هل عون نظام تابع لوزارة التربية والتعليم؟<span aria-hidden="true">+</span></summary><p>عون منتج مستقل للمدارس الخاصة ضمن مرجعيتها التعليمية. لا تعني الواجهات اعتمادًا وزاريًا أو اتصالًا بأنظمة الوزارة؛ السياسات والنماذج تعتمدها المدرسة والجهات المختصة.</p></details>
+<details><summary>كيف نبدأ تجربة تناسب مدرستنا؟<span aria-hidden="true">+</span></summary><p>حدّد حجم المدرسة وأهم مسار تريد تجربته من النموذج أدناه، ثم استكشف بوابة الدخول. في العرض المحلي يحفظ النموذج طلبًا تجريبيًا فقط، ولا يرسل رسالة لفريق عون أو يؤكد حجز موعد.</p></details>
+</div></section>
+
+<section class="contact-section" id="demo" aria-labelledby="contact-title"><div class="shell contact-layout"><div class="contact-copy"><h2 id="contact-title">لنمنح يومكم<br>المدرسي <em>مساحة أفضل.</em></h2><p>كل مدرسة لها أولوياتها.<br>أخبرنا من أين تريد أن تبدأ.</p><a class="text-link" href="index.html">لديك حساب؟ ادخل إلى عون<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a></div>
+<form id="demo-form" class="demo-form"><div class="form-heading"><h3>طلب عرض لمدرستك</h3><p id="demo-mode-note">النموذج تجريبي حاليًا؛ لا يُرسل طلبًا أو يؤكد حجزًا.</p></div><label>اسم المدرسة<input name="schoolName" autocomplete="organization" required maxlength="120" placeholder="اسم مدرستك"></label><div class="form-pair"><label>اسمك<input name="contactName" autocomplete="name" required maxlength="80" placeholder="الاسم الكامل"></label><label>البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="name@@school.com" dir="ltr"></label></div><div class="form-pair"><label>عدد الطلبة<select name="studentCount" required><option value="">اختر النطاق</option><option>أقل من 200</option><option>200–500</option><option>501–1000</option><option>أكثر من 1000</option></select></label><label>أولويتك الأولى<select name="priority" required><option value="">اختر ما يهمّك</option><option>إدارة المدرسة والطلبة</option><option>الخطط والمتابعة التعليمية</option><option>الواجبات والنتائج</option><option>التواصل مع الأسرة</option></select></label></div><button class="button button-dark" type="submit">حفظ طلب تجريبي<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button><p id="form-status" role="status" aria-live="polite"></p><small class="form-privacy">في هذه النسخة تُحفظ البيانات محليًا في متصفحك. يُفضّل استخدام بيانات تجريبية.</small></form>
+</div></section>
+</main>
+<footer class="site-footer shell"><a class="footer-word" href="#top" aria-label="عون — العودة إلى بداية الصفحة">عـون<span>نكون عونًا، ليكون التعليم أولًا.</span></a><nav aria-label="روابط التذييل"><a href="#story">من نحن</a><a href="#questions">الأسئلة الشائعة</a><a href="index.html">بوابة الدخول</a></nav><p>عون لإدارة المدارس · الأردن<br><span>© <span id="copyright-year">2026</span> عون</span></p></footer>
+

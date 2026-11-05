@@ -1,0 +1,16 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject awn_mvc.Authentication.FrontendRuntime Runtime
+<!doctype html>
+@Html.Raw(ViewData["HtmlTheme"] as string == "light" ? "<html lang=\"ar\" dir=\"rtl\" data-theme=\"light\">" : "<html lang=\"ar\" dir=\"rtl\">")
+<head>
+@if (!Runtime.DemoMode) { <meta name="awn-csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken"> }
+@await RenderSectionAsync("Head", required: false)
+@if (string.Equals(ViewContext.RouteData.Values["controller"]?.ToString(), "Dashboard", StringComparison.OrdinalIgnoreCase))
+{
+<link rel="stylesheet" href="/assets/css/dashboard-design.css" asp-append-version="true">
+}
+</head>
+<body class="@ViewData["BodyClass"]">
+@RenderBody()
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "awn-mvc-frontend-checks",
+  "private": true,
+  "scripts": {
+    "test": "node tests/verify-migration.cjs && node tests/verify-pages.cjs",
+    "build:database": "node scripts/database/build-install.cjs && node scripts/database/build-erd.cjs",
+    "migrate:database": "powershell -NoProfile -File scripts/database/migrate.ps1",
+    "verify:database-files": "node tests/verify-database-files.cjs",
+    "test:auth": "node tests/verify-auth.cjs",
+    "test:frontend:all": "node tests/verify-migration.cjs && node tests/verify-public-pages.cjs && node tests/verify-navigation.cjs",
+    "test:auth:admin": "node tests/verify-admin-render.cjs",
+    "test:accounts": "node tests/verify-account-management.cjs",
+    "test:academic": "powershell -NoProfile -File scripts/qa/academic-qa.ps1",
+    "test:people": "powershell -NoProfile -File scripts/qa/people-qa.ps1",
+    "test:enrollments": "powershell -NoProfile -File scripts/qa/enrollment-qa.ps1",
+    "test:links": "powershell -NoProfile -File scripts/qa/links-qa.ps1",
+    "test:timetable": "powershell -NoProfile -File scripts/qa/timetable-qa.ps1",
+    "test:dashboards": "powershell -NoProfile -File scripts/qa/dashboard-qa.ps1",
+    "test:operations": "powershell -NoProfile -File scripts/qa/operations-qa.ps1",
+    "test:database:install": "powershell -NoProfile -File scripts/qa/verify-operations-install.ps1",
+    "inventory": "node scripts/requirements/inventory.cjs",
+    "test:roles": "powershell -NoProfile -File scripts/qa/role-boundaries-qa.ps1",
+    "test:login:routes": "node tests/roles/verify-login-redirects.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "30.1.2",
+    "prettier": "3.9.10"
+  }
+}

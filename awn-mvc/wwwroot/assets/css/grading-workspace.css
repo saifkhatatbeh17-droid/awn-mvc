@@ -1,0 +1,179 @@
+.gr-workspace [data-gr-components],
+.gr-workspace [data-gr-levels],
+.gr-workspace .gr-mark {
+  grid-column: 1/-1;
+}
+.gr-workspace .gr-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.gr-workspace .gr-mark {
+  display: grid;
+  gap: 1rem;
+}
+.gr-workspace details {
+  margin-block: 1.25rem;
+}
+.gr-workspace summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.gr-workspace [aria-pressed="true"] {
+  border: 1px solid var(--color-brand);
+}
+.gr-workspace table {
+  min-width: 600px;
+}
+.gr-workspace td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.gr-workspace textarea {
+  white-space: pre-wrap;
+}
+.gr-workspace a {
+  overflow-wrap: anywhere;
+}
+.gr-certificate {
+  margin: 0;
+  padding: 2rem;
+  background: #f5f2ec;
+  color: #29222b;
+  font-family: var(--font-family-base, Tahoma, Arial, sans-serif);
+  line-height: 1.8;
+}
+.gr-certificate main {
+  max-width: 1000px;
+  padding: 2rem;
+  margin: 1rem auto;
+  background: #fff;
+  border: 1px solid var(--color-border);
+}
+.gr-certificate header {
+  text-align: center;
+  border-bottom: 3px solid var(--color-brand);
+  margin-bottom: 1.5rem;
+}
+.gr-certificate h1 {
+  color: var(--color-brand);
+}
+.gr-certificate dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.gr-certificate dt {
+  font-weight: 700;
+}
+.gr-certificate dd {
+  margin: 0;
+}
+.gr-certificate table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.gr-certificate caption {
+  font-weight: 700;
+  padding: 1rem;
+}
+.gr-certificate td,
+.gr-certificate th {
+  padding: 0.6rem;
+  border: 1px solid var(--color-border);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.gr-certificate footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  align-items: center;
+  margin-top: 2rem;
+  border-top: 1px solid var(--color-border);
+}
+.gr-certificate [data-gr-qr] {
+  width: 150px;
+  flex-shrink: 0;
+}
+.gr-certificate [data-gr-qr] svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gr-document-warning {
+  background: #fff3cd;
+  padding: 1rem;
+  border: 2px solid #9b6c00;
+}
+.gr-final-score {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.gr-print-actions {
+  max-width: 1000px;
+  margin: auto;
+  display: flex;
+  gap: 1rem;
+}
+.gr-print-actions button,
+.gr-print-actions a {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-brand);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--color-brand);
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .gr-workspace .gr-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gr-certificate {
+    padding: 0.5rem;
+  }
+  .gr-certificate main {
+    padding: 0.75rem;
+    overflow-x: auto;
+  }
+  .gr-certificate dl {
+    grid-template-columns: 1fr;
+  }
+  .gr-certificate footer {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+@media print {
+  .gr-certificate {
+    background: #fff;
+    padding: 0;
+  }
+  .gr-certificate main {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: none;
+  }
+  .gr-print-actions {
+    display: none;
+  }
+  .gr-certificate table {
+    font-size: 10pt;
+  }
+  .gr-certificate tr,
+  .gr-certificate footer {
+    break-inside: avoid;
+  }
+  .gr-certificate header {
+    break-after: avoid;
+  }
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}
+
+.gr-certificate :is(button,a):focus-visible { outline:3px solid var(--color-focus-ring); outline-offset:3px; }
+.gr-certificate [dir="ltr"] { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }

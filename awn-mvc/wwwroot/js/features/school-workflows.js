@@ -1,0 +1,1081 @@
+﻿// Live school workflows. No local demo persistence or optimistic success messages.
+(() => {
+  const states = new WeakMap(),
+    active = new Set();
+  const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
+  const labels = {
+    new: "غير مسجل",
+    draft: "مسودة",
+    submitted: "مرسل",
+    locked: "مقفل",
+    present: "حاضر",
+    absent: "غائب",
+    late: "متأخر",
+    excused: "بعذر",
+    left_early: "غادر مبكرًا",
+    approved: "معتمد",
+    rejected: "مرفوض",
+    returned: "معاد للتعديل",
+    archived: "مؤرشف",
+    cancelled: "ملغى",
+    withdrawn: "مسحوب",
+    active: "فعال",
+    on_leave: "في إجازة",
+    revoked: "مسحوب",
+    completed: "مكتمل",
+    scheduled: "مجدول",
+    in_progress: "قيد التنفيذ",
+    annual: "سنوية",
+    sick: "مرضية",
+    personal: "شخصية",
+    unpaid: "دون راتب",
+    departure: "مغادرة",
+  };
+  const text = (v) => esc(labels[v] || v),
+    option = (id, name, selected) =>
+      `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(name)}</option>`;
+  const button = (action, title, id = "") =>
+    `<button type="button" data-wf-action="${action}" data-wf-id="${esc(id)}">${esc(title)}</button>`;
+  const field = (name, title, type = "text", value = "", required = true, max = 500) =>
+    `<label>${esc(title)}<input name="${name}" type="${type}" value="${esc(value)}" ${required ? "required" : ""} ${type === "number" ? 'step="any"' : ""} ${type === "text" ? 'maxlength="' + max + '"' : ""}></label>`;
+  const area = (name, title, value = "", max = 3000) =>
+    `<label>${esc(title)}<textarea name="${name}" rows="3" maxlength="${max}" required>${esc(value)}</textarea></label>`;
+  const box = (title, html) => `<section class="sql-card"><h2>${esc(title)}</h2>${html}</section>`;
+  const stamp = (v) => {
+    if (!v) return "";
+    const d = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(v) ? v : v + "Z");
+    return d.toLocaleString("ar-JO");
+  };
+  const page = (s, total, length) =>
+    `<div class="sql-pagination">${button("prev", "السابق")}<span>${length ? s.offset + 1 : 0}–${s.offset + length} من ${total}</span>${button("next", "التالي")}</div>`;
+  const query = (s) => "schoolId=" + encodeURIComponent(s.school) + (s.ownOnly ? "&ownOnly=true" : "");
+  const api = (s, kind, id = "") => "/api/workflows/" + kind + (id ? "/" + id : "") + "?" + query(s);
+  async function all(url) {
+    const out = [];
+    let offset = 0;
+    do {
+      const data = await AwnHttp.data(
+        url + (url.includes("?") ? "&" : "?") + "offset=" + offset + "&limit=200",
+      );
+      out.push(...data.records);
+      offset += data.records.length;
+      if (!data.records.length || offset >= data.total) break;
+    } while (true);
+    return out;
+  }
+  function message(s, value, error = false) {
+    const e = s.host.querySelector("[data-wf-message]");
+    if (e) {
+      e.textContent = value;
+      e.setAttribute("role", error ? "alert" : "status");
+    }
+  }
+  function shell(s, html) {
+    s.host.innerHTML = `<div data-wf-message role="status" tabindex="-1"></div>${html}`;
+    s.host.querySelectorAll('[data-wf-action="prev"]').forEach((b) => (b.disabled = s.offset === 0));
+    s.host
+      .querySelectorAll('[data-wf-action="next"]')
+      .forEach((b) => (b.disabled = s.offset + 20 >= s.total));
+  }
+  async function upload(s, input) {
+    const file = input?.files?.[0];
+    if (!file) throw Error("اختر ملفًا أولًا.");
+    const form = new FormData();
+    form.append("file", file);
+    const result = await AwnHttp.data("/api/files?" + query(s), {
+      method: "POST",
+      body: form,
+      timeoutMs: 60000,
+    });
+    s.files.push(result.id);
+    s.dirty = true;
+    const node = s.host.querySelector("[data-wf-files]");
+    if (node) node.innerHTML = files(s);
+    input.value = "";
+    message(s, "تم رفع الملف وحفظه. أكمِل حفظ النموذج لربطه بالسجل.");
+  }
+  function files(s, editable = true) {
+    return s.files
+      .map(
+        (id, i) =>
+          `<span class="sql-badge"><a href="/api/files/${esc(id)}?${query(s)}" target="_blank" rel="noopener">مرفق ${i + 1}</a> ${editable ? button("remove-file", "إزالة من النموذج", id) : ""}</span>`,
+      )
+      .join("");
+  }
+  function attachments(s) {
+    return `<div class="wf-attachments"><label>مرفق خاص — حتى 10 ميجابايت<input type="file" data-wf-file accept=".png,.jpg,.jpeg,.pdf,.txt,.docx"></label>${button("upload", "رفع المرفق")}<div data-wf-files>${files(s)}</div></div>`;
+  }
+  function attendanceSummary(s) {
+    const form = s.host.querySelector('[data-wf-form="attendance-save"]');
+    if (!form?.closest('.teacher-attendance')) return;
+    const values = new FormData(form);
+    const counts = { present: 0, absent: 0, late: 0, other: 0, unmarked: 0 };
+    s.marks.forEach((_, i) => { const value = values.get('status-' + i); if (!value) counts.unmarked++; else if (value in counts) counts[value]++; else counts.other++; });
+    const summary = s.host.querySelector('[data-ta-summary]');
+    if (summary) summary.textContent = `${counts.present} حاضر · ${counts.absent} غائب · ${counts.late} متأخر${counts.other ? ` · ${counts.other} حالة أخرى مسجلة` : ''}${counts.unmarked ? ` · ${counts.unmarked} لم يُحدد` : ''}`;
+    form.querySelectorAll('[data-ta-student]').forEach((row, i) => row.dataset.status = values.get('status-' + i) || 'unmarked');
+  }
+  function teacherAttendance(s, r, editable, filter) {
+    const choices = [['present', 'حاضر', '✓'], ['absent', 'غائب', '−'], ['late', 'متأخر', '◷']];
+    const rows = r.records.map((row, i) => {
+      const legacy = row.status && !choices.some(([value]) => value === row.status);
+      return `<li class="ta-student" data-ta-student><div class="ta-name"><strong>${esc(row.name)}</strong><small>${esc(row.code)}</small>${legacy ? `<span class="ta-previous">الحالة المسجلة: ${text(row.status)}</span><input type="hidden" name="status-${i}" value="${esc(row.status)}" data-ta-legacy>` : ''}</div><div class="ta-choices" role="radiogroup" aria-label="حضور ${esc(row.name)}">${choices.map(([value, label, icon]) => `<label class="ta-choice ta-${value}"><input type="radio" name="status-${i}" value="${value}" aria-label="${label} — ${esc(row.name)}" ${row.status === value ? 'checked' : ''} ${editable ? '' : 'disabled'}><span><i aria-hidden="true">${icon}</i>${label}</span></label>`).join('')}</div><input type="hidden" name="reason-${i}" value="${esc(row.reason || '')}">${row.reason ? `<p class="ta-reason">الملاحظة المسجلة: ${esc(row.reason)}</p>` : ''}</li>`;
+    }).join('');
+    shell(s, `<section class="sql-card teacher-attendance"><header class="ta-heading"><div><h2>كشف حضور الطلاب</h2><p>${esc(r.className)} <span>·</span> ${esc(r.subjectName)}</p></div><span class="ta-state">${text(r.status)}</span></header>${filter}${r.records.length ? `<form data-wf-form="attendance-save"><div class="ta-toolbar"><div><strong>الطلاب: ${r.records.length}</strong><p data-ta-summary role="status" aria-live="polite"></p></div>${editable ? button('all-present', 'حضور للجميع') : '<span class="ta-readonly">الكشف للقراءة فقط</span>'}</div><div class="ta-roster-head" aria-hidden="true"><span>اسم الطالب</span><span>حالة الحضور</span></div><ul class="ta-roster" aria-label="كشف حضور الطلاب">${rows}</ul><footer class="ta-footer">${editable ? '<div class="ta-save-actions"><button type="submit" name="action" value="submit" class="ta-primary">حفظ وإرسال الحضور</button><button type="submit" name="action" value="draft">حفظ كمسودة</button></div><p>يمكن تعديل المسودة. بعد الإرسال يصبح الكشف للقراءة فقط.</p>' : ''}<details class="ta-note"><summary>إضافة ملاحظة ${editable ? '(اختياري)' : 'للإجراء'}</summary><label>ملاحظة الكشف<input name="note" maxlength="500"></label></details>${r.canApprove && r.status === 'submitted' ? '<button name="action" value="lock">اعتماد وقفل</button>' : ''}${r.canApprove && ['submitted','locked'].includes(r.status) ? '<button name="action" value="reopen">إعادة فتح للتصحيح</button>' : ''}</footer></form>` : '<div class="ta-empty"><h3>لا يوجد طلاب مسجلون في هذه الشعبة</h3><p>اختر الحصة أو التاريخ المطلوب لعرض الطلاب.</p></div>'}</section>`);
+    attendanceSummary(s);
+  }
+  async function attendance(s) {
+    if (s.role === "parent") {
+      if (!s.child) return shell(s, box("متابعة الحضور", "<p>اختر ابنًا مرتبطًا بحسابك لعرض حضوره.</p>"));
+      const url =
+        "/api/attendance/history?" +
+        query(s) +
+        "&studentId=" +
+        encodeURIComponent(s.child) +
+        "&offset=" +
+        s.offset +
+        "&limit=20" +
+        (s.from ? "&from=" + s.from : "") +
+        (s.to ? "&to=" + s.to : "");
+      const data = await AwnHttp.data(url);
+      s.total = data.total;
+      s.from = data.from;
+      s.to = data.to;
+      shell(
+        s,
+        box(
+          "سجل الحضور",
+          `<form data-wf-form="history">${field("from", "من", "date", s.from)}${field("to", "إلى", "date", s.to)}<button>عرض</button></form>${data.records.length ? `<div class="sql-overflow"><table><caption>الكشوف المرسلة والمعتمدة للابن المختار</caption><thead><tr><th>التاريخ</th><th>الشعبة</th><th>الحالة</th><th>السبب</th></tr></thead><tbody>${data.records.map((r) => `<tr><td>${esc(r.date)}</td><td>${esc(r.className)}</td><td>${text(r.status)}</td><td>${esc(r.reason || "—")}</td></tr>`).join("")}</tbody></table></div>` : "<p>لا توجد سجلات متاحة خلال الفترة المحددة.</p>"}${page(s, data.total, data.records.length)}`,
+        ),
+      );
+      return;
+    }
+    s.mode = s.mode || "lesson";
+    const calendar = await AwnHttp.data(
+      "/api/timetable/calendar?" + query(s) + "&days=1&limit=200" + (s.date ? "&from=" + s.date : ""),
+    );
+    s.date = calendar.from;
+    let lessons = calendar.records.map((r) => ({
+      id: r.id,
+      name: s.role === "teacher" ? r.className + " · " + r.startTime.slice(0, 5) : r.subjectName + " / " + r.className + " / " + r.startTime,
+    }));
+    if (s.role === "teacher") {
+      const covers = await all(api(s, "covers"));
+      for (const row of covers.filter((r) => r.date === s.date && r.status === "active"))
+        if (!lessons.some((l) => l.id === row.lessonId))
+          lessons.push({ id: row.lessonId, name: "تغطية: " + row.subjectName + " / " + row.className });
+    }
+    if (s.mode === "daily") {
+      const classes = await AwnHttp.data("/api/attendance/classes?" + query(s) + "&date=" + s.date);
+      lessons = classes.records;
+    }
+    if (!lessons.some((l) => l.id === s.lesson)) s.lesson = lessons[0]?.id || "";
+    const modeField = `<label>نوع الكشف<select name="mode">${option("lesson", "حضور الحصة", s.mode)}${option("daily", "الحضور الصباحي للشعبة", s.mode)}</select></label>`;
+    const filter = s.role === "teacher" ? `<form data-wf-form="attendance-filter" class="ta-filter"><label>${s.mode === 'daily' ? 'الشعبة' : 'الشعبة والحصة'}<select name="lesson">${lessons.map(r => option(r.id, r.name, s.lesson)).join('')}</select></label>${field('date', 'التاريخ', 'date', s.date)}<button type="submit">عرض الطلاب</button><details class="ta-options"><summary>خيارات الكشف</summary>${modeField}</details></form>` : `<form data-wf-form="attendance-filter">${modeField}${field("date", "تاريخ الحضور", "date", s.date)}<label>الحصة<select name="lesson">${lessons.map((r) => option(r.id, r.name, s.lesson)).join("")}</select></label><button>عرض الكشف</button></form>`;
+    if (!s.lesson) {
+      shell(s, s.role === 'teacher' ? `<section class="sql-card teacher-attendance"><h2>كشف حضور الطلاب</h2>${filter}<div class="ta-empty"><h3>لا توجد حصص لهذا اليوم</h3><p>اختر تاريخًا آخر لعرض حصصك وطلابك.</p></div></section>` : box("الحضور والغياب", filter + "<p>لا توجد حصص متاحة لهذا الحساب في اليوم المحدد.</p>"));
+      return;
+    }
+    s.register = await AwnHttp.data(
+      "/api/attendance/" +
+        (s.mode === "daily" ? "classes" : "lessons") +
+        "/" +
+        s.lesson +
+        "?" +
+        query(s) +
+        "&date=" +
+        s.date,
+    );
+    const r = s.register,
+      editable = r.canRecord && ["new", "draft"].includes(r.status);
+    s.marks = r.records;
+    if (s.role === "teacher") return teacherAttendance(s, r, editable, filter);
+    shell(
+      s,
+      box(
+        "الحضور والغياب",
+        filter +
+          `<p>${esc(r.subjectName)} / ${esc(r.className)} · ${text(r.status)}</p>${r.records.length ? `<form data-wf-form="attendance-save"><div class="sql-actions">${editable ? button("all-present", "تحديد الجميع حاضرًا") : ""}${button("visual-roster", "العرض البصري للطلاب")}</div><div class="sql-overflow"><table><caption>طلاب الشعبة وفق تسجيلهم في تاريخ الكشف</caption><thead><tr><th>الطالب</th><th>الحالة</th><th>السبب / العذر</th></tr></thead><tbody>${r.records.map((row, i) => `<tr><td>${esc(row.name)}<br><small>${esc(row.code)}</small></td><td><select name="status-${i}" aria-label="حالة ${esc(row.name)}" ${editable ? "" : "disabled"}><option value="">لم تسجل</option>${["present", "absent", "late", "excused", "left_early"].map((k) => option(k, labels[k], row.status)).join("")}</select></td><td><input name="reason-${i}" aria-label="سبب الحالة للطالب ${esc(row.name)}" maxlength="500" value="${esc(row.reason)}" ${editable ? "" : "disabled"}></td></tr>`).join("")}</tbody></table></div>${field("note", "ملاحظة الحفظ أو القرار")}${editable ? '<button name="action" value="draft">حفظ مسودة</button><button name="action" value="submit">إرسال الكشف</button>' : ""}${r.canApprove && r.status === "submitted" ? '<button name="action" value="lock">اعتماد وقفل</button>' : ""}${r.canApprove && ["submitted", "locked"].includes(r.status) ? '<button name="action" value="reopen">إعادة فتح للتصحيح</button>' : ""}</form>` : "<p>لا يوجد طلاب مسجلون لهذه الحصة في هذا التاريخ.</p>"}${button("refresh", "تحديث الكشف")}`,
+      ),
+    );
+  }
+  async function plans(s) {
+    if (s.editing) {
+      const detail = await AwnHttp.data(api(s, "plans", s.editing)),
+        p = detail.plan;
+      s.detail = detail;
+      s.files = p.content.fileIds || [];
+      const editable =
+        ["teacher", "school_admin"].includes(s.role) && ["draft", "returned"].includes(p.status);
+      let html = `<p>${esc(p.title)} · ${text(p.status)} · النسخة ${p.version}</p>${button("back", "العودة للقائمة")}`;
+      if (p.planType === "term") html = `<div class="term-detail-heading"><div><span class="term-kicker">الخطة الفصلية</span><h2>${esc(p.title)}</h2><p><span class="term-status">${text(p.status)}</span><span>النسخة ${p.version}</span></p></div><div class="sql-actions"><button type="button" data-wf-action="back" class="term-back-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>العودة للخطط</span></button><button type="button" data-wf-action="print-term-plan" class="term-print-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V3h12v5M6 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 11h2"/></svg><span>طباعة النموذج الرسمي</span></button></div></div>`;
+      if (editable) html += await planForm(s, p);
+      else if (p.planType === "term" && p.content.termPreparation) html += await termPlanForm(s, p, true);
+      else if (p.planType === "daily" && p.content.preparation) html += await preparationForm(s, p, true);
+      else
+        html += `<h3>الأهداف</h3><p class="wf-pre">${esc(p.content.objectives)}</p><h3>الأنشطة</h3><p class="wf-pre">${esc(p.content.activities)}</p><h3>التقييم</h3><p class="wf-pre">${esc(p.content.assessment)}</p><div data-wf-files>${files(s, false)}</div>`;
+      if (p.planType === "term" && editable) html += `<details class="term-extra"><summary>خيارات إضافية</summary><form data-wf-form="plan-decision"><input type="hidden" name="note" value="أرشفة الخطة الفصلية"><p>تؤدي الأرشفة إلى إخراج الخطة من العمل الجاري.</p><button name="action" value="archive">أرشفة الخطة</button></form></details>`;
+      else html += `<form data-wf-form="plan-decision">${area("note", "ملاحظات الإجراء", "", 3000)}${editable ? '<p>يتطلب اعتماد هذا النموذج موافقة المدير والمشرف التربوي معًا على النسخة نفسها.</p><button name="action" value="submit">إرسال إلى المدير والمشرف التربوي</button>' : ""}${["supervisor", "principal"].includes(s.role) && p.status === "submitted" ? `${detail.reviews.some(r => r.version === p.version && r.reviewerRole === s.role && r.decision === "approved") ? "<p>تم تسجيل موافقتك؛ بانتظار الطرف الآخر.</p>" : '<button name="action" value="approved">اعتماد الخطة</button>'}<button name="action" value="returned">إعادة للتعديل</button>` : ""}${["teacher", "school_admin"].includes(s.role) && ["draft", "returned", "approved"].includes(p.status) ? '<button name="action" value="archive">أرشفة</button>' : ""}</form>`;
+      if (p.status === "approved" && ["teacher", "school_admin"].includes(s.role))
+        html += `<form data-wf-form="progress">${field("completedUnits", "الوحدات المنجزة", "number", detail.progress?.completedUnits ?? 0)}${field("totalUnits", "إجمالي وحدات الخطة", "number", detail.progress?.totalUnits ?? 1)}${field("note", "ملاحظة تقدم التنفيذ", "text", detail.progress?.note || "")}<button>حفظ تقدم التنفيذ</button></form>`;
+      else if (detail.progress)
+        html += `<p>تقدم التنفيذ: ${detail.progress.completedUnits} / ${detail.progress.totalUnits} وحدة · ${esc(detail.progress.note)}</p>`;
+      html += `${p.planType === "term" ? "<details class=\"term-audit\"><summary>سجل المراجعة والنسخ السابقة</summary>" : ""}<h3>سجل المراجعة</h3>${detail.reviews.length ? detail.reviews.map((r) => `<p>النسخة ${r.version} · ${text(r.decision)} · ${esc(r.comments)} · ${stamp(r.reviewedAt)}</p>`).join("") : "<p>لا توجد مراجعات بعد.</p>"}<details><summary>نسخ الخطة السابقة (${detail.versions.length})</summary>${detail.versions
+        .map((v) => {
+          const c = JSON.parse(v.content);
+          return `<article><h4>النسخة ${v.version}</h4><p>${esc(c.objectives)}</p><p>${esc(c.activities)}</p><p>${esc(c.assessment)}</p></article>`;
+        })
+        .join("")}</details>`;
+      if (p.planType === "term") html += "</details>";
+      shell(s, box("تفاصيل الخطة", html));
+      return;
+    }
+    const data = await AwnHttp.data(
+      api(s, "plans") + "&offset=" + s.offset + "&limit=20" + (s.type ? "&type=" + s.type : ""),
+    );
+    s.total = data.total;
+    s.rows = data.records;
+    if (s.role === "teacher") {
+      s.detail = null; s.files = [];
+      shell(s, box(s.type === "term" ? "الخطة الفصلية" : "التحضير اليومي", (s.type === "term" ? await termPlanForm(s) : await preparationForm(s)) + `<details class="lp-history"><summary>الخطط المحفوظة (${data.total})</summary>${data.records.map(r => `<p>${button("plan-open", r.title + " · " + text(r.status), r.id)}</p>`).join("")}${page(s, data.total, data.records.length)}</details>`));
+      return;
+    }
+    shell(
+      s,
+      box(
+        "الخطط الدراسية",
+        `${data.canManage ? button("new-plan", "إضافة خطة") : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.title)}</h3><p>${esc(r.subjectName)} / ${esc(r.className)} · ${esc(r.teacherName)}</p><p>${text(r.status)} · النسخة ${r.version}</p>${button("plan-open", "عرض الخطة", r.id)}</article>`).join("") : "<p>لا توجد خطط متاحة ضمن نطاق حسابك.</p>"}${page(s, data.total, data.records.length)}`,
+      ),
+    );
+  }
+  async function termPlanForm(s, p = null, readonly = false) {
+    const assignments = readonly ? [{id:p.assignmentId,name:p.subjectName + " / " + p.className}] : await all(api(s, "options/assignments"));
+    return AwnTermPlan.markup(assignments, p, s.detail?.reviews || [], readonly, (await window.AwnSession?.ready)?.name || "");
+  }
+  async function preparationForm(s, p = null, readonly = false) {
+    const assignments = readonly ? [{id:p.assignmentId,name:p.subjectName + " / " + p.className}] : await all(api(s, "options/assignments"));
+    const c = p?.content || {}, d = c.preparation || {};
+    const signatureIcon = (approved = false) => `<span class="lp-signature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/>${approved ? '<path d="m8 12 3 3 5-6"/>' : '<circle cx="12" cy="10" r="2"/><path d="M8 16a4 4 0 0 1 8 0"/>'}</svg></span>`;
+    const approval = (role, label) => {
+      const review = (s.detail?.reviews || []).filter(r => r.version === p?.version && r.reviewerRole === role).at(-1);
+      const approved = review?.decision === "approved";
+      const signature = approved ? `${review.reviewerName} · ${stamp(review.reviewedAt)}` : "";
+      return `<span class="lp-approval ${approved ? "is-approved" : ""}" data-approval-signature="${esc(signature)}">${signatureIcon(approved)}<span class="lp-approval-copy"><strong>${label}</strong><span class="lp-approval-detail">${approved ? esc(review.reviewerName) : review?.decision === "returned" ? "أُعيدت للتعديل" : "بانتظار الاعتماد"}</span>${approved ? "<small>تم الاعتماد</small>" : ""}</span></span>`;
+    };
+    const stages = ["التهيئة والإدماج|Engagement", "الشرح والتفسير|Explanation", "التوسع ودعم التميز|Elaboration", "تأكيد التعلم (الغلق)|Closing"];
+    const input = (name, label, value = "", type = "text", max = 200) => `<label>${label}<input name="${name}" type="${type}" maxlength="${max}" ${["title", "lessonDate"].includes(name) ? "required" : ""} ${type === "number" ? 'min="0" max="300"' : ""} value="${esc(value)}"></label>`;
+    const textarea = (name, label, value = "", max = 2000) => `<label>${label}<textarea name="${name}" ${name === "objectives" ? "required" : ""} maxlength="${max}" rows="3">${esc(value)}</textarea></label>`;
+    return `<form data-wf-form="plan-save" class="lesson-preparation"><div class="lp-toolbar"><span>${p ? text(p.status) + " · النسخة " + p.version : "خطة جديدة"}</span><button type="button" data-wf-action="print-plan">طباعة</button></div><fieldset ${readonly ? "disabled" : ""}><h2>خطة درس</h2><div class="lp-header lp-lesson-fields"><label>المبحث والشعبة<select name="assignmentId" required ${p ? "disabled" : ""}><option value="">اختر الشعبة</option>${assignments.map(r => option(r.id, r.name, p?.assignmentId)).join("")}</select></label>${input("unit", "عنوان الوحدة", d.unit)}${input("title", "موضوع الدرس", p?.title)}${input("lessonCount", "عدد الحصص", d.lessonCount || 1, "number")}${input("lessonDate", "تاريخ التنفيذ", c.lessonDate || "", "date")}</div><input type="hidden" name="planType" value="daily"><div class="lp-context">${textarea("priorLearning", "التعلم القبلي", d.priorLearning)}${textarea("objectives", "النتاجات التعليمية", c.objectives, 5000)}</div><div class="lp-header lp-execution-fields">${input("section", "الصف / الشعبة", d.section || p?.className)}${input("studentCount", "عدد الطلبة الكلي", d.studentCount ?? "", "number")}${input("periodOrder", "ترتيب الحصة / الحصص", d.periodOrder || "")}${input("teacherName", "اسم المعلم", d.teacherName || p?.teacherName)}</div><div class="lp-table-wrap"><table class="lp-stages"><thead><tr><th>مراحل الحصة</th><th>دور المعلم<br><small>Teacher Action</small></th><th>دور المتعلم<br><small>Learner Action</small></th><th>الزمن بالدقائق</th></tr></thead><tbody>${stages.map((label, i) => { const row = d.stages?.[i] || {}; return `<tr><th scope="row"><span>${i+1}. ${label.split("|")[0]}</span><small lang="en">${label.split("|")[1]}</small>${i === 1 ? '<small>مع مراعاة مستويات الطلبة (التعليم المتمايز)</small>' : ""}</th><td>${textarea("teacher-"+i, "دور المعلم — " + label.split("|")[0], row.teacher || (!c.preparation && i === 0 ? c.activities : ""))}</td><td>${textarea("learner-"+i, "دور المتعلم — " + label.split("|")[0], row.learner)}</td><td>${input("minutes-"+i, "الزمن", row.minutes ?? "", "number")}</td></tr>`; }).join("")}</tbody></table></div><input type="hidden" name="assessment" value="${esc(c.assessment || "التحقق من تحقق النتاجات في مرحلة تأكيد التعلم")}">${textarea("reflection", "التأمل الذاتي حول عمليتي التعلم والتعليم", d.reflection, 3000)}<div class="lp-signatures"><span class="lp-author">${signatureIcon()}<span class="lp-approval-copy"><strong>المعلم</strong><span>${esc(d.teacherName || p?.teacherName || "يُحدّد في بيانات الدرس")}</span><small>اسم المعلم وتوقيعه</small></span></span>${approval("supervisor", "المشرف التربوي")}${approval("principal", "مدير المدرسة")}</div></fieldset>${readonly ? "" : '<div class="lp-toolbar lp-save"><button type="submit">حفظ الخطة</button><span>احفظ الخطة، ثم أرسلها إلى المدير والمشرف التربوي للمراجعة.</span></div>'}</form>`;
+  }
+  async function planForm(s, p = null) {
+    if ((p?.planType || s.type) === "term") return termPlanForm(s, p);
+    if (s.role === "teacher" && (!p || p.planType === "daily") && s.type !== "term") return preparationForm(s, p);
+    const assignments = await all(api(s, "options/assignments"));
+    const c = p?.content || {};
+    return `<form data-wf-form="plan-save"><fieldset ${p ? "disabled" : ""}><label>الإسناد<select name="assignmentId" required><option value="">اختر المادة والشعبة</option>${assignments.map((r) => option(r.id, r.name, p?.assignmentId)).join("")}</select></label><label>نوع الخطة<select name="planType">${option("daily", "يومية", p?.planType || s.type || "daily")}${option("term", "فصلية", p?.planType || s.type)}</select></label></fieldset>${field("title", "عنوان الخطة", "text", p?.title || "", true, 200)}${field("lessonDate", "تاريخ الخطة اليومية — يترك فارغًا للفصلية", "date", c.lessonDate || "", false)}${area("objectives", "الأهداف", c.objectives || "", 5000)}${area("activities", "الأنشطة", c.activities || "", 10000)}${area("assessment", "التقييم", c.assessment || "", 5000)}<label>المصادر<textarea name="resources" maxlength="3000">${esc(c.resources)}</textarea></label>${attachments(s)}${field("note", "سبب الحفظ")}<button>حفظ نسخة الخطة</button></form>`;
+  }
+  async function leaves(s) {
+    const data = await AwnHttp.data(api(s, "leaves") + "&offset=" + s.offset + "&limit=20");
+    s.rows = data.records;
+    s.total = data.total;
+    shell(
+      s,
+      box(
+        "الإجازات والمغادرات",
+        `${s.role === "teacher" || s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>إرسال الطلب</button></form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" || (!r.isOwn && !s.ownOnly && s.role !== "teacher" && r.status === "approved") ? `<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}${!r.isOwn && !s.ownOnly && s.role !== "teacher" ? field("daysUsed", "الأيام المحتسبة عند وجود رصيد — للاعتماد فقط", "number", "", false) : ""}${r.isOwn || s.role === "teacher" || s.ownOnly ? '<button name="action" value="withdrawn">سحب الطلب</button>' : r.status === "submitted" ? '<button name="action" value="approved">اعتماد</button><button name="action" value="rejected">رفض</button>' : '<button name="action" value="cancelled">إلغاء الإجازة وتغطياتها الفعالة</button>'}</form>` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
+      ),
+    );
+  }
+  async function covers(s) {
+    const data = await AwnHttp.data(api(s, "covers") + "&offset=" + s.offset + "&limit=20");
+    s.total = data.total;
+    let form = "";
+    if (s.role !== "teacher") {
+      const leaves = (await all(api(s, "leaves"))).filter((r) => r.status === "approved");
+      const cal = await AwnHttp.data(
+        "/api/timetable/calendar?" + query(s) + "&days=1&limit=200" + (s.date ? "&from=" + s.date : ""),
+      );
+      s.date = cal.from;
+      form = `<form data-wf-form="cover-date">${field("date", "يوم التغطية", "date", s.date)}<button>عرض حصص اليوم</button></form><form data-wf-form="cover-create"><label>الإجازة المعتمدة<select name="leaveId" required><option value="">اختر الإجازة</option>${leaves.map((r) => option(r.id, r.employeeName + " / " + r.startDate + " — " + r.endDate, "")).join("")}</select></label><label>الحصة<select name="lessonId" required><option value="">اختر الحصة</option>${cal.records.map((r) => option(r.id, r.subjectName + " / " + r.className + " / " + r.teacherName + " / " + r.startTime, "")).join("")}</select></label>${button("candidates", "فحص المعلمين المتاحين والتعارضات")}<div data-wf-candidates></div>${field("note", "سبب التكليف")}<button>حفظ تكليف التغطية</button></form>`;
+    }
+    shell(
+      s,
+      box(
+        "حصص التغطية",
+        form +
+          (data.records.length
+            ? data.records
+                .map(
+                  (r) =>
+                    `<article class="sql-card"><h3>${esc(r.subjectName)} / ${esc(r.className)}</h3><p>${esc(r.date)} · البديل: ${esc(r.substituteName)} · ${text(r.status)}</p>${s.role !== "teacher" && r.status === "active" ? `<form data-wf-form="cover-cancel" data-wf-id="${r.id}">${field("note", "سبب الإلغاء")}<button>إلغاء التكليف</button></form>` : ""}</article>`,
+                )
+                .join("")
+            : "<p>لا توجد تكليفات تغطية.</p>") +
+          page(s, data.total, data.records.length),
+      ),
+    );
+  }
+  async function visits(s) {
+    if (s.editing) {
+      const detail = await AwnHttp.data(api(s, "visits", s.editing));
+      s.detail = detail;
+      const v = detail.visit,
+        editable = s.role !== "teacher" && ["scheduled", "in_progress"].includes(v.status);
+      shell(
+        s,
+        box(
+          "الزيارة الإشرافية",
+          `${button("back", "العودة للقائمة")}<p>${stamp(v.scheduledAt)} · ${text(v.status)}</p><form data-wf-form="visit-decision"><div class="sql-overflow"><table><caption>بنود التقييم</caption><thead><tr><th>البند</th><th>العلامة</th><th>الدليل / الملاحظة</th></tr></thead><tbody>${detail.ratings.map((r, i) => `<tr><td>${esc(r.description)} / ${r.maximumScore}</td><td><input name="score-${i}" type="number" min="0" max="${r.maximumScore}" step="0.0001" value="${esc(r.score)}" aria-label="علامة ${esc(r.description)}" ${editable ? "" : "disabled"}></td><td><input name="comment-${i}" maxlength="2000" value="${esc(r.comment)}" aria-label="ملاحظة ${esc(r.description)}" ${editable ? "" : "disabled"}></td></tr>`).join("")}</tbody></table></div>${editable || (s.role !== "teacher" && v.status === "completed") ? area("recommendations", "التوصيات أو سبب الإجراء", v.recommendations || "", 3000) : `<div class="sql-card"><h3>التوصيات</h3><p>${esc(v.recommendations || "لا توجد توصيات مسجلة.")}</p></div>`}${editable ? '<button name="action" value="save">حفظ التقييم</button><button name="action" value="complete">إكمال وقفل الزيارة</button><button name="action" value="cancel">إلغاء الزيارة</button>' : ""}${s.role !== "teacher" && v.status === "completed" ? '<button name="action" value="correct">إنشاء سجل تصحيح مستقل</button>' : ""}</form>`,
+        ),
+      );
+      return;
+    }
+    const data = await AwnHttp.data(api(s, "visits") + "&offset=" + s.offset + "&limit=20");
+    s.total = data.total;
+    let forms = "";
+    if (s.role !== "teacher") {
+      const [rubrics, employees] = await Promise.all([
+        AwnHttp.data(api(s, "rubrics")),
+        all(api(s, "options/employees")),
+      ]);
+      forms = `<details><summary>إنشاء نسخة معيار تقييم</summary><form data-wf-form="rubric-create">${field("code", "رمز المعيار", "text", "", true, 50)}${field("title", "عنوان المعيار", "text", "", true, 200)}<div data-wf-criteria>${criterion(0)}</div>${button("add-criterion", "إضافة بند")}${field("note", "سبب إنشاء النسخة")}<button>حفظ واعتماد نسخة المعيار</button></form></details><form data-wf-form="visit-create"><label>المعيار المعتمد<select name="rubricId" required><option value="">اختر المعيار</option>${rubrics.records
+        .filter((r) => r.status === "approved")
+        .map((r) => option(r.id, r.title + " / النسخة " + r.version, ""))
+        .join(
+          "",
+        )}</select></label><label>المعلم<select name="employeeId" required><option value="">اختر المعلم</option>${employees.map((r) => option(r.id, r.name, "")).join("")}</select></label>${field("scheduledAt", "موعد الزيارة بتوقيت جهازك", "datetime-local")}${field("durationMinutes", "مدة الزيارة بالدقائق", "number", 45)}${field("note", "سبب الجدولة")}<button>جدولة الزيارة</button></form>`;
+    }
+    shell(
+      s,
+      box(
+        "الزيارات والتقييمات",
+        forms +
+          (data.records.length
+            ? data.records
+                .map(
+                  (r) =>
+                    `<article class="sql-card"><h3>${esc(r.teacherName)}</h3><p>${esc(r.rubricTitle)} / النسخة ${r.rubricVersion} · ${stamp(r.scheduledAt)} · ${text(r.status)}</p>${button("visit-open", "عرض الزيارة", r.id)}</article>`,
+                )
+                .join("")
+            : "<p>لا توجد زيارات متاحة لهذا الحساب.</p>") +
+          page(s, data.total, data.records.length),
+      ),
+    );
+  }
+  async function staff(s) {
+    const data = await AwnHttp.data(
+      "/api/attendance/staff?" +
+        query(s) +
+        "&offset=" +
+        s.offset +
+        "&limit=20" +
+        (s.date ? "&date=" + s.date : ""),
+    );
+    s.date = data.date;
+    s.total = data.total;
+    s.rows = data.records;
+    const row = data.records.find((r) => r.employeeId === s.staffId);
+    shell(
+      s,
+      box(
+        "دوام الموظفين",
+        `<form data-wf-form="staff-date">${field("date", "يوم العمل", "date", s.date)}<button>عرض</button></form>${row ? `<form data-wf-form="staff-save"><h3>${esc(row.name)}</h3><label>حالة الدوام<select name="status">${["present", "absent", "late", "excused", "on_leave"].map((k) => option(k, labels[k], row.status || "present")).join("")}</select></label>${field("clockIn", "الدخول — اختياري بتوقيت جهازك", "datetime-local", "", false)}${field("clockOut", "الخروج — اختياري بتوقيت جهازك", "datetime-local", "", false)}${field("note", "سبب التسجيل أو التعديل")}<button>حفظ دوام الموظف</button></form><p>الأوقات الحالية: ${stamp(row.clockIn) || "غير مسجل"} — ${stamp(row.clockOut) || "غير مسجل"}. ترك الحقلين فارغين يحفظ الأوقات الحالية.</p>` : ""}<div class="sql-overflow"><table><caption>سجلات الدوام اليدوية والإجازات المعتمدة</caption><thead><tr><th>الموظف</th><th>الحالة المسجلة</th><th>الإجازة</th><th>الإجراء</th></tr></thead><tbody>${data.records.map((r) => `<tr><td>${esc(r.name)} / ${esc(r.code)}</td><td>${text(r.status || "new")}</td><td>${r.onLeave ? "إجازة يوم كامل معتمدة" : "—"}</td><td>${button("staff-open", "تسجيل / تعديل", r.employeeId)}</td></tr>`).join("")}</tbody></table></div>${page(s, data.total, data.records.length)}`,
+      ),
+    );
+  }
+  async function balances(s) {
+    const data = await AwnHttp.data(api(s, "leave-balances") + "&offset=" + s.offset + "&limit=20");
+    s.rows = data.records;
+    s.total = data.total;
+    let form = "";
+    if (data.canManage) {
+      const employees = await all(api(s, "options/employees")),
+        r = s.rows.find((r) => r.id === s.balanceId);
+      s.balance = r;
+      form = `${r ? button("balance-new", "رصيد جديد") : ""}<form data-wf-form="balance-save"><label>الموظف<select name="employeeId" required ${r ? "disabled" : ""}><option value="">اختر الموظف</option>${employees.map((e) => option(e.id, e.name, r?.employeeId)).join("")}</select></label><label>نوع الإجازة<select name="leaveType" ${r ? "disabled" : ""}>${["annual", "sick", "personal", "unpaid"].map((k) => option(k, labels[k], r?.leaveType || "annual")).join("")}</select></label>${field("periodStart", "بداية فترة الرصيد", "date", r?.periodStart || "")}${field("periodEnd", "نهاية فترة الرصيد", "date", r?.periodEnd || "")}${field("entitledDays", "الرصيد بالأيام — حسب سياسة المدرسة", "number", r?.entitledDays ?? 0)}${field("note", "سبب ضبط الرصيد")}<button>حفظ الرصيد</button></form>`;
+    }
+    shell(
+      s,
+      box(
+        "أرصدة الإجازات",
+        `<p>${esc(data.policy)}</p>${form}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} / ${text(r.leaveType)}</h3><p>${esc(r.periodStart)} — ${esc(r.periodEnd)}</p><p>الرصيد: ${r.entitledDays} · المستهلك: ${r.usedDays} · المتبقي: ${r.remainingDays}</p>${data.canManage ? button("balance-open", "تعديل عدد الأيام", r.id) : ""}</article>`).join("") : "<p>لم تُضبط أرصدة إجازات ضمن هذا النطاق بعد؛ لا يُفترض رصيد تلقائي.</p>"}${page(s, data.total, data.records.length)}`,
+      ),
+    );
+    const days = s.host.querySelector("[name=entitledDays]");
+    if (days) {
+      days.min = "0";
+      days.step = "0.01";
+    }
+  }
+  async function scopes(s) {
+    const data = await AwnHttp.data(api(s, "supervision-scopes"));
+    s.rows = data.records;
+    shell(
+      s,
+      box(
+        "إسناد نطاق الإشراف",
+        `<p>يُحدد المعلم أو المادة. اختيار الاثنين يقيد النطاق بهما معًا. سحب النطاق يمنع الوصول إلى الخطط والزيارات ومرفقاتها فورًا.</p><form data-wf-form="scope-create"><label>المشرف<select name="supervisorId" required><option value="">اختر المشرف</option>${data.supervisors.map((r) => option(r.id, r.name, "")).join("")}</select></label><label>المعلم<select name="employeeId"><option value="">بحسب المادة المختارة</option>${data.employees.map((r) => option(r.id, r.name, "")).join("")}</select></label><label>المادة<select name="subjectId"><option value="">جميع مواد المعلم المختار</option>${data.subjects.map((r) => option(r.id, r.name, "")).join("")}</select></label>${field("validFrom", "ساري من", "date", data.today)}${field("validTo", "ساري حتى — اختياري", "date", "", false)}${field("note", "سبب إسناد النطاق")}<button>حفظ نطاق الإشراف</button></form>${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.supervisor)}</h3><p>${esc(r.employeeName?.trim() || "بحسب المادة")} / ${esc(r.subjectName || "كل مواد المعلم")} · ${text(r.status)}</p><p>${esc(r.validFrom)} — ${esc(r.validTo || "مفتوح")}</p>${r.status === "active" ? `<form data-wf-form="scope-revoke" data-wf-id="${r.id}">${field("note", "سبب سحب النطاق")}<button>سحب النطاق</button></form>` : ""}</article>`).join("") : "<p>لا توجد نطاقات إشراف مسندة بعد.</p>"}`,
+      ),
+    );
+  }
+  async function access(s) {
+    const data = await AwnHttp.data(
+      "/api/admin/access/users?" +
+        query(s) +
+        "&offset=" +
+        s.offset +
+        "&limit=20" +
+        (s.accessQuery ? "&search=" + encodeURIComponent(s.accessQuery) : ""),
+    );
+    s.rows = data.records;
+    s.total = data.total;
+    const user = data.records.find((r) => r.id === s.userId) || s.accessUser;
+    let detail = "";
+    if (user) {
+      s.accessUser = user;
+      const grants = await AwnHttp.data("/api/admin/access/" + user.id + "?" + query(s));
+      detail = `<h3>${esc(user.name)} / ${esc(user.username)}</h3><form data-wf-form="access-basics">${field("name", "اسم العرض", "text", user.name, true, 100)}${field("username", "اسم الدخول", "text", user.username, true, 50)}${field("note", "سبب تعديل بيانات الحساب")}<button>حفظ بيانات الحساب دون تغيير الأدوار</button></form><form data-wf-form="access-grant"><label>الدور الإضافي في المدرسة المختارة<select name="role">${Object.entries(
+        AwnRoles.definitions,
+      )
+        .filter(([key]) => !["admin", "platform_owner", "organization_owner"].includes(key))
+        .map(([key, r]) => option(key, r.label, "teacher"))
+        .join(
+          "",
+        )}</select></label>${field("note", "سبب إسناد الدور")}<button>إسناد دور إضافي</button></form>${grants.records.length ? grants.records.map((r) => `<article class="sql-card"><p>${esc(AwnRoles.definitions[r.role]?.label || r.role)} · ${text(r.status)} · ${stamp(r.validFrom)}</p>${r.status === "active" ? `<form data-wf-form="access-revoke" data-wf-id="${r.id}">${field("note", "سبب سحب الدور")}<button>سحب هذا الإسناد</button></form>` : ""}</article>`).join("") : "<p>لا توجد إسنادات لهذا الحساب في المدرسة المختارة.</p>"}`;
+    }
+    shell(
+      s,
+      box(
+        "إسنادات الحسابات والأدوار",
+        `<p>تُدار الأدوار الإضافية بشكل مستقل. يختار المستخدم دوره ومدرسته من رأس الصفحة إذا كان له أكثر من إسناد فعال.</p><form data-wf-form="access-search">${field("search", "بحث عن الحساب", "text", s.accessQuery || "", false, 100)}<button>بحث</button></form>${detail}<div class="sql-grid">${data.records.map((r) => `<article class="sql-card"><h3>${esc(r.name)}</h3><p>${esc(r.username)} · ${esc(r.status)}</p>${button("access-open", "إدارة إسنادات الحساب", r.id)}</article>`).join("")}</div>${page(s, data.total, data.records.length)}`,
+      ),
+    );
+  }
+
+  async function history(s) {
+    const data = await AwnHttp.data(
+      "/api/attendance/history?" +
+        query(s) +
+        "&offset=" +
+        s.offset +
+        "&limit=20" +
+        (s.from ? "&from=" + s.from : "") +
+        (s.to ? "&to=" + s.to : ""),
+    );
+    s.total = data.total;
+    s.from = data.from;
+    s.to = data.to;
+    shell(
+      s,
+      box(
+        "سجل متابعة الحضور",
+        `<form data-wf-form="history">${field("from", "من", "date", s.from)}${field("to", "إلى", "date", s.to)}<button>عرض الفترة</button></form>${data.records.length ? `<div class="sql-overflow"><table><caption>سجل الكشوف ضمن المدرسة المختارة</caption><thead><tr><th>الطالب</th><th>التاريخ</th><th>الشعبة</th><th>نوع الكشف</th><th>الحالة</th><th>حالة الكشف</th><th>السبب</th></tr></thead><tbody>${data.records.map((r) => `<tr><td>${esc(r.name)} / ${esc(r.code)}</td><td>${esc(r.date)}</td><td>${esc(r.className)}</td><td>${r.sessionType === "student_day" ? "صباحي" : "حصة"}</td><td>${text(r.status)}</td><td>${text(r.sessionStatus)}</td><td>${esc(r.reason || "—")}</td></tr>`).join("")}</tbody></table></div>` : "<p>لا توجد سجلات ضمن الفترة المحددة.</p>"}${page(s, data.total, data.records.length)}`,
+      ),
+    );
+  }
+
+  function criterion(i) {
+    return `<fieldset data-wf-criterion><legend>بند ${i + 1}</legend>${field("criterion-code-" + i, "رمز البند", "text", "", true, 50)}${field("criterion-description-" + i, "وصف البند", "text", "", true, 1000)}${field("criterion-max-" + i, "العلامة القصوى", "number", 5)}</fieldset>`;
+  }
+  async function render(s) {
+    s.host.setAttribute("aria-busy", "true");
+    try {
+      if (s.kind === "attendance") await attendance(s);
+      if (s.kind === "staff") await staff(s);
+      if (s.kind === "balances") await balances(s);
+      if (s.kind === "scopes") await scopes(s);
+      if (s.kind === "access") await access(s);
+      if (s.kind === "history") await history(s);
+      if (s.kind === "plans") await plans(s);
+      if (s.kind === "leaves") await leaves(s);
+      if (s.kind === "covers") await covers(s);
+      if (s.kind === "visits") await visits(s);
+    } catch (error) {
+      shell(
+        s,
+        box(
+          "تعذر تحميل القسم",
+          `<p role="alert">${esc(error.message)}</p>${button("refresh", "إعادة المحاولة")}`,
+        ),
+      );
+    } finally {
+      s.host.removeAttribute("aria-busy");
+    }
+  }
+  async function mount(host, kind, context) {
+    let s = states.get(host);
+    if (
+      !s ||
+      s.kind !== kind ||
+      s.school !== context.school ||
+      s.child !== context.child ||
+      s.ownOnly !== Boolean(context.ownOnly)
+    ) {
+      s = {
+        host,
+        kind,
+        school: context.school,
+        role: context.role,
+        ownOnly: Boolean(context.ownOnly),
+        child: context.child,
+        type: context.type,
+        offset: 0,
+        total: 0,
+        files: [],
+        dirty: false,
+        busy: false,
+        editing: null,
+      };
+      states.set(host, s);
+      active.add(s);
+    }
+    s.dirty = false;
+    await render(s);
+  }
+  function discard(s) {
+    return !s.dirty || confirm("توجد قيم غير محفوظة. هل تريد تركها؟");
+  }
+  document.addEventListener("input", (e) => {
+    const host = e.target.closest("[data-wf-host]"),
+      s = host && states.get(host);
+    if (
+      s &&
+      e.target.closest("form") &&
+      !e.target.closest(
+        "[data-wf-form=attendance-filter],[data-wf-form=history],[data-wf-form=cover-date],[data-wf-form=staff-date]",
+      )
+    )
+      {
+        s.dirty = true;
+        if (e.target.matches('input[type="radio"][name^="status-"]')) e.target.closest('[data-ta-student]')?.querySelectorAll('[data-ta-legacy],.ta-previous').forEach(n => n.remove());
+        attendanceSummary(s);
+      }
+  });
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!e.target.closest("[data-path],[data-view],[data-sql-go],[data-sql-refresh]")) return;
+      for (const s of active) {
+        if (s.host.isConnected && !s.host.closest("[hidden]") && (s.busy || !discard(s))) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        s.dirty = false;
+      }
+    },
+    true,
+  );
+  window.addEventListener("beforeunload", (e) => {
+    if ([...active].some((s) => s.host.isConnected && s.dirty)) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-wf-action]"),
+      host = b?.closest("[data-wf-host]"),
+      s = host && states.get(host);
+    if (!s || s.busy) return;
+    const action = b.dataset.wfAction;
+    if (action === "visual-roster") {
+      host.querySelector("table")?.classList.toggle("wf-visual-roster");
+      return;
+    }
+    if (action === "all-present") {
+      host.querySelectorAll('select[name^="status-"]').forEach((n) => (n.value = "present"));
+      host.querySelectorAll('[data-ta-legacy],.ta-previous').forEach(n => n.remove());
+      host.querySelectorAll('input[type="radio"][name^="status-"]').forEach(n => { if (!n.disabled) n.checked = n.value === 'present'; });
+      s.dirty = true;
+      attendanceSummary(s);
+      return;
+    }
+    if (action === "remove-file") {
+      s.files = s.files.filter((id) => id !== b.dataset.wfId);
+      s.dirty = true;
+      host.querySelector("[data-wf-files]").innerHTML = files(s);
+      return;
+    }
+    if (action === "add-criterion") {
+      const root = host.querySelector("[data-wf-criteria]");
+      if (root.children.length < 100) root.insertAdjacentHTML("beforeend", criterion(root.children.length));
+      return;
+    }
+    if (!["upload", "candidates", "print-plan", "print-term-plan"].includes(action) && !discard(s)) return;
+    s.busy = true;
+    b.disabled = true;
+    try {
+      if (action === "upload") await upload(s, host.querySelector("[data-wf-file]"));
+      else if (action === "candidates") {
+        const form = host.querySelector('[data-wf-form="cover-create"]'),
+          f = new FormData(form);
+        if (!f.get("leaveId") || !f.get("lessonId")) throw Error("اختر الإجازة والحصة أولًا.");
+        const data = await AwnHttp.data(
+          api(s, "covers/candidates") +
+            "&leaveId=" +
+            encodeURIComponent(f.get("leaveId")) +
+            "&lessonId=" +
+            encodeURIComponent(f.get("lessonId")) +
+            "&date=" +
+            s.date,
+        );
+        host.querySelector("[data-wf-candidates]").innerHTML =
+          `<label>المعلم البديل<select name="substituteId" required><option value="">اختر البديل المتاح</option>${data.records.map((r) => `<option value="${esc(r.id)}" ${r.onLeave || r.hasLesson || r.hasCover ? "disabled" : ""}>${esc(r.name)} · ${r.onLeave ? "إجازة متعارضة" : r.hasLesson ? "حصة متعارضة" : r.hasCover ? "تغطية متعارضة" : "متاح"}</option>`).join("")}</select></label>`;
+      } else if (action === "print-plan" || action === "print-term-plan") {
+        const source = host.querySelector(".lesson-preparation");
+        const value = name => source.elements.namedItem(name)?.value || "";
+        const printed = name => esc(value(name));
+        const assignment = source.elements.namedItem("assignmentId");
+        const subject = assignment?.value ? assignment.selectedOptions[0].textContent.split("/")[0].trim() : "";
+        const date = value("lessonDate"), day = date ? new Intl.DateTimeFormat("ar", {weekday:"long", timeZone:"UTC"}).format(new Date(date + "T12:00:00Z")) : "";
+        const stages = [["التهيئة والإدماج","Engagement"],["الشرح والتفسير","Explanation"],["التوسع ودعم التميز","Elaboration"],["تأكيد التعلم (الغلق)","Closing"]];
+        const execution = [["الصف/الشعبة", value("section") || (assignment?.value ? assignment.selectedOptions[0].textContent.split("/")[1]?.trim() : "")], ["عدد الطلبة الكلي",value("studentCount")], ["ترتيب الحصة/الحصص",value("periodOrder")], ["اليوم والتاريخ",[day,date].filter(Boolean).join(" · ")]];
+        const approvals = [...source.querySelectorAll(".lp-approval")];
+        const approvedSignature = index => approvals[index]?.classList.contains("is-approved") ? esc(approvals[index].dataset.approvalSignature || "") : "………………………………";
+        const paper = source.classList.contains("term-preparation") ? AwnTermPlan.print(source) : `<article class="lp-official" dir="rtl"><header><h2>خطة درس</h2><span class="lp-page-number">صفحة (   )</span></header><div class="lp-official-heading"><div><b>المبحث:</b> ${esc(subject)}</div><div><b>عنوان الوحدة:</b> ${printed("unit")}</div><div><b>موضوع الدرس:</b> ${printed("title")}</div><div><b>عدد الحصص:</b> ${printed("lessonCount")}</div><div><b>التعلم القبلي:</b> ${printed("priorLearning")}</div></div><div class="lp-official-context"><section class="lp-outcomes"><b><u>النتاجات التعليمية:</u></b><div>${printed("objectives") || "ـ\nـ\nـ"}</div></section><table class="lp-execution-matrix"><tbody>${execution.map(([label,text]) => `<tr><th>${esc(label)}</th>${[0,1,2,3,4,5,6].map((_,i)=>`<td>${i === 0 ? esc(text) : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div><table class="lp-official-stages"><colgroup><col style="width:18%"><col style="width:33%"><col style="width:43%"><col style="width:6%"></colgroup><thead><tr><th>مراحل الحصة</th><th>دور المعلم Teacher Action *</th><th>دور المتعلم Learner Action *</th><th>الزمن<br>بالدقائق</th></tr></thead><tbody>${stages.map(([ar,en],i)=>`<tr><th scope="row"><span class="lp-stage-number">${i+1}</span>${ar}<br><span lang="en">${en}</span>${i === 1 ? "<small>مع مراعاة مستويات الطلبة (التعليم المتمايز)</small>" : ""}</th><td>${printed("teacher-"+i)}</td><td>${printed("learner-"+i)}</td><td>${printed("minutes-"+i)}</td></tr>`).join("")}</tbody></table><footer class="lp-official-footer"><section><b>التأمل الذاتي حول عمليتي التعلم والتعليم <span lang="en">Self-Reflection on Learning And Teaching</span></b><div class="lp-reflection-box">${printed("reflection") || "……………………………………………………………………………………\n……………………………………………………………………………………\n……………………………………………………………………………………"}</div></section><div class="lp-official-signatures"><p>اسم المعلم وتوقيعه: ${printed("teacherName") || "………………………………"}</p><p>توقيع المشرف التربوي: ${approvedSignature(0)}</p><p>توقيع مدير المدرسة: ${approvedSignature(1)}</p></div></footer></article>`;
+        document.querySelector(".lp-print-sheet")?.remove();
+        const preview = document.createElement("section");
+        preview.className = "lp-print-sheet lp-print";
+        preview.setAttribute("role", "dialog"); preview.setAttribute("aria-modal", "true"); preview.setAttribute("aria-label", "معاينة الطباعة");
+        preview.innerHTML = `<div class="lp-print-actions"><button type="button" data-print-now>طباعة أو حفظ PDF</button><button type="button" data-print-close>إغلاق المعاينة</button><span>ورق A4 أفقي · النصوص الطويلة تمتد إلى صفحات إضافية</span></div>${paper}`;
+        document.body.append(preview); document.body.classList.add("lp-printing");
+        const close = () => { preview.remove(); document.body.classList.remove("lp-printing"); b.focus(); };
+        preview.querySelector("[data-print-close]").addEventListener("click", close);
+        preview.querySelector("[data-print-now]").addEventListener("click", () => window.print());
+        preview.addEventListener("keydown", e => {if(e.key === "Escape") close(); if(e.key === "Tab") { const buttons = [...preview.querySelectorAll("button")]; if(e.shiftKey && document.activeElement === buttons[0]) {e.preventDefault();buttons.at(-1).focus();} else if(!e.shiftKey && document.activeElement === buttons.at(-1)) {e.preventDefault();buttons[0].focus();} }});
+        preview.querySelector("button").focus();
+      } else if (action === "new-plan") {
+        s.files = [];
+        s.detail = null;
+        s.editing = null;
+        s.dirty = false;
+        shell(s, box("خطة جديدة", button("back", "العودة للقائمة") + (await planForm(s))));
+      } else {
+        if (action === "access-open") {
+          s.userId = b.dataset.wfId;
+          s.accessUser = s.rows.find((r) => r.id === s.userId);
+        }
+        if (action === "balance-open") s.balanceId = b.dataset.wfId;
+        if (action === "balance-new") s.balanceId = "";
+        if (action === "staff-open") s.staffId = b.dataset.wfId;
+        if (action === "plan-open" || action === "visit-open") s.editing = b.dataset.wfId;
+        if (action === "back") {
+          s.editing = null;
+          s.files = [];
+        }
+        if (action === "prev") s.offset = Math.max(0, s.offset - 20);
+        if (action === "next") s.offset += 20;
+        s.dirty = false;
+        await render(s);
+      }
+    } catch (error) {
+      message(s, error.message, true);
+    } finally {
+      s.busy = false;
+      b.disabled = false;
+    }
+  });
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-wf-form]"),
+      host = form?.closest("[data-wf-host]"),
+      s = host && states.get(host);
+    if (!s) return;
+    e.preventDefault();
+    if (s.busy || !form.reportValidity()) return;
+    const f = Object.fromEntries(new FormData(form)),
+      kind = form.dataset.wfForm,
+      action = e.submitter?.value;
+    const controls = [...(s.kind === 'attendance' && s.role === 'teacher' ? host.querySelectorAll('button,input,select,textarea') : form.elements)].map((n) => [n, n.disabled]);
+    if (kind === 'attendance-save' && s.role === 'teacher' && action === 'submit' && s.marks.some((_, i) => !f['status-' + i])) {
+      message(s, 'حدّد حالة كل طالب، أو استخدم «حضور للجميع» ثم عدّل حالات الغياب والتأخير.', true);
+      const missing = s.marks.findIndex((_, i) => !f['status-' + i]);
+      const group = host.querySelectorAll('.ta-choices')[missing];
+      if (group) { group.tabIndex = -1; group.focus(); }
+      return;
+    }
+    if (
+      [
+        "attendance-save",
+        "plan-decision",
+        "leave-decision",
+        "cover-cancel",
+        "visit-decision",
+        "scope-revoke",
+        "access-revoke",
+      ].includes(kind) && !(kind === 'attendance-save' && s.role === 'teacher' && action === 'draft') &&
+      !confirm("تأكيد تنفيذ الإجراء وحفظه؟")
+    )
+      return;
+    if (kind === "plan-save" && action === "submit-review" && !confirm("سيتم حفظ أحدث تعديلاتك وإرسال الخطة إلى المدير والمشرف التربوي للاعتماد. هل تريد الإرسال؟")) return;
+    message(s, "جارٍ تنفيذ الإجراء…");
+    s.busy = true;
+    for (const [n] of controls) n.disabled = true;
+    try {
+      if (kind === "attendance-filter") {
+        if (!discard(s)) { form.elements.mode.value = s.mode; form.elements.date.value = s.date; form.elements.lesson.value = s.lesson; return; }
+        s.mode = f.mode || "lesson";
+        s.date = f.date;
+        s.lesson = f.lesson;
+        s.dirty = false;
+        await render(s);
+        return;
+      }
+      if (kind === "access-search") {
+        if (!discard(s)) return;
+        s.accessQuery = f.search;
+        s.offset = 0;
+        s.userId = "";
+        s.accessUser = null;
+        s.dirty = false;
+        await render(s);
+        return;
+      }
+      if (kind === "staff-date") {
+        if (!discard(s)) return;
+        s.date = f.date;
+        s.staffId = "";
+        s.dirty = false;
+        await render(s);
+        return;
+      }
+      if (kind === "history") {
+        s.from = f.from;
+        s.to = f.to;
+        s.offset = 0;
+        s.dirty = false;
+        await render(s);
+        return;
+      }
+      if (kind === "cover-date") {
+        if (!discard(s)) return;
+        s.date = f.date;
+        s.dirty = false;
+        await render(s);
+        return;
+      }
+      let endpoint = "",
+        method = "POST",
+        body;
+      if (kind === "attendance-save") {
+        endpoint =
+          "/api/attendance/" +
+          (s.mode === "daily" ? "classes" : "lessons") +
+          "/" +
+          s.lesson +
+          (action === "lock" || action === "reopen" ? "/decision" : "") +
+          "?" +
+          query(s) +
+          "&date=" +
+          s.date;
+        body = { revision: s.register.revision, action, note: f.note };
+        if (s.role === 'teacher' && !body.note?.trim()) body.note = (action === 'draft' ? 'حفظ مسودة حضور — ' : 'تسجيل حضور الطلاب — ') + s.register.className;
+        if (action === "draft" || action === "submit") {
+          method = "PUT";
+          body.records = s.marks.map((r, i) => ({
+            enrollmentId: r.enrollmentId,
+            status: f["status-" + i] || null,
+            reason: f["reason-" + i] || null,
+          }));
+        }
+      }
+      if (kind === "access-basics") {
+        endpoint = "/api/admin/access/" + s.userId + "/basics?" + query(s);
+        method = "PUT";
+        body = { name: f.name, username: f.username, revision: s.accessUser.revision, note: f.note };
+      }
+      if (kind === "access-grant") {
+        endpoint = "/api/admin/access?" + query(s);
+        body = { userId: s.userId, role: f.role, note: f.note };
+      }
+      if (kind === "access-revoke") {
+        endpoint = "/api/admin/access/" + form.dataset.wfId + "/revoke?" + query(s);
+        body = { note: f.note };
+      }
+      if (kind === "balance-save") {
+        const r = s.balance;
+        endpoint = api(s, "leave-balances", r?.id);
+        method = r ? "PUT" : "POST";
+        body = {
+          employeeId: r?.employeeId || f.employeeId,
+          leaveType: r?.leaveType || f.leaveType,
+          periodStart: f.periodStart,
+          periodEnd: f.periodEnd,
+          entitledDays: Number(f.entitledDays),
+          revision: r?.revision || null,
+          note: f.note,
+        };
+      }
+      if (kind === "scope-create") {
+        if (!f.employeeId && !f.subjectId) throw Error("اختر معلمًا أو مادة على الأقل.");
+        endpoint = api(s, "supervision-scopes");
+        body = {
+          supervisorId: f.supervisorId,
+          employeeId: f.employeeId || null,
+          subjectId: f.subjectId || null,
+          validFrom: f.validFrom,
+          validTo: f.validTo || null,
+          note: f.note,
+        };
+      }
+      if (kind === "scope-revoke") {
+        endpoint = "/api/workflows/supervision-scopes/" + form.dataset.wfId + "/revoke?" + query(s);
+        body = {
+          revision: s.rows.find((r) => r.id === form.dataset.wfId).revision,
+          note: f.note,
+          ...(kind === "leave-decision" ? { daysUsed: f.daysUsed ? Number(f.daysUsed) : null } : {}),
+        };
+      }
+      if (kind === "staff-save") {
+        const row = s.rows.find((r) => r.employeeId === s.staffId);
+        endpoint = "/api/attendance/staff/" + s.staffId + "?" + query(s) + "&date=" + s.date;
+        method = "PUT";
+        body = {
+          status: f.status,
+          revision: row.revision || null,
+          clockIn: f.clockIn
+            ? new Date(f.clockIn).toISOString()
+            : row.clockIn
+              ? new Date(row.clockIn + "Z").toISOString()
+              : null,
+          clockOut: f.clockOut
+            ? new Date(f.clockOut).toISOString()
+            : row.clockOut
+              ? new Date(row.clockOut + "Z").toISOString()
+              : null,
+          note: f.note,
+        };
+      }
+      if (kind === "plan-save") {
+        const p = s.detail?.plan;
+        endpoint = api(s, "plans", p?.id || s.editing);
+        method = p || s.editing ? "PUT" : "POST";
+        body = {
+          assignmentId: p?.assignmentId || f.assignmentId,
+          planType: p?.planType || f.planType,
+          title: f.title,
+          content: {
+            objectives: f.objectives,
+            activities: f.activities || [0,1,2,3].map(i => f["teacher-"+i] || "").filter(Boolean).join("\n") || "تفاصيل مراحل الحصة في نموذج التحضير",
+            assessment: f.assessment,
+            resources: f.resources || p?.content.resources || null,
+            lessonDate: f.lessonDate || null,
+            fileIds: s.files,
+            ...(form.matches(".lesson-preparation:not(.term-preparation)") ? { preparation: { unit: f.unit || "", periodOrder: f.periodOrder || "", priorLearning: f.priorLearning || "", lessonCount: Number(f.lessonCount || 1), section: f.section || "", studentCount: Number(f.studentCount || 0), teacherName: f.teacherName || "", reflection: f.reflection || "", stages: [0,1,2,3].map(i => ({teacher: f["teacher-"+i] || "", learner: f["learner-"+i] || "", minutes: Number(f["minutes-"+i] || 0)})) } } : (p?.content.preparation ? {preparation:p.content.preparation} : {})),
+          },
+          revision: p?.revision || null,
+          note: f.note || (form.classList.contains("term-preparation") ? "حفظ نموذج الخطة الفصلية" : "حفظ نموذج التحضير اليومي"),
+        };
+      }
+      if (kind === "plan-save" && form.classList.contains("term-preparation")) {
+        body.content = {...AwnTermPlan.content(form, f), fileIds:s.files};
+      }
+      if (kind === "plan-decision") {
+        endpoint = "/api/workflows/plans/" + s.editing + "/decision?" + query(s);
+        body = { action, revision: s.detail.plan.revision, note: f.note };
+      }
+      if (kind === "progress") {
+        endpoint = "/api/workflows/plans/" + s.editing + "/progress?" + query(s);
+        method = "PUT";
+        body = {
+          completedUnits: Number(f.completedUnits),
+          totalUnits: Number(f.totalUnits),
+          revision: s.detail.progress?.revision || null,
+          note: f.note,
+        };
+      }
+      if (kind === "leave-create") {
+        endpoint = api(s, "leaves");
+        body = {
+          leaveType: f.leaveType,
+          startDate: f.startDate,
+          endDate: f.endDate,
+          startTime: f.startTime || null,
+          endTime: f.endTime || null,
+          reason: f.reason,
+          fileId: s.files[0] || null,
+        };
+      }
+      if (kind === "leave-decision") {
+        endpoint = "/api/workflows/leaves/" + form.dataset.wfId + "/decision?" + query(s);
+        body = {
+          action,
+          revision: s.rows.find((r) => r.id === form.dataset.wfId).revision,
+          note: f.note,
+          ...(kind === "leave-decision" ? { daysUsed: f.daysUsed ? Number(f.daysUsed) : null } : {}),
+        };
+      }
+      if (kind === "cover-create") {
+        if (!f.substituteId) throw Error("افحص المعلمين واختر البديل المتاح أولًا.");
+        endpoint = api(s, "covers");
+        body = {
+          leaveId: f.leaveId,
+          lessonId: f.lessonId,
+          substituteId: f.substituteId,
+          date: s.date,
+          note: f.note,
+        };
+      }
+      if (kind === "cover-cancel") {
+        endpoint = "/api/workflows/covers/" + form.dataset.wfId + "/cancel?" + query(s);
+        body = { note: f.note };
+      }
+      if (kind === "rubric-create") {
+        endpoint = api(s, "rubrics");
+        body = {
+          code: f.code,
+          title: f.title,
+          note: f.note,
+          criteria: [...form.querySelectorAll("[data-wf-criterion]")].map((_, i) => ({
+            code: f["criterion-code-" + i],
+            description: f["criterion-description-" + i],
+            maximumScore: Number(f["criterion-max-" + i]),
+          })),
+        };
+      }
+      if (kind === "visit-create") {
+        endpoint = api(s, "visits");
+        body = {
+          rubricId: f.rubricId,
+          employeeId: f.employeeId,
+          scheduledAt: new Date(f.scheduledAt).toISOString(),
+          durationMinutes: Number(f.durationMinutes) || 45,
+          note: f.note,
+        };
+      }
+      if (kind === "visit-decision") {
+        endpoint = "/api/workflows/visits/" + s.editing + "/decision?" + query(s);
+        body = {
+          action,
+          revision: s.detail.visit.revision,
+          recommendations: f.recommendations,
+          ratings:
+            action === "cancel" || action === "correct"
+              ? []
+              : s.detail.ratings.flatMap((r, i) =>
+                  f["score-" + i] === ""
+                    ? []
+                    : [
+                        {
+                          criterionId: r.id,
+                          score: Number(f["score-" + i]),
+                          comment: f["comment-" + i] || null,
+                        },
+                      ],
+                ),
+        };
+      }
+      if (!endpoint) throw Error("الإجراء غير معروف.");
+      const data = await AwnHttp.data(endpoint, { method, body: JSON.stringify(body) });
+      s.dirty = false;
+      if (kind === "access-basics") {
+        s.accessQuery = f.username;
+        s.accessUser = null;
+      }
+      if (kind === "plan-save") {
+        s.editing = data.id;
+        if (action === "submit-review") {
+          const pending = [];
+          try {
+            await render(s);
+            const reviewerNote = host.querySelector('.term-preparation [name="submitNote"]');
+            if (reviewerNote) reviewerNote.value = f.submitNote || "";
+            for (const control of host.querySelectorAll("button,input,select,textarea")) { pending.push([control, control.disabled]); control.disabled = true; }
+            await AwnHttp.data("/api/workflows/plans/" + data.id + "/decision?" + query(s), {method:"POST",body:JSON.stringify({action:"submit",revision:s.detail.plan.revision,note:f.submitNote?.trim() || "إرسال الخطة الفصلية إلى المدير والمشرف للاعتماد"})});
+          } catch (error) {
+            message(s, "تم حفظ الخطة كمسودة، لكن تعذر إرسالها للاعتماد. " + error.message, true);
+            return;
+          } finally { for (const [control, disabled] of pending) if (control.isConnected) control.disabled = disabled; }
+          await render(s);
+          message(s, "تم حفظ أحدث التعديلات وإرسال الخطة إلى المدير والمشرف التربوي للاعتماد.");
+          return;
+        }
+      }
+      if (kind === "visit-decision" && action === "correct") s.editing = data.id;
+      if (kind === "leave-create") s.files = [];
+      await render(s);
+      message(s, "تم حفظ الإجراء وتحديث البيانات.");
+    } catch (error) {
+      message(
+        s,
+        error.message + (error.status === 409 ? " احتُفظ بالقيم المدخلة؛ حدّث السجل لمراجعة أحدث نسخة." : ""),
+        true,
+      );
+    } finally {
+      s.busy = false;
+      for (const [n, disabled] of controls) n.disabled = disabled;
+    }
+  });
+  async function renderAdmin() {
+    const root = document.querySelector("[data-workflow-admin]");
+    if (!root) return;
+    try {
+      if (!root.querySelector("[data-workflow-school]")) {
+        const data = await AwnHttp.data("/api/academic/schools");
+        root.innerHTML = `<div class="sql-card"><label>المدرسة<select data-workflow-school><option value="">اختر مدرسة</option>${data.schools.map((r) => option(r.id, r.name, "")).join("")}</select></label><label>القسم<select data-workflow-kind>${Object.entries(
+          { access: "إسنادات الحسابات والأدوار" },
+        )
+          .map(([id, label]) => option(id, label, "access"))
+          .join("")}</select></label></div><div data-wf-host></div>`;
+        const select = root.querySelector("[data-workflow-school]");
+        if (data.schools.length) select.value = data.schools[0].id;
+        root.addEventListener("change", async (e) => {
+          if (!e.target.matches("[data-workflow-school],[data-workflow-kind]")) return;
+          const host = root.querySelector("[data-wf-host]"),
+            state = states.get(host);
+          if (state && (state.busy || !discard(state))) {
+            e.target.value = e.target.hasAttribute("data-workflow-school") ? state.school : state.kind;
+            return;
+          }
+          await renderAdmin();
+        });
+      }
+      const school = root.querySelector("[data-workflow-school]").value;
+      if (!school) {
+        root.querySelector("[data-wf-host]").innerHTML = "<p>اختر مدرسة متاحة لبدء العمل.</p>";
+        return;
+      }
+      await mount(root.querySelector("[data-wf-host]"), root.querySelector("[data-workflow-kind]").value, {
+        school,
+        role: "admin",
+      });
+    } catch (error) {
+      root.innerHTML = `<p role="alert">${esc(error.message)}</p><button type="button" data-workflow-retry>إعادة المحاولة</button>`;
+      root.querySelector("[data-workflow-retry]").addEventListener("click", renderAdmin);
+    }
+  }
+  function mountAdmin() {
+    if (
+      !window.AWN_CONFIG?.apiBaseUrl ||
+      window.AWN_CONFIG?.demoMode ||
+      document.querySelector('[data-view="workflows"]')
+    )
+      return;
+    const anchor = document.querySelector('[data-view="users"]');
+    if (!anchor) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "admin-nav__item";
+    button.dataset.view = "workflows";
+    button.textContent = "إسنادات الأدوار للمدارس";
+    anchor.after(button);
+    const panel = document.createElement("section");
+    panel.className = "admin-card sql-role-dashboard";
+    panel.dataset.panel = "workflows";
+    panel.hidden = true;
+    panel.innerHTML = "<div data-workflow-admin></div>";
+    document.querySelector("#admin-main").append(panel);
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "assets/css/sql-role-dashboard.css?v=operations-20261101";
+    document.head.append(css);
+  }
+  window.AwnSchoolWorkflows = Object.freeze({
+    mount,
+    mountAdmin,
+    renderAdmin,
+    commitLeave() { for(const state of active)state.dirty=false; },
+    canLeave() {
+      return [...active].every((s) => !s.host.isConnected || (!s.busy && discard(s)));
+    },
+  });
+})();

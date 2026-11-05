@@ -1,0 +1,103 @@
+@font-face { font-family: "Cairo"; src: url("/assets/fonts/cairo/Cairo-Variable.ttf") format("truetype"); font-style: normal; font-weight: 400 700; font-display: swap; }
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font-family-base: "Cairo", system-ui, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+
+  /* Brand and status colors */
+  --color-brand: #7d2442;
+  --color-brand-hover: #641c35;
+  --color-accent: #d4a900;
+  --color-success: #16794b;
+  --color-danger: #b42332;
+  --color-warning: #946200;
+  --color-info: #245ea8;
+
+  /* Light theme */
+  --color-background: #f6f4f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f3f5;
+  --color-brand-soft: #eee3e6;
+  --color-text: #232b36;
+  --color-text-muted: #5d6774;
+  --color-border: #e6e3df;
+  --color-control-border: #87929f;
+  --color-focus-ring: #245ea8;
+
+  /* Shared component contract, approved with Antigravity. */
+  --color-on-brand: #ffffff;
+  --color-brand-border: #d6b9c4;
+  --color-success-soft: #eaf5ef;
+  --color-danger-soft: #fcecef;
+  --color-danger-hover: #951d2a;
+  --color-warning-soft: #fff5df;
+  --color-info-soft: #edf3fc;
+  --color-overlay: rgb(25 20 28 / 45%);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  --control-height: 44px; --control-height-sm: 36px;
+  --z-dialog: 100; --z-toast: 110;
+  --shadow-lg: 0 24px 64px rgb(35 43 54 / 16%);
+
+  /* Shape and elevation */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-sm: 0 1px 3px rgb(16 24 40 / 8%);
+  --shadow-md: 0 8px 24px rgb(16 24 40 / 10%);
+
+  /* Layout */
+  --sidebar-width: 280px;
+  --topbar-height: 64px;
+  --content-max-width: 90rem;
+  --page-gutter: 1rem;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --easing-standard: ease;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-on-brand: #25141c;
+  --color-success-soft: #173d2d;
+  --color-danger-soft: #49242b;
+  --color-warning-soft: #44381b;
+  --color-info-soft: #1c334f;
+  --color-brand-soft: #3c2633;
+  --color-brand-border: #795165;
+  --color-background: #15181d;
+  --color-surface: #20242b;
+  --color-surface-muted: #292e37;
+  --color-text: #f3f4f6;
+  --color-text-muted: #b1b8c3;
+  --color-border: #383f4a;
+  --color-control-border: #687887;
+  --color-focus-ring: #8dbbff;
+
+  --color-brand: #e48aa5;
+  --color-brand-hover: #f0a6bc;
+  --color-accent: #f2cf57;
+  --color-success: #55c78a;
+  --color-danger: #ff7b83;
+  --color-warning: #f2c45e;
+  --color-info: #8dbbff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}
+@font-face{font-family:"Awn Symbols";src:url("/assets/fonts/material-symbols/MaterialSymbolsOutlined.ttf") format("truetype");font-style:normal;font-weight:400;font-display:block}
+.material-symbols-outlined{font-family:"Awn Symbols"!important;font-weight:400;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;font-feature-settings:"liga";-webkit-font-feature-settings:"liga";font-synthesis:none}

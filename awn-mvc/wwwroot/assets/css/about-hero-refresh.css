@@ -1,0 +1,11 @@
+.awn-story .hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 22% 38%,#986f78 0%,transparent 52%),linear-gradient(115deg,#765462,#664655 58%,#543c4c);color:#fff7ec;font-family:var(--font-family-base,Cairo,sans-serif)}
+.awn-story .hero::before{content:"";position:absolute;inset:-2%;pointer-events:none;background:repeating-linear-gradient(-9deg,transparent 0 38px,#f0d4be0c 39px 40px);transform:translate(var(--jx,0px),var(--jy,0px));transition:transform .45s ease-out}
+.awn-story .hero .hero-atmosphere,.awn-story .hero .motion-control{display:none!important}
+.awn-story .hero .hero-stage{grid-template-columns:1fr 1fr;align-items:center;gap:clamp(24px,4vw,66px);padding-block:clamp(30px,5vw,72px)}
+.awn-story .hero h1.hero-title{color:#fff8ef;font-size:clamp(37px,4vw,59px);line-height:1.48}.awn-story .hero .hero-title>span{color:#ffdbb9}
+.awn-story .hero :is(.hero-audience,.hero-assurances,.experience-label,.hero-description,.hero-secondary,.hero-bottom){color:#faeae1}
+.awn-story .hero .hero-primary{background:#ffdfbf;color:#4d3040;border-radius:12px}.awn-story .hero .hero-description{font-size:16px;line-height:1.95}
+.journey-drawing{margin:0;min-width:0}.journey-drawing svg{display:block;width:100%;transform:translate(var(--jx,0px),var(--jy,0px));transition:transform .45s ease-out}.school-pen{animation:inkArrival 1.7s ease-out both}.school-route{animation:traceJourney 4s ease-out both}
+@keyframes traceJourney{from{stroke-dashoffset:85;opacity:.12}to{stroke-dashoffset:0;opacity:1}}@keyframes inkArrival{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:800px){.awn-story .hero .hero-stage{grid-template-columns:minmax(0,1fr);gap:8px}.journey-drawing{width:min(100%,520px);margin:auto}}
+@media(prefers-reduced-motion:reduce){.school-route,.school-pen,.journey-drawing svg,.awn-story .hero::before{animation:none;transition:none;transform:none}}

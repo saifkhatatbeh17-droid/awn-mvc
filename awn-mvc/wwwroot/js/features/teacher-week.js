@@ -1,0 +1,25 @@
+/* Recurring term timetable: school periods stay fixed across Sunday–Thursday. */
+(() => {
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const clock=v=>String(v).replace(/^(\d{2}:\d{2}):00$/,'$1');
+ const days=[{id:7,name:'الأحد'},{id:1,name:'الاثنين'},{id:2,name:'الثلاثاء'},{id:3,name:'الأربعاء'},{id:4,name:'الخميس'}];
+ const countLabel=n=>n===0?'لا حصص':n===1?'حصة واحدة':n===2?'حصتان':n+' '+(n>=3&&n<=10?'حصص':'حصة');
+ function markup(data){
+  const covers=data.covers||[];
+  const records=data.records,subjects=[...new Set(records.map(r=>r.subjectName))];
+  const periods=[...data.periods].sort((a,b)=>a.sequenceNo-b.sequenceNo||a.startTime.localeCompare(b.startTime)||a.id.localeCompare(b.id));
+  const byCell=new Map();
+  for(const r of records){const key=r.dayOfWeek+'|'+r.periodId;if(!byCell.has(key))byCell.set(key,[]);byCell.get(key).push(r);}
+  const dateLabel=v=>new Intl.DateTimeFormat('ar-JO-u-ca-gregory-nu-latn',{timeZone:'UTC',day:'numeric',month:'long'}).format(new Date(v+'T12:00:00Z'));
+  const cover=r=>`<article class="tw-lesson tw-cover-lesson"><strong>حصة إشغال</strong><dl><div><dt>الصف</dt><dd>${esc(r.gradeName)}</dd></div><div><dt>الشعبة</dt><dd>${esc(r.className)}</dd></div><div><dt>القاعة</dt><dd>${esc(r.roomName||'لم تُحدد')}</dd></div></dl><time datetime="${esc(r.date)}">${esc(dateLabel(r.date))}</time></article>`;
+  const extraCount=day=>covers.filter(r=>r.dayOfWeek===day).length;
+  const cell=(day,period)=>{const regular=(byCell.get(day+'|'+period)||[]).map(lesson).join('');const assigned=covers.filter(r=>r.dayOfWeek===day&&r.periodId===period).map(cover).join('');return regular+assigned;};
+  const lesson=r=>`<article class="tw-lesson"><span class="tw-label">الشعبة</span><strong>${esc(r.className)}</strong>${subjects.length>1?`<p class="tw-subject-detail">${esc(r.subjectName)}</p>`:''}<dl><div><dt>القاعة</dt><dd>${esc(r.roomName||'لم تُحدد')}</dd></div></dl></article>`;
+  return `<header class="tw-heading"><div><h2 tabindex="-1">جدولي الأسبوعي</h2><p class="tw-range">${esc(data.termName||'لم يُحدد فصل دراسي')}${data.yearName?`<span>·</span><span>${esc(data.yearName)}</span>`:''}</p>${subjects.length===1?`<p class="tw-subject">المادة <strong>${esc(subjects[0])}</strong></p>`:''}</div><div class="tw-total"><strong>${data.total}</strong><span>حصة أسبوعيًا<br><small>النصاب الأساسي</small></span></div></header>
+   ${data.terms.length>1?`<div class="tw-controls"><form data-schedule-filter><label>الفصل الدراسي<select name="termId">${data.terms.map(t=>`<option value="${esc(t.id)}" ${t.id===data.termId?'selected':''}>${esc(t.name)} · ${esc(t.yearName)}</option>`).join('')}</select></label><button type="submit">عرض الجدول</button></form></div>`:''}
+   <p class="tw-note">توزيع الحصص من الأحد إلى الخميس خلال الفصل الدراسي. الأوقات بتوقيت المدرسة.</p>${covers.length?`<p class="tw-cover-note"><strong>${covers.length} حصة إشغال هذا الأسبوع</strong><span>من ${esc(dateLabel(data.coverWeekFrom))} إلى ${esc(dateLabel(data.coverWeekTo))} · تظهر بتاريخها داخل الجدول، ولا تُضاف إلى النصاب الثابت.</span></p>`:''}<div data-teacher-week-feedback role="status"></div>
+   ${periods.length?`<div class="tw-grid-wrap" tabindex="0" role="region" aria-label="النصاب الأسبوعي: الأيام على اليمين والحصص في الأعلى"><table class="tw-grid" style="--tw-periods:${periods.length}"><caption>نصاب المعلم وتوزيع الشعب خلال ${esc(data.termName)}</caption><thead><tr><th scope="col" class="tw-day-column">اليوم / الحصة</th>${periods.map((p,i)=>`<th scope="col"><span>${esc(p.name||'الحصة '+(i+1))}</span><bdi class="tw-period-time" dir="ltr">${esc(clock(p.startTime))} – ${esc(clock(p.endTime))}</bdi></th>`).join('')}</tr></thead><tbody>${days.map(day=>`<tr><th scope="row" class="tw-day-column"><strong>${day.name}</strong><small>${countLabel(records.filter(r=>r.dayOfWeek===day.id).length)}</small>${extraCount(day.id)?`<small class="tw-day-cover">+ ${extraCount(day.id)} إشغال</small>`:''}</th>${periods.map(p=>`<td>${cell(day.id,p.id)||'<span class="tw-vacant" aria-label="لا توجد حصة مسندة">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+   <div class="tw-mobile" aria-label="حصص المعلم من الأحد إلى الخميس">${days.map(day=>`<section class="tw-day"><header><h3>${day.name}</h3><span>${countLabel(records.filter(r=>r.dayOfWeek===day.id).length)}${extraCount(day.id)?` + ${extraCount(day.id)} إشغال`:''}</span></header>${periods.map(p=>{const items=cell(day.id,p.id);return `<div class="tw-mobile-lesson"><p class="tw-mobile-time"><strong>${esc(p.name)}</strong><bdi dir="ltr">${esc(clock(p.startTime))} – ${esc(clock(p.endTime))}</bdi></p>${items?items:'<p class="tw-day-empty">لا توجد حصة مسندة.</p>'}</div>`;}).join('')}</section>`).join('')}</div>`:'<div class="tw-empty"><h3>لم يُجهز جدولك لهذا الفصل بعد</h3><p>ستظهر الشعب وأوقات حصصها بعد إسناد التدريس وإعداد الجدول من المدرسة.</p></div>'}`;
+ }
+ window.AwnTeacherWeek=Object.freeze({markup});
+})();

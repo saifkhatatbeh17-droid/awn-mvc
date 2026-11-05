@@ -1,0 +1,72 @@
+/* Teacher term plan: weekday row headers remain on the RTL right edge. */
+[data-own-timetable="teacher"].teacher-week {padding:24px;}
+.teacher-week .tw-heading {display:flex;align-items:start;justify-content:space-between;gap:20px;flex-wrap:wrap;}
+.teacher-week .tw-heading h2 {margin:0 0 8px;font-size:22px;}
+.teacher-week .tw-range {display:flex;gap:8px;flex-wrap:wrap;margin:0;color:var(--color-text-muted);font-size:14px;}
+.teacher-week .tw-subject {margin:12px 0 0;font-size:14px;color:var(--color-text-muted);}
+.teacher-week .tw-subject strong {margin-inline-start:8px;color:var(--color-brand);}
+.teacher-week .tw-total {display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--color-brand-soft);border-radius:12px;color:var(--color-brand);}
+.teacher-week .tw-total strong {font-size:28px;line-height:1.3;font-variant-numeric:tabular-nums;}
+.teacher-week .tw-total span {font-size:13px;}
+.teacher-week .tw-total small {font-size:10px;font-weight:400;}
+.teacher-week .tw-cover-note {display:grid;gap:4px;margin:16px 0;padding:12px 16px;background:var(--color-warning-soft);border:1px solid var(--color-warning);border-radius:10px;color:var(--color-warning);font-size:12px;}
+.teacher-week .tw-cover-note>span {font-size:11px;line-height:1.8;}
+.teacher-week .tw-lesson.tw-cover-lesson {background:var(--color-warning-soft);border-color:var(--color-warning);}
+.teacher-week .tw-cover-lesson>strong {color:var(--color-warning);font-size:13px;}
+.teacher-week .tw-cover-lesson>time {display:block;margin-top:8px;padding-top:6px;border-top:1px solid var(--color-border);font-size:11px;color:var(--color-warning);}
+.teacher-week .tw-controls {margin-block:20px;padding-block:16px;border-block:1px solid var(--color-border);}
+.teacher-week .tw-controls form {display:flex;align-items:end;gap:12px;margin:0;}
+.teacher-week .tw-controls label {display:grid;gap:6px;font-size:13px;font-weight:600;}
+.teacher-week .tw-controls select {min-width:240px;max-width:100%;}
+.teacher-week button[type="submit"] {min-height:44px;background:var(--color-brand);border-color:var(--color-brand);color:var(--color-on-brand);}
+.teacher-week .tw-note {margin:18px 0;color:var(--color-text-muted);font-size:12px;line-height:1.9;}
+.teacher-week [data-teacher-week-feedback]:empty {display:none;}
+.teacher-week [data-teacher-week-feedback]:not(:empty) {padding:12px 16px;margin-block:12px;background:var(--color-info-soft);border-radius:10px;}
+.teacher-week [data-teacher-week-feedback][role="alert"] {background:var(--color-danger-soft);color:var(--color-danger);}
+.teacher-week .tw-grid-wrap {max-width:100%;overflow:auto;border:1px solid var(--color-border);border-radius:12px;margin-top:16px;}
+.teacher-week .tw-grid-wrap:focus-visible {outline:3px solid var(--color-focus-ring);outline-offset:3px;}
+.teacher-week table.tw-grid {table-layout:fixed;min-width:max(640px,calc((var(--tw-periods,5) + 1)*110px));border-collapse:separate;border-spacing:0;font-size:13px;margin:0;}
+.teacher-week .tw-grid caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+.teacher-week .tw-grid :is(th,td) {padding:12px 8px;border:0;border-inline-end:1px solid var(--color-border);border-bottom:1px solid var(--color-border);vertical-align:middle;}
+.teacher-week .tw-grid tr>:last-child {border-inline-end:0;}
+.teacher-week .tw-grid tbody tr:last-child>* {border-bottom:0;}
+.teacher-week .tw-grid thead th {text-align:center;background:var(--color-background);color:var(--color-text);font-weight:700;}
+.teacher-week .tw-period-time {display:block;margin-top:6px;color:var(--color-text-muted);font-size:11px;white-space:nowrap;font-weight:400;font-variant-numeric:tabular-nums;}
+.teacher-week .tw-day-column {width:94px;position:sticky;inset-inline-start:0;z-index:1;background:var(--color-background);text-align:center;color:var(--color-text);}
+.teacher-week .tw-day-column strong {display:block;font-size:14px;}
+.teacher-week .tw-day-column small {display:block;margin-top:6px;font-size:11px;color:var(--color-text-muted);font-weight:400;}
+.teacher-week .tw-day-column .tw-day-cover {color:var(--color-warning);font-weight:600;}
+.teacher-week .tw-lesson {padding:10px;background:var(--color-surface);border:1px solid var(--color-brand-border);border-inline-start:3px solid var(--color-brand);border-radius:8px;overflow-wrap:anywhere;}
+.teacher-week .tw-lesson+.tw-lesson {margin-top:8px;}
+.teacher-week .tw-label,.teacher-week .tw-lesson dt {display:block;color:var(--color-text-muted);font-size:10px;}
+.teacher-week .tw-lesson>strong {display:block;color:var(--color-brand);font-size:14px;line-height:1.8;}
+.teacher-week .tw-lesson dl {margin:8px 0 0;}
+.teacher-week .tw-lesson dd {margin:0;color:var(--color-text);font-size:12px;}
+.teacher-week .tw-subject-detail {font-size:12px;margin:6px 0;color:var(--color-text-muted);}
+.teacher-week .tw-vacant {display:block;text-align:center;color:var(--color-text-muted);padding:16px 0;}
+.teacher-week .tw-mobile {display:none;}
+.teacher-week .tw-empty {text-align:center;padding:40px 20px;border:1px dashed var(--color-border);border-radius:12px;margin-top:20px;}
+@media(max-width:700px) {
+ [data-own-timetable="teacher"].teacher-week {padding:18px 16px;}
+ .teacher-week .tw-heading h2 {font-size:20px;}
+ .teacher-week .tw-total {padding:8px 12px;}
+ .teacher-week .tw-controls form {display:grid;grid-template-columns:minmax(0,1fr);}
+ .teacher-week .tw-controls select {min-width:0;width:100%;}
+ .teacher-week .tw-grid-wrap {display:none;}
+ .teacher-week .tw-mobile {display:grid;gap:16px;margin-top:20px;}
+ .teacher-week .tw-day {border:1px solid var(--color-border);border-radius:12px;overflow:hidden;}
+ .teacher-week .tw-day>header {display:flex;gap:8px;align-items:center;background:var(--color-background);padding:12px;}
+ .teacher-week .tw-day h3 {font-size:15px;margin:0;}
+ .teacher-week .tw-day>header>span {margin-inline-start:auto;color:var(--color-text-muted);font-size:12px;}
+ .teacher-week .tw-mobile-lesson {padding:12px;}
+ .teacher-week .tw-mobile-lesson+.tw-mobile-lesson {border-top:1px solid var(--color-border);}
+ .teacher-week .tw-mobile-time {display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;font-size:12px;margin:0 0 8px;}
+ .teacher-week .tw-day-empty {margin:0;padding-block:6px;color:var(--color-text-muted);font-size:12px;}
+}
+@media print {
+ .teacher-week :is(.tw-controls,.tw-mobile) {display:none!important;}
+ .teacher-week .tw-grid-wrap {display:block;overflow:visible;}
+ .teacher-week table.tw-grid {min-width:0;}
+ .teacher-week .tw-day-column {position:static;}
+ .teacher-week .tw-lesson {break-inside:avoid;}
+}

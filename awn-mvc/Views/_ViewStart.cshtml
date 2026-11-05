@@ -1,0 +1,8 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    Layout = "_Layout";
+    var demo = HostEnvironment.EnvironmentName == "Development" && bool.TryParse(Configuration["Frontend:DemoMode"], out var enabled) && enabled;
+    ViewData["AwnDemoMode"] = demo ? "true" : "false";
+    ViewData["AwnApiBaseUrl"] = demo ? "" : Configuration["Frontend:ApiBaseUrl"] ?? "/";
+}

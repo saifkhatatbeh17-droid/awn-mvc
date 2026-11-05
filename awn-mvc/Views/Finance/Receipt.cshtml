@@ -1,0 +1,15 @@
+@model System.Text.Json.JsonElement
+@{var receipt=Model.GetProperty("receipt");var account=Model.GetProperty("account");var currency=receipt.GetProperty("currency").GetString();var digits=currency=="JOD"?3:2;ViewData["BodyClass"]="finance-receipt-page";}
+@section Head{
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عون — إيصال @receipt.GetProperty("serial").GetString()</title>
+<link rel="stylesheet" href="/assets/css/variables.css"><link rel="stylesheet" href="/assets/css/finance-workspace.css">
+}
+<main class="fin-receipt" tabindex="-1">
+<nav class="fin-print-actions" aria-label="إجراءات الإيصال"><a href="@ViewData["ReturnUrl"]">العودة إلى اللوحة</a><button type="button" data-print-receipt>طباعة الإيصال</button></nav>
+<article><header><p>عون · @account.GetProperty("schoolName").GetString()</p><h1>إيصال استلام</h1><p>الرقم: <bdi dir="ltr">@receipt.GetProperty("serial").GetString()</bdi></p></header>
+<dl><dt>الطالب / الطالبة</dt><dd>@account.GetProperty("studentName").GetString()</dd><dt>الرقم المدرسي</dt><dd>@account.GetProperty("studentNumber").GetString()</dd><dt>السنة الدراسية</dt><dd>@account.GetProperty("yearName").GetString()</dd><dt>البند</dt><dd>@receipt.GetProperty("feeName").GetString() — القسط @receipt.GetProperty("installmentNumber")</dd><dt>تاريخ الإصدار</dt><dd><time datetime="@receipt.GetProperty("issuedAt").GetString()">@receipt.GetProperty("issuedAt").GetDateTime().ToString("yyyy/MM/dd HH:mm 'UTC'")</time></dd><dt>وسيلة الاستلام</dt><dd>@(receipt.GetProperty("method").GetString()=="manual_cash"?"نقدي":"تحويل بنكي مسجل")</dd><dt>مرجع الاستلام</dt><dd><bdi dir="ltr">@receipt.GetProperty("reference").GetString()</bdi></dd><dt>المبلغ الأصلي</dt><dd class="fin-receipt-amount"><bdi dir="ltr">@receipt.GetProperty("amount").GetDecimal().ToString("N"+digits) @currency</bdi></dd><dt>المرتجع المعتمد حتى الآن</dt><dd><bdi dir="ltr">@receipt.GetProperty("refunded").GetDecimal().ToString("N"+digits) @currency</bdi></dd></dl>
+@if(receipt.GetProperty("voidedAt").ValueKind!=System.Text.Json.JsonValueKind.Null){<p class="fin-notice">الإيصال ملغى: @receipt.GetProperty("voidReason").GetString()</p>}
+@if(receipt.GetProperty("refunded").GetDecimal()>0){<p class="fin-notice">سُجل إرجاع مرتبط بهذه الدفعة. يعرض هذا الإيصال المبلغ الأصلي والمرتجع المعتمد حتى وقت عرضه.</p>}
+<footer>إيصال محفوظ في سجل المدرسة. تسجيل وسيلة الاستلام يوثق عملية تمت خارج الموقع؛ لا ينفذ الموقع تحويلًا بنكيًا.</footer></article></main>
+<script>document.querySelector('[data-print-receipt]').addEventListener('click',()=>window.print());</script>

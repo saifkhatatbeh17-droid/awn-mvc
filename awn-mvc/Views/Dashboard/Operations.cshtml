@@ -1,0 +1,91 @@
+@model awn_mvc.Authentication.AccountSession
+@{ ViewData["BodyClass"] = "admin-app"; var unified=awn_mvc.Authentication.AccountRules.IsOperationsRole(Model.Role); }
+@section Head {
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="awn-api-base-url" content="/">
+    <meta name="awn-demo-mode" content="false">
+    <title>عون — @(unified?"بوابة الإدارة والتشغيل":"مساحة المالك")</title>
+    <link rel="stylesheet" href="/assets/css/variables.css">
+    <link rel="stylesheet" href="/assets/css/components.css">
+    <link rel="stylesheet" href="/assets/css/school-administration.css">
+    <link rel="stylesheet" href="/assets/css/admin-dashboard.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="/assets/css/brand.css">
+    <link rel="stylesheet" href="/assets/css/sidebar.css">
+    <link rel="stylesheet" href="/assets/css/app-shell.css">
+    <link rel="stylesheet" href="/assets/css/sql-role-dashboard.css">
+    <link rel="stylesheet" href="/assets/css/operations-workspace.css">
+<link rel="stylesheet" href="/assets/css/learning-workspace.css">
+<link rel="stylesheet" href="/assets/css/grading-workspace.css">
+    <link rel="stylesheet" href="/assets/css/finance-workspace.css">
+    <link rel="stylesheet" href="/assets/css/behavior-workspace.css">
+    <link rel="stylesheet" href="/assets/css/communication-workspace.css">
+    <link rel="stylesheet" href="/assets/css/payroll-workspace.css">
+    <link rel="stylesheet" href="/assets/css/admissions-workspace.css">
+    <link rel="stylesheet" href="/assets/css/transport-workspace.css">
+    <link rel="stylesheet" href="/assets/css/clinic-workspace.css">
+    <link rel="stylesheet" href="/assets/css/tenancy-workspace.css">
+    <link rel="stylesheet" href="/assets/css/integrations-workspace.css">
+    <script src="/js/config/app-config.js"></script>
+    <script src="/js/config/roles.js"></script>
+    <script src="/js/utils/shared.js"></script>
+    <script src="/js/services/http-client.js"></script>
+    <script src="/js/services/demo-store.js"></script>
+    <script src="/js/services/session.js"></script>
+    <script src="/js/components/ui.js"></script>
+    <script src="/js/components/brand.js"></script>
+    <script src="/js/components/app-shell.js"></script>
+    <script defer src="/js/components/sidebar.js"></script>
+    <script src="/js/features/behavior-workspace.js"></script>
+    <script src="/js/features/communication-workspace.js"></script>
+    <script src="/js/features/payroll-workspace.js"></script>
+    <script src="/js/features/admissions-workspace.js"></script>
+    <script src="/js/features/transport-workspace.js"></script>
+    <script src="/js/features/clinic-workspace.js"></script>
+    <script src="/js/features/tenancy-workspace.js"></script>
+    <script src="/js/features/integrations-workspace.js"></script>
+    <script type="module" src="/js/features/operations-workspace.js"></script>
+}
+<a class="awn-sidebar-skip" href="#admin-main">انتقل إلى المحتوى</a>
+<div id="sidebar-overlay" class="hidden" data-awn-sidebar-backdrop></div>
+<aside id="sidebar" class="awn-sidebar dashboard-shell__sidebar translate-x-full" data-app-sidebar></aside>
+<div class="sql-role-workspace ops-layout">
+    <header class="dashboard-shell__header" data-app-header></header>
+    <main id="admin-main" class="dashboard-shell__main sql-role-dashboard" tabindex="-1">
+        <p class="ops-portal-label">@(unified?"مساحة عون المدرسية":"مساحة المالك")</p>
+        <h1 data-ops-title>@(unified?"بوابة الإدارة والتشغيل":"مساحة المالك")</h1>
+        <p class="ops-active-role" data-ops-active-role aria-live="polite"></p>
+        <p data-ops-description></p>
+        <p data-ops-status role="status">جارٍ التحقق من الخدمات المتاحة لحسابك…</p>
+        <section data-panel="overview"><h2>خدماتك المصرح بها</h2><div data-ops-overview></div></section>
+        <section data-panel="grading" hidden><div data-gr-host></div></section>
+        <section data-panel="finance" hidden><div data-fin-host></div></section>
+        <section data-panel="behavior" hidden><div data-behavior-host></div></section>
+        <section data-panel="incidents" hidden><div data-incidents-host></div></section>
+        <section data-panel="circulars" hidden><div data-circulars-host></div></section>
+        <section data-panel="appointments" hidden><div data-appointments-host></div></section>
+        <section data-panel="payroll" hidden><div data-payroll-host></div></section>
+        <section data-panel="contracts" hidden><div data-contracts-host></div></section>
+        <section data-panel="own-payslips" hidden><div data-payslips-host></div></section>
+        <section data-panel="admissions" hidden><div data-admissions-host></div></section>
+        <section data-panel="visitors" hidden><div data-visitors-host></div></section>
+        <section data-panel="transport" hidden><div data-transport-host></div></section>
+        <section data-panel="clinic" hidden><div data-clinic-host></div></section>
+        <section data-panel="tenancy" hidden><div data-tenancy-host></div></section>
+        <section data-panel="integrations" hidden><div data-integrations-host></div></section>
+        <section data-panel="academic" hidden><div data-school-admin-workspace></div></section>
+        <section data-panel="people" hidden><div data-people-workspace></div></section>
+        <section data-panel="enrollments" hidden><div data-enrollment-workspace></div></section>
+        <section data-panel="links" hidden><div data-links-workspace></div></section>
+        <section data-panel="timetable" hidden><div data-timetable-workspace></div></section>
+        <section data-panel="workflow" hidden><div data-wf-host></div></section>
+        <section data-panel="profile" hidden><div data-ops-profile></div></section>
+    </main>
+</div>
+
+<script>
+AwnShell.mount({role:"@Model.Role",buttonNavigation:true,mainId:"admin-main",navigation:[{id:"overview",label:"نظرة عامة",icon:"dashboard"}]});
+document.querySelector('[data-app-sidebar] nav').setAttribute('data-ops-navigation','');
+</script>

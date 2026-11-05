@@ -1,0 +1,9 @@
+await AwnSession.ready;
+const host=document.querySelector('[data-connected-links]');let offset=0,busy=false;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function render(){if(!host||busy)return;busy=true;host.textContent='جارٍ تحميل البيانات المرتبطة بحسابك…';
+ try{const parent=host.dataset.connectedLinks==='parent';const data=await AwnHttp.data((parent?'/api/family/children':'/api/teaching/mine')+`?offset=${offset}&limit=20`);host.innerHTML=`<h2>${parent?'الأبناء وصلاحيات المتابعة':'إسنادات التدريس'}</h2>${data.records.length?data.records.map(row=>`<article><h3>${esc(row.name)}</h3><p>${esc(row.code)}</p>${parent?`<p>${[['canViewAttendance','الحضور'],['canViewGrades','العلامات'],['canViewFinance','الرسوم']].map(([key,title])=>`${title}: ${row[key]?'مسموح':'غير مسموح'}`).join(' · ')}</p>`:`<p>${esc(row.yearName)} / ${esc(row.termName)}</p>`}</article>`).join(''):'<p>لا توجد روابط فعالة متاحة لحسابك حاليًا.</p>'}<p>تُربط تفاصيل الحضور والعلامات والرسوم والواجبات في المراحل التالية.</p><div><button type="button" data-mine-prev ${offset===0?'disabled':''}>السابق</button> ${data.records.length?offset+1:0}–${offset+data.records.length} من ${data.total} <button type="button" data-mine-next ${offset+data.records.length>=data.total?'disabled':''}>التالي</button></div>`;}
+ catch(error){host.innerHTML='<p role="alert"></p><button type="button" data-mine-retry>إعادة المحاولة</button>';host.querySelector('[role="alert"]').textContent=error.message;}
+ finally{busy=false;}}
+host?.addEventListener('click',async e=>{if(e.target.matches('[data-mine-prev]'))offset=Math.max(0,offset-20);else if(e.target.matches('[data-mine-next]'))offset+=20;else if(!e.target.matches('[data-mine-retry]'))return;await render();});
+await render();
