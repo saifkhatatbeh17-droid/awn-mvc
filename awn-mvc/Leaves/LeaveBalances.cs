@@ -23,7 +23,7 @@ public sealed partial class LeaveService
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         var manage = !ownOnly && await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, null, a, "leave.decide", ct);
-        await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
+        var scope=await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
         Guid? employee = manage ? null : await Employee(c, null, a, school, ct);
         var sql = "FROM attendance.LeaveEntitlement e JOIN people.EmployeeProfile em ON em.EmployeeId=e.EmployeeId JOIN people.Person p ON p.PersonId=em.PersonId OUTER APPLY(SELECT COALESCE(SUM(u.DaysUsed),0) used FROM attendance.LeaveUsage u WHERE u.LeaveEntitlementId=e.LeaveEntitlementId) u WHERE e.SchoolId=@s AND(@employee IS NULL OR e.EmployeeId=@employee)";
         var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@employee", SqlDbType.UniqueIdentifier, employee), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
@@ -41,6 +41,7 @@ public sealed partial class LeaveService
         return new
         {
             records,
+            today=scope.Today,
             total,
             offset,
             limit,

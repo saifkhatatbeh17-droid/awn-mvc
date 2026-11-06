@@ -854,6 +854,18 @@ public sealed class PayrollService(SqlAccountStore accounts)
     // 4. Employee Self-Service Payslips (كشوفات راتب الموظف الشخصية)
     // =========================================================================
 
+    public async Task<object> GetMyEmployment(AccountSession a, Guid school, CancellationToken ct)
+    {
+        var schoolId=School(a,school);
+        await using var c=accounts.Connect(); await c.OpenAsync(ct);
+        var scope=await Scope(c,null,a,schoolId,"employee.self.read",ct);
+        var employee=await Employee(c,null,a,schoolId,ct);
+        var ps=new (string,SqlDbType,object?)[]{("@s",SqlDbType.UniqueIdentifier,schoolId),("@emp",SqlDbType.UniqueIdentifier,employee),("@today",SqlDbType.Date,scope.Today.ToDateTime(TimeOnly.MinValue))};
+        var contracts=await QueryRows(c,null,"SELECT ec.EmploymentContractId AS id,ec.ContractNumber AS contractNumber,ec.ContractType AS contractType,ec.StartDate AS startDate,ec.EndDate AS endDate,ec.Status AS status,f.FileObjectId AS documentFileId,f.OriginalName AS documentName FROM hr.EmploymentContract ec LEFT JOIN core.FileObject f ON f.SchoolId=ec.SchoolId AND f.FileObjectId=ec.DocumentFileObjectId AND f.Status='active' WHERE ec.SchoolId=@s AND ec.EmployeeId=@emp AND ec.Status<>'draft' ORDER BY CASE WHEN ec.Status='active' AND ec.StartDate<=@today AND(ec.EndDate IS NULL OR ec.EndDate>=@today) THEN 0 WHEN ec.Status='active' AND ec.StartDate>@today THEN 1 ELSE 2 END,ec.StartDate DESC,ec.EmploymentContractId;",ct,ps);
+        var salary=await QueryRows(c,null,"SELECT es.EmployeeSalaryComponentId AS id,sc.Name AS name,sc.ComponentType AS type,es.Amount AS amount,es.CurrencyCode AS currencyCode,es.EffectiveFrom AS effectiveFrom,es.EffectiveTo AS effectiveTo FROM hr.EmployeeSalaryComponent es JOIN hr.SalaryComponent sc ON sc.SchoolId=es.SchoolId AND sc.SalaryComponentId=es.SalaryComponentId WHERE es.SchoolId=@s AND es.EmployeeId=@emp AND es.EffectiveFrom<=@today AND(es.EffectiveTo IS NULL OR es.EffectiveTo>=@today) ORDER BY sc.ComponentType,sc.Name,es.EmployeeSalaryComponentId;",ct,ps);
+        return new { today=scope.Today, contracts, salaryComponents=salary };
+    }
+
     public async Task<object> GetMyPayslips(AccountSession a, Guid school, CancellationToken ct)
     {
         var schoolId = School(a, school);
@@ -872,7 +884,7 @@ public sealed class PayrollService(SqlAccountStore accounts)
             "FROM hr.PayrollRunLine prl " +
             "JOIN hr.PayrollRun pr ON pr.SchoolId = prl.SchoolId AND pr.PayrollRunId = prl.PayrollRunId " +
             "WHERE prl.SchoolId = @s AND prl.EmployeeId = @emp AND pr.Status IN ('approved', 'paid') " +
-            "ORDER BY pr.PeriodStart DESC;",
+            "ORDER BY pr.PeriodStart DESC,pr.PeriodEnd DESC,pr.RunNo DESC,prl.PayrollRunLineId;",
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
             ("@emp", SqlDbType.UniqueIdentifier, empId));

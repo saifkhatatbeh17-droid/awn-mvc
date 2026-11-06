@@ -149,6 +149,9 @@ public sealed class PayrollController(PayrollService service, ILogger<PayrollCon
         });
 
     // 4. Self-Service Payslips
+    [HttpGet("my-employment")]
+    public Task<IActionResult> MyEmployment(Guid school,CancellationToken cancellation) => Execute(a=>service.GetMyEmployment(a,school,cancellation));
+
     [HttpGet("my-payslips")]
     public Task<IActionResult> MyPayslips(Guid school, CancellationToken cancellation) =>
         Execute(a => service.GetMyPayslips(a, school, cancellation));

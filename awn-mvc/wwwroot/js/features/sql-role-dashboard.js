@@ -1,3 +1,4 @@
+import "./teacher-employment-profile.js";
 import "./teacher-grade-sheet.js";
 import "./homework-notices.js";
 import "./homeroom-marks.js";
@@ -279,26 +280,6 @@ async function overview() {
   );
 }
 
-async function renderTeacherProfile() {
-  const [profileResult, attendanceResult] = await Promise.allSettled([
-    AwnHttp.data("/api/workspace/profile"), AwnHttp.data("/api/workspace/attendance"),
-  ]);
-  const emp = profileResult.status === "fulfilled" ? profileResult.value?.profile : null;
-  const records = attendanceResult.status === "fulfilled" ? attendanceResult.value?.records || [] : [];
-  const fact = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value || "—")}</dd></div>`;
-  const profileHtml = profileResult.status === "rejected"
-    ? '<p role="alert" class="awn-banner awn-banner--error">تعذر تحميل الملف الوظيفي. أعد المحاولة من زر تحديث البيانات.</p>'
-    : emp ? `<dl class="sql-profile-facts">${fact("الاسم الكامل", emp.name || user.name)}${fact("الرقم الوظيفي", emp.code)}${fact("تاريخ التعيين", emp.hireDate ? String(emp.hireDate).slice(0, 10) : null)}${fact("حالة العمل", emp.status === "active" ? "على رأس العمل" : emp.status)}</dl>`
-    : `<p>${esc(user.name)} · ${esc(user.username)}</p><p class="sql-muted">لا يوجد ملف وظيفي مرتبط بهذا الحساب.</p>`;
-  const statusLabels = {present:"حاضر", absent:"غائب", late:"متأخر", leave:"إجازة", excused:"غياب بعذر"};
-  const time = value => value ? new Date(value).toLocaleTimeString("ar-JO", {hour:"2-digit", minute:"2-digit"}) : "—";
-  const attendanceHtml = attendanceResult.status === "rejected"
-    ? '<p role="alert" class="awn-banner awn-banner--error">تعذر تحميل سجل الدوام. أعد المحاولة من زر تحديث البيانات.</p>'
-    : records.length ? `<div class="awn-table-wrap"><table class="awn-table"><caption>آخر عشرة سجلات دوام متاحة</caption><thead><tr>${["التاريخ","الحالة","وقت الحضور","وقت الانصراف"].map(title => `<th scope="col">${title}</th>`).join("")}</tr></thead><tbody>${records.slice(0,10).map(record => `<tr><td><bdi dir="ltr">${esc(String(record.date || "").slice(0,10))}</bdi></td><td>${esc(statusLabels[record.status] || record.status || "—")}</td><td>${esc(time(record.clockIn))}</td><td>${esc(time(record.clockOut))}</td></tr>`).join("")}</tbody></table></div>`
-    : '<div class="awn-empty">لا توجد سجلات دوام مسجلة مؤخرًا.</div>';
-  return card("الملف الوظيفي والشخصي", profileHtml) + card("سجل الدوام الشخصي الأخير", attendanceHtml) + '<div data-payslips-host></div>';
-}
-
 async function renderSupervisorReports() {
   const [visitsResult, plansResult] = await Promise.allSettled([
     AwnHttp.data(`/api/workflows/visits?schoolId=${encodeURIComponent(user.schoolId)}&limit=50`),
@@ -401,7 +382,7 @@ async function renderContent(id) {
   }
   if (id === "view-communication" || id === "view-feedback")
     return `<div data-messages-host data-msg-mode="${id === "view-feedback" ? "feedback" : "communication"}"></div>`;
-  if (id === "view-teacher-profile") return renderTeacherProfile();
+  if (id === "view-teacher-profile") return '<div data-ep-host></div>';
 
   const operation =
     role === "teacher"
@@ -526,6 +507,8 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     if(behaviorHost)await AwnBehavior.mount(behaviorHost,{school:user.schoolId,role,initialTab:behaviorHost.dataset.initialTab||"ledger",student:role==="parent"?selectedChild:null});
     const transportHost=target.querySelector("[data-transport-host]");
     if(transportHost)await AwnTransport.mountTransport(transportHost,{school:user.schoolId,role});
+    const employmentHost=target.querySelector("[data-ep-host]");
+    if(employmentHost)await AwnEmploymentProfile.mount(employmentHost,{school:user.schoolId,name:user.name});
     const payslipsHost=target.querySelector("[data-payslips-host]");
     if(payslipsHost)await AwnPayroll.mountMyPayslips(payslipsHost,{school:user.schoolId});
     const contractsHost=target.querySelector("[data-contracts-host]");
