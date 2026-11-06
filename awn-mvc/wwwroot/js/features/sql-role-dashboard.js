@@ -1,3 +1,4 @@
+import "./principal-home.js";
 import "./teacher-communication.js";
 import "./teacher-leave.js";
 import "./teacher-employment-profile.js";
@@ -218,6 +219,7 @@ function childCards(records) {
     .join("");
 }
 async function overview() {
+  if (role === "principal") return AwnPrincipalHome.overview(user);
   if (role === "teacher") {
     const [week, calendar] = await Promise.allSettled([
       AwnHttp.data("/api/timetable/teacher-week"),
@@ -247,20 +249,9 @@ async function overview() {
   } else {
     const calendar = await AwnHttp.data("/api/timetable/calendar?days=7&limit=1");
     counts = kpi("الحصص في الأيام السبعة المعروضة", calendar.total);
-    if (role === "principal" || role === "supervisor") {
+    if (role === "supervisor") {
       const schools = (await AwnHttp.data("/api/academic/schools")).schools;
       counts += kpi("المدارس المتاحة لحسابك", schools.length);
-    }
-    if (role === "principal") {
-      try {
-        const morning = await AwnHttp.data("/api/attendance/summary");
-        counts +=
-          kpi("طلاب سُجل حضورهم الصباحي", morning.students.recorded) +
-          kpi("طلاب لم يُسجل حضورهم بعد", morning.students.unrecorded) +
-          kpi("موظفون سُجل دوامهم", morning.staff.recorded);
-      } catch (error) {
-        if (error.status !== 403) throw error;
-      }
     }
     content = card(
       "الجدول الدراسي",

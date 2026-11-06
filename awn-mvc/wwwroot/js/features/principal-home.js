@@ -1,0 +1,77 @@
+(() => {
+  const esc = value => AwnUtils.escapeHtml(String(value ?? ""));
+  const icons = {
+    groups: '<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',
+    badge: '<rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16h6m3-6h3m-3 4h3"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/>',
+    check: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+    notice: '<path d="m3 10 16-6v15L3 14zm4 5 2 6h4l-2-5m10-8v7"/>',
+    arrow: '<path d="M20 12H4m6-6-6 6 6 6"/>'
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+  const fmt = new Intl.NumberFormat("ar-JO");
+  const number = value => Number.isFinite(value) ? fmt.format(value) : "—";
+  const link = (route, label, className) => `<a href="#${route}" data-sql-go="${route}" class="${className}">${label}${icon("arrow")}</a>`;
+
+  function attendanceCard(title, symbol, data, route, label) {
+    const progress = data?.total > 0
+      ? `<progress value="${data.recorded}" max="${data.total}" aria-label="${title} المسجل"></progress>`
+      : "";
+    return `<article class="ph-attendance-card">
+      <header><span class="ph-icon">${icon(symbol)}</span><h3>${title}</h3></header>
+      ${data ? `<dl>
+        <div><dt>تم التسجيل</dt><dd>${number(data.recorded)} <small>من ${number(data.total)}</small></dd></div>
+        <div><dt>بانتظار التسجيل</dt><dd class="ph-pending-count">${number(data.unrecorded)}</dd></div>
+      </dl>${progress}` : '<p class="ph-muted">تعذّر تحميل بيانات التسجيل. حدّث الصفحة للمحاولة مرة أخرى.</p>'}
+      ${link(route, label, "ph-card-link")}
+    </article>`;
+  }
+
+  async function overview(user) {
+    const [attendance, calendar] = await Promise.allSettled([
+      AwnHttp.data("/api/attendance/summary"),
+      AwnHttp.data("/api/timetable/calendar?days=7&limit=1")
+    ]);
+    const summary = attendance.status === "fulfilled" ? attendance.value : null;
+    const date = summary?.date ? new Intl.DateTimeFormat("ar-JO", {
+      weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
+    }).format(new Date(summary.date + "T00:00:00Z")) : "";
+    const actions = [
+      ["view-approvals", "طلبات الإجازة والمغادرة", "مراجعة الطلبات واتخاذ القرار", "check"],
+      ["view-grade-approvals", "اعتماد العلامات", "مراجعة النتائج واعتماد نشرها", "check"],
+      ["view-circulars", "التعاميم والفعاليات", "نشر المستجدات والاجتماعات المدرسية", "notice"],
+      ["view-schedule", "الجدول الدراسي", calendar.status === "fulfilled"
+        ? `${number(calendar.value.total)} حصة خلال الأيام السبعة المعروضة` : "عرض حصص المدرسة", "calendar"]
+    ];
+    return `<div class="principal-home">
+      <header class="ph-hero">
+        <div><p class="ph-eyebrow">${esc(user.school || "إدارة المدرسة")}</p>
+          <h2>أهلًا، <bdi>${esc(user.name)}</bdi></h2>
+          <p>تابع تسجيل الحضور والدوام، وراجع طلبات المدرسة من مكان واحد.</p>
+        </div>
+        ${link("view-approvals", "مراجعة طلبات الإجازة", "ph-primary")}
+      </header>
+      <section aria-labelledby="ph-attendance-title">
+        <header class="ph-section-header"><div><h2 id="ph-attendance-title">متابعة اليوم الدراسي</h2><p>ملخص تسجيل الحضور والدوام</p></div>
+          ${date ? `<span class="ph-date">${icon("calendar")}${esc(date)}</span>` : ""}
+        </header>
+        <div class="ph-attendance-grid">
+          ${attendanceCard("الحضور الصباحي للطلبة", "groups", summary?.students, "view-school-attendance", "فتح كشف حضور الطلبة")}
+          ${attendanceCard("دوام الموظفين", "badge", summary?.staff, "view-staff-attendance", "فتح سجل دوام الموظفين")}
+        </div>
+        ${summary ? '<p class="ph-muted ph-basis">يعتمد الملخص على آخر كشف صباحي مرسل للطلبة وسجل دوام الموظفين. «بانتظار التسجيل» تعني أن الحالة لم تُرصد بعد.</p>' : ""}
+      </section>
+      <section aria-labelledby="ph-actions-title">
+        <header class="ph-section-header"><div><h2 id="ph-actions-title">وصول سريع</h2><p>المهام الإدارية الأكثر استخدامًا</p></div></header>
+        <div class="ph-actions">${actions.map(([route, title, description, symbol]) => `
+          <a class="ph-action" href="#${route}" data-sql-go="${route}">
+            <span class="ph-icon">${icon(symbol)}</span>
+            <span><strong>${title}</strong><small>${description}</small></span>
+            ${icon("arrow")}
+          </a>`).join("")}</div>
+      </section>
+    </div>`;
+  }
+
+  window.AwnPrincipalHome = Object.freeze({ overview });
+})();
