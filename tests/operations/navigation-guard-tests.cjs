@@ -18,7 +18,7 @@ const providers=['AwnGrading','AwnLearning','AwnAssessment','AwnSchoolWorkflows'
 const settle=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));};
 
 function fixture({deny=null,initial='view-assessment',sidebar=false,mobile=false,operations=false,role='parent'}={}){
- const dom=new JSDOM(`<!doctype html><body><aside id="sidebar" class="awn-sidebar" data-app-sidebar><button data-awn-sidebar-close>Close</button><nav><a href="#${initial}" data-path="${initial}" aria-current="page">Current</a><a href="#view-dashboard" data-path="view-dashboard">Dashboard</a></nav></aside><div id="sidebar-overlay" class="hidden"></div><div><header><button data-awn-sidebar-toggle>Menu</button></header><main class="sql-role-dashboard" data-sql-role="parent"><h1 data-sql-page-title>Current title</h1><p data-sql-page-description></p><select data-sql-child><option value="child-A" selected>A</option><option value="child-B">B</option></select><p data-sql-child-status></p><section id="${initial}" data-sql-panel><form><input value="draft retained"></form></section><section id="view-dashboard" data-sql-panel hidden></section><section id="view-calendar" data-sql-panel hidden></section><section id="view-schedule" data-sql-panel hidden></section></main></div></body>`,{url:'https://example.test/parent-dashboard.html#'+initial,runScripts:'outside-only'});
+ const dom=new JSDOM(`<!doctype html><body><aside id="sidebar" class="awn-sidebar" data-app-sidebar><button data-awn-sidebar-close>Close</button><nav><a href="#${initial}" data-path="${initial}" aria-current="page">Current</a><a href="#view-dashboard" data-path="view-dashboard">Dashboard</a></nav></aside><div id="sidebar-overlay" class="hidden"></div><div><header><button data-awn-sidebar-toggle>Menu</button></header><main class="sql-role-dashboard" data-sql-role="parent"><h1 data-sql-page-title>Current title</h1><p data-sql-page-description></p><select data-sql-child><option value="child-A" selected>A</option><option value="child-B">B</option></select><p data-sql-child-status></p><section id="${initial}" data-sql-panel><form><input value="draft retained"></form></section><section id="view-dashboard" data-sql-panel hidden></section><section id="view-calendar" data-sql-panel hidden></section><section id="view-schedule" data-sql-panel hidden></section><section id="view-leave-requests" data-sql-panel hidden></section></main></div></body>`,{url:'https://example.test/parent-dashboard.html#'+initial,runScripts:'outside-only'});
  const w=dom.window,calls=[],frames=[];
  w.__calls=calls;
  w.HTMLElement.prototype.scrollIntoView=function(){};
@@ -36,7 +36,7 @@ function fixture({deny=null,initial='view-assessment',sidebar=false,mobile=false
  w.eval(`let view=${JSON.stringify(initial)}, selectedChild='child-A', generation=0;
  const role=${JSON.stringify(role)},scheduleId=role==='teacher'?'view-schedule':'view-calendar',user={schoolId:'school-1'},definition={label:'Parent'};
  const main=document.querySelector('main');
- const descriptors=new Map([${JSON.stringify(initial)},'view-dashboard','view-calendar','view-schedule'].map(id=>[id,{label:id}]));
+ const descriptors=new Map([${JSON.stringify(initial)},'view-dashboard','view-calendar','view-schedule','view-leave-requests'].map(id=>[id,{label:id}]));
  const panel=id=>document.getElementById(id),card=(title,body)=>'<section>'+body+'</section>',esc=String;
  const renderContent=async id=>{window.__calls.push('render:'+id);return '<p>Loaded</p>';};
  const loadChildren=async()=>{};
@@ -149,6 +149,8 @@ async function operationsSidebarWaitsForRouterCommit(){
  try{await teacher.w.__navigate('view-cover-assignments',false);assert.equal(teacher.w.__state().view,'view-schedule');assert.equal(teacher.w.location.hash,'#view-schedule');console.log('PASS retired teacher cover route opens the timetable');}finally{teacher.close();}
  const teaching=fixture({role:'teacher'});
  try{await teaching.w.__navigate('view-teaching',false);assert.equal(teaching.w.__state().view,'view-schedule');assert.equal(teaching.w.location.hash,'#view-schedule');console.log('PASS retired teaching section opens the timetable');}finally{teaching.close();}
+ const balances=fixture({role:'teacher'});
+ try{await balances.w.__navigate('view-leave-balances',false);assert.equal(balances.w.__state().view,'view-leave-requests');assert.equal(balances.w.location.hash,'#view-leave-requests');console.log('PASS retired teacher balance route opens leave requests');}finally{balances.close();}
  const resources=fixture({role:'teacher'});
  try{await resources.w.__navigate('view-resources',false);assert.equal(resources.w.__state().view,'view-dashboard');assert.equal(resources.w.location.hash,'#view-dashboard');console.log('PASS removed teacher resources route opens home');}finally{resources.close();}
  await hashCancellation('AwnAssessment');console.log('PASS assessment hash cancel preserves draft/hash');

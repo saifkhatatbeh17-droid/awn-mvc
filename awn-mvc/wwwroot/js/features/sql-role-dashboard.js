@@ -51,12 +51,7 @@ if (role === "principal")
     label: "نطاقات الإشراف",
     icon: "manage_accounts",
   });
-if (role === "teacher")
-  descriptors.set("view-leave-balances", {
-    id: "view-leave-balances",
-    label: "أرصدة إجازاتي",
-    icon: "event_available",
-  });
+if (role === "teacher") descriptors.delete("view-leave-balances");
 if (role === "principal")
   descriptors.set("view-staff-attendance", {
     id: "view-staff-attendance",
@@ -124,7 +119,7 @@ const navigationGroups = role === "teacher" ? [
   ["التخطيط والتدريس", ["view-daily-plans", "view-lesson-plans"]],
   ["الواجبات والتقييم", ["view-assignments", "view-assessment", "view-grades"]],
   ["التواصل والمتابعة", ["view-circulars", "view-appointments", "view-supervision"]],
-  ["ملفي وخدماتي", ["view-teacher-profile", "view-leave-requests", "view-leave-balances"]],
+  ["ملفي وخدماتي", ["view-teacher-profile", "view-leave-requests"]],
   ["المساعدة والمعلومات", ["view-feedback", "view-about"]],
 ] : [
   ["الرئيسية", ["view-dashboard"]],
@@ -137,6 +132,7 @@ const navigationGroups = role === "teacher" ? [
 ];
 const sidebarNavigation = document.querySelector("[data-app-sidebar] nav");
 if (sidebarNavigation) {
+  if(role === "teacher") sidebarNavigation.querySelector('[data-path="view-leave-balances"]')?.remove();
   const links = new Map([...sidebarNavigation.querySelectorAll("[data-path]")].map(link => [link.dataset.path, link]));
   const fragment = document.createDocumentFragment();
   if (role === "teacher") sidebarNavigation.classList.add("awn-teacher-nav");
@@ -430,6 +426,7 @@ async function renderContent(id) {
   return pending(descriptors.get(id).label);
 }
 async function navigate(id, updateHash = true, nextChild = selectedChild) {
+  if (role === "teacher" && id === "view-leave-balances") { id = "view-leave-requests"; updateHash = true; }
   if (role === "teacher" && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
   if (role === "teacher" && ["view-cover-assignments", "view-teaching"].includes(id)) { id = scheduleId; updateHash = true; }
   const guards = [window.AwnGradeSheet, window.AwnGrading, window.AwnLearning, window.AwnAssessment,
