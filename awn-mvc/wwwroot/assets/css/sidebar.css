@@ -44,8 +44,13 @@ aside.awn-sidebar {
 .awn-sidebar .awn-sidebar__footer { flex:none; padding:14px 18px 18px; border-top:1px solid var(--awn-nav-line); background:var(--awn-nav-paper); }
 .awn-sidebar__mode { display:flex; align-items:center; justify-content:center; gap:7px; font-size:9px; color:var(--awn-nav-muted); margin-bottom:10px; }
 .awn-sidebar__mode>span:first-child { width:5px; height:5px; border-radius:50%; background:#a87953; }
-.awn-sidebar .awn-sidebar__footer>a { display:flex; align-items:center; justify-content:center; gap:9px; min-height:44px; border:1px solid #d9c7c8; border-radius:8px; color:var(--awn-nav-wine); text-decoration:none; font-size:11px; font-weight:500; }
-.awn-sidebar .awn-sidebar__footer>a:hover { background:var(--awn-nav-soft); }
+.awn-sidebar .awn-sidebar__footer>a { display:flex; align-items:center; justify-content:center; gap:12px; min-height:52px; padding:9px 16px; border:1px solid #e8cbd7; border-radius:13px; background:#fcf6f9; color:#772347; text-decoration:none; font-family:inherit; font-size:14px; font-weight:650; line-height:1.5; box-shadow:0 2px 5px #77234705; transition:background .16s,border-color .16s,box-shadow .16s; }
+.awn-sidebar .awn-sidebar__footer>a .awn-logout__icon { display:grid; place-items:center; width:32px; height:32px; flex:none; border-radius:10px; background:#f1e1e9; color:#772347; }
+.awn-logout__icon svg { width:21px; height:21px; display:block; }
+.awn-sidebar .awn-sidebar__footer>a:hover { background:#f5e7ee; border-color:#c78ba9; box-shadow:0 3px 10px #7723470d; }
+.awn-sidebar .awn-sidebar__footer>a:active { background:#eedbe5; box-shadow:none; }
+.awn-sidebar .awn-sidebar__footer>a:focus-visible { outline:3px solid #326b9e; outline-offset:3px; }
+@media(prefers-reduced-motion:reduce){.awn-sidebar .awn-sidebar__footer>a{transition:none}}
 .awn-sidebar a:focus-visible, .awn-sidebar button:focus-visible { outline:3px solid #9c6848!important; outline-offset:2px; }
 .awn-sidebar__close { display:none; place-items:center; width:40px; height:40px; flex:none; border:1px solid var(--awn-nav-line); border-radius:8px; background:transparent; color:var(--awn-nav-wine); cursor:pointer; }
 .admin-workspace { margin-inline-start:var(--sidebar-width); }

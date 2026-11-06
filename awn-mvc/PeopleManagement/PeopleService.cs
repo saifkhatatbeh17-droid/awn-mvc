@@ -19,7 +19,7 @@ public sealed record PersonInput(
     [StringLength(40)] string? Phone,
     [StringLength(50)] string? Number,
     string? Status, DateOnly? HireDate, DateOnly? TerminationDate,
-    Guid? AccountId, string? Revision, string? PersonRevision);
+    Guid? AccountId, string? Revision, string? PersonRevision, [StringLength(160)] string? Specialization = null);
 
 public sealed class PeopleProblem(int status, string message) : Exception(message)
 {
@@ -80,7 +80,7 @@ public sealed class PeopleService(SqlAccountStore accounts, MemoryTicketStore ti
     private static string Filter(string kind) => kind == "guardians" ? GuardianScope : "x.SchoolId=@school";
     private static string Columns(string kind, ProfileDefinition d) => $"x.{d.Id} AS id,x.PersonId AS personId,p.GivenName AS givenName,p.FamilyName AS familyName,p.MiddleName AS middleName,p.PreferredName AS preferredName,p.DateOfBirth AS dateOfBirth,p.PrimaryEmail AS email,p.PrimaryPhone AS phone,p.RowVersion AS personRevision," +
         (kind == "guardians" ? "p.RowVersion" : "x.RowVersion") + " AS revision," + (d.Number is null ? "CAST(NULL AS nvarchar(50))" : $"x.{d.Number}") + " AS number," + (d.Status is null ? "CAST(NULL AS varchar(20))" : $"x.{d.Status}") + " AS status," +
-        (kind == "employees" ? "x.HireDate,x.TerminationDate" : "CAST(NULL AS date) AS HireDate,CAST(NULL AS date) AS TerminationDate") + """
+        (kind == "employees" ? "x.HireDate,x.TerminationDate,x.Specialization" : "CAST(NULL AS date) AS HireDate,CAST(NULL AS date) AS TerminationDate,CAST(NULL AS nvarchar(160)) AS Specialization") + """
         ,(SELECT TOP(1) u.UserId FROM security.UserAccount u WHERE u.PersonId=x.PersonId ORDER BY u.UserId) AS accountId,
         (SELECT TOP(1) u.Username FROM security.UserAccount u WHERE u.PersonId=x.PersonId ORDER BY u.UserId) AS username
         """;
@@ -287,9 +287,9 @@ public sealed class PeopleService(SqlAccountStore accounts, MemoryTicketStore ti
               VALUES(@person,@given,@family,@middle,@preferred,@dob,@email,@phone);
             """, ("@person", SqlDbType.UniqueIdentifier, person), ("@given", SqlDbType.NVarChar, input.GivenName.Trim()), ("@family", SqlDbType.NVarChar, input.FamilyName.Trim()), ("@middle", SqlDbType.NVarChar, Clean(input.MiddleName)), ("@preferred", SqlDbType.NVarChar, Clean(input.PreferredName)), ("@dob", SqlDbType.Date, input.DateOfBirth?.ToDateTime(TimeOnly.MinValue)), ("@email", SqlDbType.NVarChar, Clean(input.Email)), ("@phone", SqlDbType.NVarChar, Clean(input.Phone))))
             await savePerson.ExecuteNonQueryAsync(ct);
-        var sql = id is null ? $"INSERT {d.Table}({d.Id},PersonId" + (kind == "guardians" ? ") VALUES(@id,@person);" : $",SchoolId,{d.Number},{d.Status}" + (kind == "employees" ? ",HireDate,TerminationDate" : "") + ") VALUES(@id,@person,@school,@number,@status" + (kind == "employees" ? ",@hire,@end" : "") + ");") :
-            kind == "guardians" ? "SELECT 1;" : $"UPDATE {d.Table} SET {d.Number}=@number,{d.Status}=@status" + (kind == "employees" ? ",HireDate=@hire,TerminationDate=@end" : "") + $" WHERE {d.Id}=@id AND SchoolId=@school;";
-        await using (var save = Command(c, t, sql, ("@id", SqlDbType.UniqueIdentifier, target), ("@person", SqlDbType.UniqueIdentifier, person), ("@school", SqlDbType.UniqueIdentifier, school), ("@number", SqlDbType.NVarChar, Clean(input.Number)), ("@status", SqlDbType.VarChar, input.Status), ("@hire", SqlDbType.Date, input.HireDate?.ToDateTime(TimeOnly.MinValue)), ("@end", SqlDbType.Date, input.TerminationDate?.ToDateTime(TimeOnly.MinValue))))
+        var sql = id is null ? $"INSERT {d.Table}({d.Id},PersonId" + (kind == "guardians" ? ") VALUES(@id,@person);" : $",SchoolId,{d.Number},{d.Status}" + (kind == "employees" ? ",HireDate,TerminationDate,Specialization" : "") + ") VALUES(@id,@person,@school,@number,@status" + (kind == "employees" ? ",@hire,@end,@specialization" : "") + ");") :
+            kind == "guardians" ? "SELECT 1;" : $"UPDATE {d.Table} SET {d.Number}=@number,{d.Status}=@status" + (kind == "employees" ? ",HireDate=@hire,TerminationDate=@end,Specialization=@specialization" : "") + $" WHERE {d.Id}=@id AND SchoolId=@school;";
+        await using (var save = Command(c, t, sql, ("@specialization", SqlDbType.NVarChar, Clean(input.Specialization)), ("@id", SqlDbType.UniqueIdentifier, target), ("@person", SqlDbType.UniqueIdentifier, person), ("@school", SqlDbType.UniqueIdentifier, school), ("@number", SqlDbType.NVarChar, Clean(input.Number)), ("@status", SqlDbType.VarChar, input.Status), ("@hire", SqlDbType.Date, input.HireDate?.ToDateTime(TimeOnly.MinValue)), ("@end", SqlDbType.Date, input.TerminationDate?.ToDateTime(TimeOnly.MinValue))))
             await save.ExecuteNonQueryAsync(ct);
         var metadata = JsonSerializer.Serialize(new
         {

@@ -14,12 +14,14 @@
 
   function list(state) {
     const form = state.host.querySelector("[data-ps-filters]");
-    const filters = new FormData(form);
+    const filters = form ? new FormData(form) : null;
     const rows = state.rows.filter(row =>
-      ["employeeId","subjectId","classId","buildingName"].every(key => !filters.get(key) || filters.get(key) === row[key])
-      && (!filters.get("uncovered") || needsCover(row)));
+      !filters ? needsCover(row) :
+        ["employeeId","subjectId","classId","buildingName"].every(key => !filters.get(key) || filters.get(key) === row[key]));
     const days = Map.groupBy(rows, row => row.date);
-    state.host.querySelector("[data-ps-count]").textContent = `عرض ${rows.length} من ${state.rows.length} حصة`;
+    state.host.querySelector("[data-ps-count]").textContent = filters
+      ? rows.length === state.rows.length ? "" : `عرض ${rows.length} من ${state.rows.length} حصة`
+      : `${rows.length} حصة بانتظار الإسناد`;
     state.host.querySelector("[data-ps-results]").innerHTML = [...days].map(([date, lessons]) => `
       <section class="ps-day">
         <h3>${dayLabel(date)} <small>${lessons.length} حصة</small></h3>
@@ -35,7 +37,9 @@
             ${needsCover(row) ? `<button type="button" class="ps-primary" data-ps-cover="${state.rows.indexOf(row)}" aria-label="إسناد إشغال · ${esc(row.subjectName)} · ${esc(row.className)} · ${time(row.startTime)}">إسناد إشغال</button>` : ""}
           </div>
         </article>`).join("")}</div>
-      </section>`).join("") || '<p class="ps-empty">لا توجد حصص مطابقة في هذا الأسبوع.</p>';
+      </section>`).join("") || (filters
+        ? '<p class="ps-empty">لا توجد حصص مطابقة في هذا الأسبوع.</p>'
+        : '<p class="ps-empty">لا توجد حصص تحتاج إلى معلم بديل في الفترة المعروضة.</p>');
   }
 
   async function cover(state, row, opener) {
@@ -55,6 +59,7 @@
     const assign = dialog.querySelector("[data-ps-assign]");
     try {
       const query = new URLSearchParams({lessonId:row.id,date:row.date});
+      if (state.school) query.set("schoolId",state.school);
       if (row.leaveId) query.set("leaveId",row.leaveId);
       const candidates = await AwnHttp.data("/api/workflows/covers/candidates?" + query);
       if (!dialog.open || !status.isConnected) return;
@@ -77,7 +82,8 @@
         status.setAttribute("role","status");
         status.textContent = "جارٍ حفظ التكليف…";
         try {
-          await AwnHttp.data("/api/workflows/covers", {method:"POST",body:JSON.stringify({
+          const endpoint = "/api/workflows/covers" + (state.school ? "?" + new URLSearchParams({schoolId:state.school}) : "");
+          await AwnHttp.data(endpoint, {method:"POST",body:JSON.stringify({
             lessonId:row.id,date:row.date,leaveId:row.leaveId ?? null,substituteId,
             note:assign.elements.note.value.trim() || "إشغال لحصة معلم غير متاح"
           })});
@@ -86,6 +92,7 @@
           dialog.close();
           draw(state,"تم إسناد الإشغال إلى " + substituteName + ".");
           state.host.querySelector("[data-ps-feedback]").focus();
+          state.coverage?.();
         } catch (error) {
           status.setAttribute("role","alert");
           status.textContent = error.message;
@@ -102,28 +109,41 @@
     const previous = host.querySelector("[data-ps-filters]");
     const values = previous ? new FormData(previous) : null;
     const filter = (key,label,name) => `<label>${label}<select name="${key}"><option value="">الكل</option>${options(rows,key,name)}</select></label>`;
-    host.innerHTML = `<header class="ps-hero"><p>إدارة اليوم الدراسي</p><h2>جدول المدرسة</h2>
-      <p>${dayLabel(from)} إلى ${dayLabel(to)} · بتوقيت المدرسة</p></header>
+    const weekForm = `<form data-ps-week><label>${state.coverage ? "بداية الفترة" : "ابتداءً من"}<input type="date" name="from" value="${esc(from)}" required></label><button type="submit" class="ps-primary">${state.coverage ? "عرض ٧ أيام" : "عرض الأسبوع"}</button></form>`;
+    const results = '<div data-ps-results></div><dialog aria-labelledby="ps-cover-title"></dialog>';
+    host.innerHTML = state.coverage ? `
+      <header class="ps-coverage-head">
+        <div>
+          <h2>الحصص التي تحتاج بديلًا</h2>
+        </div>
+      </header>
       <p data-ps-feedback role="status" tabindex="-1">${esc(message)}</p>
-      <div class="ps-metrics">
-        <div><span>النصاب المدرسي للأسبوع</span><strong>${rows.length} حصة</strong></div>
-        <div><span>المعلمون في الجدول</span><strong>${new Set(rows.map(row=>row.employeeId)).size}</strong></div>
-        <div class="ps-warning"><span>حصص تحتاج إشغالًا</span><strong>${rows.filter(needsCover).length}</strong></div>
+      <section class="ps-coverage-queue" aria-label="قائمة الحصص بانتظار الإشغال">
+        <div class="ps-coverage-toolbar">
+          <div><p data-ps-count role="status"></p><p>${dayLabel(from)} إلى ${dayLabel(to)} · بتوقيت المدرسة</p></div>
+          ${weekForm}
+        </div>
+        ${results}
+      </section>` : `
+      <div class="ps-coverage-toolbar ps-schedule-toolbar">
+        <div>
+          <p><strong>${rows.length} حصة</strong> · ${new Set(rows.map(row=>row.employeeId)).size} معلم</p>
+          <p>${dayLabel(from)} إلى ${dayLabel(to)} · بتوقيت المدرسة</p>
+        </div>
+        ${weekForm}
       </div>
-      <form data-ps-week><label>ابتداءً من<input type="date" name="from" value="${esc(from)}" required></label><button type="submit" class="ps-primary">عرض الأسبوع</button></form>
+      <p data-ps-feedback role="status" tabindex="-1">${esc(message)}</p>
       <form data-ps-filters aria-label="تصفية حصص المدرسة">
         ${filter("employeeId","المعلم","originalTeacherName")}${filter("subjectId","المادة","subjectName")}${filter("classId","الشعبة","className")}${filter("buildingName","المبنى","buildingName")}
-        <label class="ps-check"><input type="checkbox" name="uncovered"> الحصص التي تحتاج إشغالًا فقط</label>
       </form>
-      <p data-ps-count role="status"></p><div data-ps-results></div><dialog aria-labelledby="ps-cover-title"></dialog>`;
+      <p data-ps-count role="status"></p>${results}`;
     const filters = host.querySelector("[data-ps-filters]");
     if (values) for (const [key,value] of values) {
       const field = filters.elements[key];
-      if (field.type === "checkbox") field.checked = true;
-      else if ([...field.options].some(option=>option.value===value)) field.value = value;
+      if ([...field.options].some(option=>option.value===value)) field.value = value;
     }
-    filters.addEventListener("change",()=>list(state));
-    filters.addEventListener("submit",event=>event.preventDefault());
+    filters?.addEventListener("change",()=>list(state));
+    filters?.addEventListener("submit",event=>event.preventDefault());
     host.querySelector("[data-ps-results]").addEventListener("click",event=>{
       const button=event.target.closest("[data-ps-cover]");
       if (button) cover(state,rows[Number(button.dataset.psCover)],button);
@@ -142,11 +162,14 @@
     if (state.loading || host.querySelector("dialog[open]")) return;
     state.loading = true;
     const feedback = host.querySelector("[data-ps-feedback]");
-    if (feedback) feedback.textContent = "جارٍ تحديث الجدول…";
-    else host.innerHTML = '<p role="status">جارٍ تحميل جدول المدرسة…</p>';
+    if (feedback) {
+      feedback.setAttribute("role", "status");
+      feedback.textContent = "جارٍ تحديث الحصص…";
+    } else host.innerHTML = '<p role="status">جارٍ تحميل الحصص…</p>';
     host.classList.add("principal-schedule");
     try {
       const params = new URLSearchParams({days:"7",limit:"200"});
+      if (state.school) params.set("schoolId",state.school);
       if (from || state.from) params.set("from",from || state.from);
       const rows = [];
       let page;
@@ -171,5 +194,10 @@
     } finally { state.loading = false; }
   }
 
-  window.AwnPrincipalSchedule = Object.freeze({render});
+  function renderCoverage(host, school, refreshHistory) {
+    states.set(host, {host, school, rows:[], coverage:refreshHistory});
+    return render(host);
+  }
+
+  window.AwnPrincipalSchedule = Object.freeze({render, renderCoverage});
 })();

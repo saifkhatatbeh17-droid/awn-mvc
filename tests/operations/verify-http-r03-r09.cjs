@@ -729,7 +729,7 @@ SELECT
     // 5. R06: Real Export File Generation, Format Validation & Download
     // =========================================================================
     await expectStatus(
-      principal.send(`/api/integrations/${schoolId}/exports`, {
+      admissions.send(`/api/integrations/${schoolId}/exports`, {
         entityType: "students",
         formatCode: "xml",
       }),
@@ -737,7 +737,7 @@ SELECT
       "R06: Unsupported formatCode rejected with 400",
     );
     await expectStatus(
-      principal.send(`/api/integrations/${schoolId}/exports`, {
+      admissions.send(`/api/integrations/${schoolId}/exports`, {
         entityType: "unknown_entity",
         formatCode: "csv",
       }),
@@ -747,7 +747,7 @@ SELECT
 
     const csvExport = (
       await expectStatus(
-        principal.send(`/api/integrations/${schoolId}/exports`, {
+        admissions.send(`/api/integrations/${schoolId}/exports`, {
           entityType: "students",
           formatCode: "csv",
         }),
@@ -758,7 +758,7 @@ SELECT
     assert(csvExport.fileObjectId, "R06: CSV export returns fileObjectId");
     assert.equal(csvExport.status, "completed", "R06: CSV export status === completed");
 
-    const csvDownload = await principal.request(`/api/files/${csvExport.fileObjectId}?schoolId=${schoolId}`);
+    const csvDownload = await admissions.request(`/api/files/${csvExport.fileObjectId}?schoolId=${schoolId}`);
     const csvBody = await csvDownload.text();
     assert.equal(csvDownload.status, 200, "R06: Download CSV export file returns 200");
     assert(
@@ -772,7 +772,7 @@ SELECT
 
     const jsonExport = (
       await expectStatus(
-        principal.send(`/api/integrations/${schoolId}/exports`, {
+        hr.send(`/api/integrations/${schoolId}/exports`, {
           entityType: "staff",
           formatCode: "json",
         }),
@@ -780,7 +780,7 @@ SELECT
         "R06: Request staff JSON export",
       )
     ).data;
-    const jsonDownload = await principal.request(`/api/files/${jsonExport.fileObjectId}?schoolId=${schoolId}`);
+    const jsonDownload = await hr.request(`/api/files/${jsonExport.fileObjectId}?schoolId=${schoolId}`);
     const jsonBody = await jsonDownload.text();
     assert.equal(jsonDownload.status, 200, "R06: Download JSON export file returns 200");
     assert(
@@ -792,7 +792,7 @@ SELECT
 
     // Linked export file cannot be deleted
     await expectStatus(
-      principal.send(`/api/files/${csvExport.fileObjectId}?schoolId=${schoolId}`, {}, "DELETE"),
+      admissions.send(`/api/files/${csvExport.fileObjectId}?schoolId=${schoolId}`, {}, "DELETE"),
       409,
       "R06: Linked export FileObject cannot be deleted (409)",
     );
@@ -1130,8 +1130,9 @@ SELECT
     await expectStatus(admissions.request(`/api/files/${jsonExport.fileObjectId}?schoolId=${schoolId}`), 404, "Admissions cannot download staff export");
     await expectStatus(admissions.request(`/api/files/${csvExport.fileObjectId}?schoolId=${schoolId}`), 200, "Admissions can download student export");
     await expectStatus(hr.request(`/api/files/${jsonExport.fileObjectId}?schoolId=${schoolId}`), 200, "HR can download staff export");
-    const capPrincipal=(await expectStatus(principal.request(`/api/integrations/${schoolId}/capabilities`),200,"Principal read capabilities")).data;
-    assert.equal(capPrincipal.entities.length,2); assert(capPrincipal.entities.every(e=>!e.canImport));
+    await expectStatus(principal.request(`/api/integrations/${schoolId}/capabilities`), 403, "Principal cannot open department data transfer");
+    await expectStatus(principal.send(`/api/integrations/${schoolId}/exports`, {entityType:"students",formatCode:"csv"}), 403, "Principal cannot create a student export");
+    await expectStatus(principal.request(`/api/files/${csvExport.fileObjectId}?schoolId=${schoolId}`), 404, "Principal cannot download a student export");
     for (const [actor,kind] of [[admissions,"students"],[hr,"employees"]]) {
       const caps=(await expectStatus(actor.request(`/api/integrations/${schoolId}/capabilities`),200,"Department capabilities")).data;
       assert.deepEqual(caps.entities.map(e=>e.code),[kind]); assert(caps.entities[0].canImport);

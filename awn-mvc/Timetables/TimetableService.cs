@@ -14,13 +14,9 @@ public sealed record ScheduleInput([StringLength(40)] string? Code, [StringLengt
  int? SequenceNo, TimeOnly? StartTime, TimeOnly? EndTime, int? Capacity, Guid? BuildingId,
  Guid? AssignmentId, int? DayOfWeek, Guid? PeriodId, Guid? RoomId, DateOnly? EffectiveFrom, DateOnly? EffectiveTo,
  [Required] string Status, string? Revision, [Required, StringLength(500)] string Note);
-public sealed class TimetableProblem(int status, string message, object? conflicts = null) : Exception(message)
-{
-    public int Status { get; } = status; public object? Conflicts { get; } = conflicts;
-}
 internal sealed record ScheduleDefinition(string Table, string Id, string Fields, string[] Keys);
 
-public sealed class TimetableService(SqlAccountStore accounts)
+public sealed partial class TimetableService(SqlAccountStore accounts)
 {
     private static ScheduleDefinition Definition(string kind) => kind switch
     {

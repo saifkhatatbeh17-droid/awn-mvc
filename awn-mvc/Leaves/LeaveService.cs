@@ -28,11 +28,12 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
         Guid? employee = manage ? null : await Employee(c, null, a, school, ct);
         var sql = "FROM attendance.LeaveRequest l JOIN people.EmployeeProfile e ON e.EmployeeId=l.EmployeeId JOIN people.Person p ON p.PersonId=e.PersonId OUTER APPLY(SELECT TOP(1) ld.Note,ld.OccurredAtUtc,ld.ActorUserId FROM attendance.LeaveDecision ld WHERE ld.SchoolId=l.SchoolId AND ld.LeaveRequestId=l.LeaveRequestId ORDER BY ld.OccurredAtUtc DESC,ld.LeaveDecisionId DESC) decision LEFT JOIN security.UserAccount reviewer ON reviewer.UserId=decision.ActorUserId LEFT JOIN people.Person rp ON rp.PersonId=reviewer.PersonId WHERE l.SchoolId=@s AND(@e IS NULL OR l.EmployeeId=@e)";
+        if(manage && a.Role == "principal") sql += " AND l.ReviewRoleCode='principal'";
         var ps = new (string, SqlDbType, object?)[] { ("@actor", SqlDbType.UniqueIdentifier, a.Id), ("@s", SqlDbType.UniqueIdentifier, school), ("@e", SqlDbType.UniqueIdentifier, employee), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
         await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
         var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
         var records = new List<object>();
-        await using (var cmd = Command(c, null, "SELECT CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM security.UserAccount own WHERE own.PersonId=e.PersonId AND own.UserId=@actor) THEN 1 ELSE 0 END) AS isOwn,l.LeaveRequestId AS id,l.EmployeeId AS employeeId,CONCAT(p.GivenName,N' ',p.FamilyName) AS employeeName,l.LeaveTypeCode AS leaveType,l.StartDate AS startDate,l.EndDate AS endDate,l.StartTimeLocal AS startTime,l.EndTimeLocal AS endTime,l.Status AS status,l.Reason AS reason,l.AttachmentFileObjectId AS fileId,l.RowVersion AS revision,l.SubmittedAtUtc AS submittedAt,decision.Note AS decisionNote,CONVERT(varchar(33),decision.OccurredAtUtc,126)+'Z' AS decidedAt,COALESCE(NULLIF(CONCAT(rp.GivenName,N' ',rp.FamilyName),N' '),reviewer.Username) AS reviewerName " + sql + " ORDER BY l.SubmittedAtUtc DESC,l.LeaveRequestId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
+        await using (var cmd = Command(c, null, "SELECT CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM security.UserAccount own WHERE own.PersonId=e.PersonId AND own.UserId=@actor) THEN 1 ELSE 0 END) AS isOwn,l.LeaveRequestId AS id,l.EmployeeId AS employeeId,CONCAT(p.GivenName,N' ',p.FamilyName) AS employeeName,l.LeaveTypeCode AS leaveType,l.StartDate AS startDate,l.EndDate AS endDate,l.StartTimeLocal AS startTime,l.EndTimeLocal AS endTime,l.Status AS status,l.ReviewRoleCode AS reviewRole,l.Reason AS reason,l.AttachmentFileObjectId AS fileId,l.RowVersion AS revision,l.SubmittedAtUtc AS submittedAt,decision.Note AS decisionNote,CONVERT(varchar(33),decision.OccurredAtUtc,126)+'Z' AS decidedAt,COALESCE(NULLIF(CONCAT(rp.GivenName,N' ',rp.FamilyName),N' '),reviewer.Username) AS reviewerName " + sql + " ORDER BY l.SubmittedAtUtc DESC,l.LeaveRequestId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
                 records.Add(Row(r));
@@ -64,7 +65,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
             if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0)
                 throw new OperationProblem(409, "يوجد طلب إجازة أو مغادرة متداخل لهذا الموظف.");
         var id = Guid.NewGuid();
-        await using (var cmd = Command(c, t, "INSERT attendance.LeaveRequest(LeaveRequestId,SchoolId,EmployeeId,LeaveTypeCode,StartDate,EndDate,StartTimeLocal,EndTimeLocal,Reason,AttachmentFileObjectId) VALUES(@id,@s,@e,@type,@from,@to,@start,@end,@reason,@file);", ps.Concat(new (string, SqlDbType, object?)[] { ("@id", SqlDbType.UniqueIdentifier, id), ("@type", SqlDbType.VarChar, x.LeaveType), ("@reason", SqlDbType.NVarChar, x.Reason.Trim()), ("@file", SqlDbType.UniqueIdentifier, x.FileId) }).ToArray()))
+        await using (var cmd = Command(c, t, "INSERT attendance.LeaveRequest(LeaveRequestId,SchoolId,EmployeeId,LeaveTypeCode,StartDate,EndDate,StartTimeLocal,EndTimeLocal,Reason,AttachmentFileObjectId,ReviewRoleCode) VALUES(@id,@s,@e,@type,@from,@to,@start,@end,@reason,@file,@reviewRole);", ps.Concat(new (string, SqlDbType, object?)[] { ("@id", SqlDbType.UniqueIdentifier, id), ("@type", SqlDbType.VarChar, x.LeaveType), ("@reviewRole", SqlDbType.VarChar, a.Role == "principal" ? "hr_officer" : "principal"), ("@reason", SqlDbType.NVarChar, x.Reason.Trim()), ("@file", SqlDbType.UniqueIdentifier, x.FileId) }).ToArray()))
             await cmd.ExecuteNonQueryAsync(ct);
         await NotifyLeave(c,t,a,school,id,scope.Today,"submitted",ct);
         await Audit(c, t, a, school, scope.Org, "leave.create", "attendance.LeaveRequest", id, new
@@ -81,7 +82,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
     }
     private static async Task<Dictionary<string, object?>> Find(SqlConnection c, SqlTransaction t, Guid school, Guid id, CancellationToken ct)
     {
-        await using var cmd = Command(c, t, "SELECT LeaveRequestId AS id,EmployeeId AS employeeId,LeaveTypeCode AS leaveType,StartDate AS startDate,EndDate AS endDate,Status AS status,RowVersion AS revision FROM attendance.LeaveRequest WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s AND LeaveRequestId=@id;", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, id));
+        await using var cmd = Command(c, t, "SELECT LeaveRequestId AS id,EmployeeId AS employeeId,LeaveTypeCode AS leaveType,StartDate AS startDate,EndDate AS endDate,Status AS status,ReviewRoleCode AS reviewRole,RowVersion AS revision FROM attendance.LeaveRequest WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s AND LeaveRequestId=@id;", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, id));
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? Row(r) : throw new OperationProblem(404, "طلب الإجازة غير متاح.");
     }
@@ -105,6 +106,8 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         }
         else
         {
+            if ((string)old["reviewRole"]! == "hr_officer" && a.Role != "hr_officer")
+                throw new OperationProblem(403, "طلب المدير يراجع من الموارد البشرية فقط.");
             if (a.Role is not ("principal" or "hr_officer"))
                 throw new OperationProblem(403, "القرار من صلاحية إدارة المدرسة.");
             await using var self = Command(c, t, "SELECT COUNT(*) FROM people.EmployeeProfile e JOIN security.UserAccount u ON u.PersonId=e.PersonId WHERE e.EmployeeId=@e AND u.UserId=@u;", ("@e", SqlDbType.UniqueIdentifier, old["employeeId"]), ("@u", SqlDbType.UniqueIdentifier, a.Id));

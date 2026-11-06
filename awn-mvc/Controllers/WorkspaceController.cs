@@ -64,7 +64,12 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                     modules.Add(new
                     {
                         id = m.Id,
-                        label = m.Label,
+                        label = (m.Id, a.Role) switch
+                        {
+                            ("integrations", "admissions_officer") => "استيراد وتصدير بيانات الطلاب",
+                            ("integrations", "hr_officer") => "استيراد وتصدير بيانات الموظفين",
+                            _ => m.Label
+                        },
                         group = m.Id.StartsWith("own-", StringComparison.Ordinal) || m.Id == "profile" ? "personal" : "department"
                     });
             var schools = new List<object>();

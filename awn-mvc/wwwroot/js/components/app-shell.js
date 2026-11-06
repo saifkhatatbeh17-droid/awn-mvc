@@ -22,9 +22,15 @@
     main.classList.add('awn-content');
     main.id=options.mainId || (admin ? 'admin-main' : 'dashboard-main'); main.tabIndex=-1;
     const name=AwnSession.current()?.name || role.label;
-    sidebar.innerHTML=`<div class="awn-sidebar__brand-row">${AwnBrand.render()}<button class="awn-sidebar__close" type="button" data-awn-sidebar-close aria-label="إغلاق القائمة"><span aria-hidden="true">×</span></button></div><div class="awn-sidebar__identity"><span class="awn-sidebar__avatar" data-user-initials aria-hidden="true">ع</span><div><strong ${admin ? 'data-admin-name' : 'data-user-name'}>${escape(name)}</strong><span data-user-role>${escape(role.label)}</span></div></div><nav class="awn-sidebar__nav${admin ? ' admin-nav' : ''}" aria-label="أقسام لوحة ${escape(role.label)}">${navigation.map((item)=>navItem(item,admin,navigation[0]?.id)).join('')}</nav><div class="awn-sidebar__footer"><div class="awn-sidebar__mode"><span aria-hidden="true"></span><span ${admin ? 'data-mode-label' : 'data-awn-mode'}>مساحة المدرسة</span></div><a href="index.html" ${admin ? 'data-admin-logout' : 'data-logout'}><span class="material-symbols-outlined" aria-hidden="true">logout</span><span>تسجيل الخروج</span></a></div>`;
+    sidebar.innerHTML=`<div class="awn-sidebar__brand-row">${AwnBrand.render()}<button class="awn-sidebar__close" type="button" data-awn-sidebar-close aria-label="إغلاق القائمة"><span aria-hidden="true">×</span></button></div><div class="awn-sidebar__identity"><span class="awn-sidebar__avatar" data-user-initials aria-hidden="true">ع</span><div><strong ${admin ? 'data-admin-name' : 'data-user-name'}>${escape(name)}</strong><span data-user-role>${escape(role.label)}</span></div></div><nav class="awn-sidebar__nav${admin ? ' admin-nav' : ''}" aria-label="أقسام لوحة ${escape(role.label)}">${navigation.map((item)=>navItem(item,admin,navigation[0]?.id)).join('')}</nav><div class="awn-sidebar__footer"><div class="awn-sidebar__mode"><span aria-hidden="true"></span><span ${admin ? 'data-mode-label' : 'data-awn-mode'}>مساحة المدرسة</span></div><a href="index.html" ${admin ? 'data-admin-logout' : 'data-logout'}><span class="awn-logout__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h10"/></svg></span><span>تسجيل الخروج</span></a></div>`;
     header.innerHTML=`<button class="awn-header__menu" type="button" ${admin ? 'data-sidebar-toggle' : 'data-awn-sidebar-toggle'} aria-controls="${sidebar.id}" aria-label="فتح القائمة" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button><div class="awn-header__context"><span>مساحة المدرسة</span><span aria-hidden="true">/</span><strong>${escape(role.label)}</strong></div><label class="awn-header__search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="awn-sr-only">ابحث في أقسام اللوحة</span><input type="search" placeholder="ابحث عن قسم…" data-shell-search></label><div class="awn-header__profile"><span data-user-initials aria-hidden="true">ع</span><div><strong ${admin ? 'data-admin-name' : 'data-user-name'}>${escape(name)}</strong><small data-user-role>${escape(role.label)}</small></div></div>`;
     header.classList.add('awn-header');
+    if (window.AwnHeaderNotifications) window.AwnHeaderNotifications.mount(header);
+    else {
+      let script=document.querySelector('[data-header-notifications-script]');
+      if(!script){script=document.createElement('script');script.src='/js/components/header-notifications.js?v=1';script.dataset.headerNotificationsScript='';document.head.append(script);}
+      script.addEventListener('load',()=>window.AwnHeaderNotifications?.mount(header),{once:true});
+    }
     document.querySelector('[data-shell-search]').addEventListener('keydown',(event)=>{
       if (event.key !== 'Enter') return;
       event.preventDefault();
@@ -36,8 +42,11 @@
         return;
       }
       const item=navigation.find((entry)=>entry.label.includes(query));
-      if (item) sidebar.querySelector(admin ? `[data-view="${item.id}"]` : `[data-path="${item.id}"]`)?.click();
-      else {const added=[...sidebar.querySelectorAll('[data-path]')].find(entry=>entry.textContent.includes(query));if(added)added.click();else if(roleKey!=='teacher')AwnUI.notify('لم يُعثر على قسم بهذا الاسم.');}
+      const original=item && sidebar.querySelector(admin ? `[data-view="${item.id}"]` : `[data-path="${item.id}"]`);
+      const target=original || [...sidebar.querySelectorAll('[data-path]')].find(entry =>
+        entry.textContent.includes(query) || entry.dataset.searchAliases?.includes(query));
+      if(target)target.click();
+      else if(roleKey!=='teacher')AwnUI.notify('لم يُعثر على قسم بهذا الاسم.');
     });
     function profile() {
       const user=AwnSession.current(); if (!user) return;

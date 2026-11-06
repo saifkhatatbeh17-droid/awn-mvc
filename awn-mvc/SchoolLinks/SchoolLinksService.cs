@@ -16,7 +16,7 @@ public sealed record GuardianLinkInput([Required] Guid? StudentId, [Required] Gu
  [Required] string Status, string? Revision, [Required, StringLength(500)] string Note);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TeachingInput([Required] Guid? EmployeeId, [Required] Guid? YearId, [Required] Guid? TermId,
- [Required] Guid? ClassId, [Required] Guid? SubjectId, [Required] string Status, string? Revision, [Required, StringLength(500)] string Note);
+ [Required] Guid? ClassId, [Required] Guid? SubjectId, [Required] string Status, string? Revision, [Required, StringLength(500)] string Note, [Range(1, 50)] int? WeeklyPeriods = null);
 public sealed class LinkProblem(int status, string message) : Exception(message)
 {
     public int Status { get; } = status;
@@ -76,7 +76,7 @@ public sealed class SchoolLinksService(SqlAccountStore accounts)
         return (org, today);
     }
     private const string GuardianColumns = "x.StudentGuardianId AS id,x.StudentId AS studentId,x.GuardianId AS guardianId,x.RelationshipCode AS relationshipCode,x.IsPrimaryContact AS isPrimaryContact,x.CanViewAttendance AS canViewAttendance,x.CanViewGrades AS canViewGrades,x.CanViewFinance AS canViewFinance,x.ValidFrom AS validFrom,x.ValidTo AS validTo,x.Status AS status";
-    private const string TeachingColumns = "x.TeachingAssignmentId AS id,x.EmployeeId AS employeeId,x.SchoolYearId AS yearId,x.TermId AS termId,x.ClassSectionId AS classId,x.SubjectId AS subjectId,x.Status AS status,x.RowVersion AS revision";
+    private const string TeachingColumns = "x.TeachingAssignmentId AS id,x.EmployeeId AS employeeId,x.SchoolYearId AS yearId,x.TermId AS termId,x.ClassSectionId AS classId,x.SubjectId AS subjectId,x.Status AS status,x.WeeklyPeriods AS weeklyPeriods,x.RowVersion AS revision";
     private static void Kind(string kind)
     {
         if (kind is not ("guardians" or "teaching"))
@@ -91,7 +91,7 @@ public sealed class SchoolLinksService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, actor, school, kind == "teachers" || kind == "terms" || kind == "subjects" ? "teaching" : kind, false, false, ct);
         var joins = kind == "guardians" ? "FROM people.StudentGuardian x JOIN people.StudentProfile s ON s.StudentId=x.StudentId JOIN people.Person p ON p.PersonId=s.PersonId JOIN people.GuardianProfile gp ON gp.GuardianId=x.GuardianId JOIN people.Person q ON q.PersonId=gp.PersonId" : "FROM academic.TeachingAssignment x JOIN people.EmployeeProfile em ON em.EmployeeId=x.EmployeeId JOIN people.Person p ON p.PersonId=em.PersonId JOIN core.SchoolYear y ON y.SchoolYearId=x.SchoolYearId JOIN core.AcademicTerm t ON t.TermId=x.TermId JOIN academic.Subject su ON su.SubjectId=x.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=x.ClassSectionId";
-        var fields = kind == "guardians" ? GuardianColumns + ",s.StudentNumber AS studentNumber,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS studentName,COALESCE(NULLIF(q.PreferredName,N''),CONCAT(q.GivenName,N' ',q.FamilyName)) AS guardianName,CONVERT(bit,CASE WHEN x.Status='active' AND x.ValidFrom<=@today AND(x.ValidTo IS NULL OR x.ValidTo>=@today) THEN 1 ELSE 0 END) AS effective" : TeachingColumns + ",em.EmployeeNumber AS employeeNumber,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS employeeName,y.Name AS yearName,t.Name AS termName,su.Name AS subjectName,cl.Name AS className";
+        var fields = kind == "guardians" ? GuardianColumns + ",s.StudentNumber AS studentNumber,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS studentName,COALESCE(NULLIF(q.PreferredName,N''),CONCAT(q.GivenName,N' ',q.FamilyName)) AS guardianName,CONVERT(bit,CASE WHEN x.Status='active' AND x.ValidFrom<=@today AND(x.ValidTo IS NULL OR x.ValidTo>=@today) THEN 1 ELSE 0 END) AS effective" : TeachingColumns + ",em.EmployeeNumber AS employeeNumber,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS employeeName,y.Name AS yearName,t.Name AS termName,su.Name AS subjectName,cl.Name AS className,em.Specialization AS specialization,(SELECT COUNT(*) FROM academic.TimetableLesson l WHERE l.SchoolId=x.SchoolId AND l.TeachingAssignmentId=x.TeachingAssignmentId AND l.Status='active' AND @today BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,t.EndDate) AND @today BETWEEN t.StartDate AND t.EndDate) AS scheduledPeriods,(SELECT SUM(ta.WeeklyPeriods) FROM academic.TeachingAssignment ta WHERE ta.SchoolId=x.SchoolId AND ta.EmployeeId=x.EmployeeId AND ta.TermId=x.TermId AND ta.Status='active') AS teacherWeeklyPeriods";
         var filter = " WHERE x.SchoolId=@school AND(@q IS NULL OR CHARINDEX(@q,CONCAT(p.GivenName,N' ',p.FamilyName,N' ',p.PreferredName,N' '," + (kind == "guardians" ? "s.StudentNumber,N' ',q.GivenName,N' ',q.FamilyName,N' ',q.PreferredName" : "em.EmployeeNumber,N' ',su.Name,N' ',cl.Name") + "))>0)";
         var ps = new (string, SqlDbType, object?)[] { ("@school", SqlDbType.UniqueIdentifier, school), ("@q", SqlDbType.NVarChar, string.IsNullOrWhiteSpace(search) ? null : search.Trim()), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
         await using var count = Cmd(c, null, "SELECT COUNT(*) " + joins + filter, ps);
@@ -133,8 +133,8 @@ public sealed class SchoolLinksService(SqlAccountStore accounts)
         var (select, from) = kind switch
         {
             "guardians" => ("gp.GuardianId AS id,(SELECT TOP(1) Username FROM security.UserAccount WHERE PersonId=gp.PersonId ORDER BY Username) AS code,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS name", "FROM people.GuardianProfile gp JOIN people.Person p ON p.PersonId=gp.PersonId WHERE " + AccountEligibility + " AND(@q IS NULL OR CHARINDEX(@q,CONCAT(p.GivenName,N' ',p.FamilyName,N' ',p.PreferredName))>0)"),
-            "teachers" => ("gp.EmployeeId AS id,gp.EmployeeNumber AS code,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS name", "FROM people.EmployeeProfile gp JOIN people.Person p ON p.PersonId=gp.PersonId WHERE gp.SchoolId=@school AND gp.EmploymentStatus='active' AND " + AccountEligibility + " AND(@q IS NULL OR CHARINDEX(@q,CONCAT(gp.EmployeeNumber,N' ',p.GivenName,N' ',p.FamilyName,N' ',p.PreferredName))>0)"),
-            "terms" when year is not null => ("gp.TermId AS id,gp.Code AS code,gp.Name AS name", "FROM core.AcademicTerm gp WHERE gp.SchoolId=@school AND gp.SchoolYearId=@year AND gp.Status IN('active','planned')"),
+            "teachers" => ("gp.EmployeeId AS id,gp.EmployeeNumber AS code,gp.Specialization AS specialization,COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS name", "FROM people.EmployeeProfile gp JOIN people.Person p ON p.PersonId=gp.PersonId WHERE gp.SchoolId=@school AND gp.EmploymentStatus='active' AND " + AccountEligibility + " AND(@q IS NULL OR CHARINDEX(@q,CONCAT(gp.EmployeeNumber,N' ',p.GivenName,N' ',p.FamilyName,N' ',p.PreferredName))>0)"),
+            "terms" when year is not null => ("gp.TermId AS id,gp.Code AS code,gp.Name AS name,gp.StartDate AS startDate,gp.EndDate AS endDate", "FROM core.AcademicTerm gp WHERE gp.SchoolId=@school AND gp.SchoolYearId=@year AND gp.Status IN('active','planned')"),
             "subjects" when section is not null => ("gp.SubjectId AS id,gp.Code AS code,gp.Name AS name", "FROM academic.Subject gp JOIN academic.ClassSection cl ON cl.ClassSectionId=@class AND cl.SchoolId=gp.SchoolId JOIN academic.GradeLevel g ON g.GradeLevelId=cl.GradeLevelId WHERE gp.SchoolId=@school AND gp.Status='active' AND(gp.StageId IS NULL OR gp.StageId=g.StageId)"),
             _ => throw new LinkProblem(400, "نوع المرجع غير صالح أو يحتاج السنة والشعبة.")
         };
@@ -225,6 +225,8 @@ public sealed class SchoolLinksService(SqlAccountStore accounts)
     }
     public async Task<Guid> SaveTeachingAsync(AccountSession actor, Guid school, Guid? id, TeachingInput x, CancellationToken ct)
     {
+        if (x.WeeklyPeriods is < 1 or > 50 || actor.Role == "principal" && x.WeeklyPeriods is null)
+            throw new LinkProblem(400, "حدد عدد الحصص الأسبوعية للشعبة بين 1 و50.");
         if (x.EmployeeId is null || x.YearId is null || x.TermId is null || x.ClassId is null || x.SubjectId is null || string.IsNullOrWhiteSpace(x.Note) || !new[] { "active", "inactive", "ended" }.Contains(x.Status) || id is null && x.Status != "active")
             throw new LinkProblem(400, "اختر المعلم والسنة والفصل والشعبة والمبحث، وأدخل سبب الإجراء.");
         await using var c = accounts.Connect();
@@ -258,11 +260,19 @@ public sealed class SchoolLinksService(SqlAccountStore accounts)
                 throw new LinkProblem(400, "تحقق من توافق المدرسة والسنة والفصل والشعبة ومرحلة المبحث وحالتها.");
         }
         var target = id ?? Guid.NewGuid();
+        if (x.Status == "active" && x.WeeklyPeriods is int weekly)
+        {
+            var workloadError=await awn_mvc.Timetables.WorkloadRules.Check(c,t,school,x.EmployeeId!.Value,x.TermId!.Value,x.SubjectId!.Value,x.ClassId!.Value,target,weekly,ct);
+            if(workloadError is not null)throw new LinkProblem(409,workloadError);
+            await using var scheduled = Cmd(c,t,"SELECT COALESCE(MAX(n.total),0) FROM (SELECT CASE WHEN @today<t.StartDate THEN t.StartDate ELSE @today END AS d FROM core.AcademicTerm t WHERE t.TermId=@term AND t.SchoolId=@school UNION SELECT l.EffectiveFrom FROM academic.TimetableLesson l WITH(UPDLOCK,HOLDLOCK) WHERE l.SchoolId=@school AND l.TeachingAssignmentId=@id AND l.Status='active' AND l.EffectiveFrom>=@today) dates CROSS APPLY(SELECT COUNT(*) total FROM academic.TimetableLesson l WITH(UPDLOCK,HOLDLOCK) JOIN core.AcademicTerm t ON t.TermId=l.TermId WHERE l.SchoolId=@school AND l.TeachingAssignmentId=@id AND l.Status='active' AND dates.d BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,t.EndDate) AND dates.d<=t.EndDate) n;",("@school",SqlDbType.UniqueIdentifier,school),("@term",SqlDbType.UniqueIdentifier,x.TermId),("@id",SqlDbType.UniqueIdentifier,target),("@today",SqlDbType.Date,scope.Today.ToDateTime(TimeOnly.MinValue)));
+            if (weekly < Convert.ToInt32(await scheduled.ExecuteScalarAsync(ct)))
+                throw new LinkProblem(409,"النصاب أقل من الحصص المثبتة في الجدول. راجع الحصص القائمة قبل تخفيض العدد.");
+        }
         await using (var duplicate = Cmd(c, t, "SELECT COUNT(*) FROM academic.TeachingAssignment WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@school AND SchoolYearId=@year AND TermId=@term AND EmployeeId=@employee AND SubjectId=@subject AND ClassSectionId=@class AND TeachingAssignmentId<>@id;", ("@school", SqlDbType.UniqueIdentifier, school), ("@year", SqlDbType.UniqueIdentifier, x.YearId), ("@term", SqlDbType.UniqueIdentifier, x.TermId), ("@employee", SqlDbType.UniqueIdentifier, x.EmployeeId), ("@subject", SqlDbType.UniqueIdentifier, x.SubjectId), ("@class", SqlDbType.UniqueIdentifier, x.ClassId), ("@id", SqlDbType.UniqueIdentifier, target)))
         if (Convert.ToInt32(await duplicate.ExecuteScalarAsync(ct)) > 0)
             throw new LinkProblem(409, "الإسناد موجود بالفعل؛ حدّث حالته بدل تكراره.");
-        var sql = id is null ? "INSERT academic.TeachingAssignment(TeachingAssignmentId,SchoolId,SchoolYearId,TermId,EmployeeId,SubjectId,ClassSectionId,Status) VALUES(@id,@school,@year,@term,@employee,@subject,@class,@status);" : "UPDATE academic.TeachingAssignment SET Status=@status WHERE SchoolId=@school AND TeachingAssignmentId=@id;";
-        await using (var save = Cmd(c, t, sql, ("@id", SqlDbType.UniqueIdentifier, target), ("@school", SqlDbType.UniqueIdentifier, school), ("@year", SqlDbType.UniqueIdentifier, x.YearId), ("@term", SqlDbType.UniqueIdentifier, x.TermId), ("@employee", SqlDbType.UniqueIdentifier, x.EmployeeId), ("@subject", SqlDbType.UniqueIdentifier, x.SubjectId), ("@class", SqlDbType.UniqueIdentifier, x.ClassId), ("@status", SqlDbType.VarChar, x.Status)))
+        var sql = id is null ? "INSERT academic.TeachingAssignment(TeachingAssignmentId,SchoolId,SchoolYearId,TermId,EmployeeId,SubjectId,ClassSectionId,Status,WeeklyPeriods) VALUES(@id,@school,@year,@term,@employee,@subject,@class,@status,@weekly);" : "UPDATE academic.TeachingAssignment SET Status=@status,WeeklyPeriods=COALESCE(@weekly,WeeklyPeriods) WHERE SchoolId=@school AND TeachingAssignmentId=@id;";
+        await using (var save = Cmd(c, t, sql, ("@id", SqlDbType.UniqueIdentifier, target), ("@school", SqlDbType.UniqueIdentifier, school), ("@year", SqlDbType.UniqueIdentifier, x.YearId), ("@term", SqlDbType.UniqueIdentifier, x.TermId), ("@employee", SqlDbType.UniqueIdentifier, x.EmployeeId), ("@subject", SqlDbType.UniqueIdentifier, x.SubjectId), ("@class", SqlDbType.UniqueIdentifier, x.ClassId), ("@status", SqlDbType.VarChar, x.Status), ("@weekly", SqlDbType.Int, x.WeeklyPeriods)))
             await save.ExecuteNonQueryAsync(ct);
         await Audit(c, t, actor, school, scope.Org, "teaching", target, id is null ? "create" : "update", new
         {

@@ -4782,6 +4782,87 @@ END;
 
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(44,N''044_cover_recorded_absence.sql'',0xf7b87a553617abe7012bf808ef73555295aa27701ae90e24beacf86bb14b3950,''executed'');';
+ -- BEGIN 045_department_export_ownership.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+
+-- Student and employee data transfer belongs to the departments assigned in 039.
+-- Principal oversight continues through the school''s dedicated dashboards.
+DELETE rp
+FROM security.RolePermission rp
+JOIN security.Role r ON r.RoleId = rp.RoleId
+JOIN security.Permission p ON p.PermissionId = rp.PermissionId
+WHERE r.Code = ''principal'' AND p.Code = ''integrations.read'';
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(45,N''045_department_export_ownership.sql'',0xbbc27cb7cba5f2cc8b9bb601823276a3b5cf7d6e98d55e787c15d0ec3bd41389,''executed'');';
+ -- BEGIN 046_principal_teaching_load.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+IF COL_LENGTH(''people.EmployeeProfile'',''Specialization'') IS NULL
+  ALTER TABLE people.EmployeeProfile ADD Specialization nvarchar(160) NULL;
+IF COL_LENGTH(''academic.TeachingAssignment'',''WeeklyPeriods'') IS NULL
+  ALTER TABLE academic.TeachingAssignment ADD WeeklyPeriods int NULL
+    CONSTRAINT CK_TeachingAssignment_WeeklyPeriods CHECK(WeeklyPeriods BETWEEN 1 AND 50);
+INSERT security.RolePermission(RoleId,PermissionId)
+SELECT r.RoleId,p.PermissionId FROM security.Role r CROSS JOIN security.Permission p
+WHERE r.Code=''principal'' AND p.Code=''teaching.manage''
+AND NOT EXISTS(SELECT 1 FROM security.RolePermission x WHERE x.RoleId=r.RoleId AND x.PermissionId=p.PermissionId);
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(46,N''046_principal_teaching_load.sql'',0x00ee68a64261f7de58fd17b4a58f995dba26562d44de6f8fed2af8ed371184fe,''executed'');';
+ -- BEGIN 047_principal_employment_boundary.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+-- Principal teaching allocation is independent of HR contracts and payroll processing.
+-- employee.self.read continues to allow the principal to view their own employment.
+DELETE rp FROM security.RolePermission rp
+JOIN security.Role r ON r.RoleId=rp.RoleId
+JOIN security.Permission p ON p.PermissionId=rp.PermissionId
+WHERE r.Code=''principal''
+AND p.Code IN(''contracts.read'',''contracts.manage'',''payroll.read'',''payroll.manage'');
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(47,N''047_principal_employment_boundary.sql'',0xfdd83d20ad518f02aad580e2c8c2436d544403f5de177abd0f8fb6b8ca712e4c,''executed'');';
+ -- BEGIN 048_school_workload_configuration.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+CREATE UNIQUE INDEX UX_AcademicTerm_WorkloadScope ON core.AcademicTerm(SchoolId,TermId);
+CREATE TABLE academic.SubjectWeeklyRequirement(
+ SchoolId uniqueidentifier NOT NULL, TermId uniqueidentifier NOT NULL,
+ GradeLevelId uniqueidentifier NOT NULL, SubjectId uniqueidentifier NOT NULL,
+ WeeklyPeriods int NOT NULL CHECK(WeeklyPeriods BETWEEN 1 AND 50),
+ RowVersion rowversion NOT NULL,
+ PRIMARY KEY(SchoolId,TermId,GradeLevelId,SubjectId),
+ FOREIGN KEY(SchoolId,TermId) REFERENCES core.AcademicTerm(SchoolId,TermId),
+ FOREIGN KEY(SchoolId,GradeLevelId) REFERENCES academic.GradeLevel(SchoolId,GradeLevelId),
+ FOREIGN KEY(SchoolId,SubjectId) REFERENCES academic.Subject(SchoolId,SubjectId)
+);
+CREATE TABLE academic.TeacherWeeklyCapacity(
+ SchoolId uniqueidentifier NOT NULL, TermId uniqueidentifier NOT NULL, EmployeeId uniqueidentifier NOT NULL,
+ SubjectId uniqueidentifier NOT NULL, BasePeriods int NOT NULL CHECK(BasePeriods BETWEEN 1 AND 50),
+ ReductionPeriods int NOT NULL CHECK(ReductionPeriods>=0),
+ ReductionReason nvarchar(500) NULL, RowVersion rowversion NOT NULL,
+ CHECK(ReductionPeriods<=BasePeriods),
+ CHECK(ReductionPeriods=0 OR (ReductionReason IS NOT NULL AND LEN(LTRIM(RTRIM(ReductionReason)))>0)),
+ PRIMARY KEY(SchoolId,TermId,EmployeeId),
+ FOREIGN KEY(SchoolId,TermId) REFERENCES core.AcademicTerm(SchoolId,TermId),
+ FOREIGN KEY(SchoolId,EmployeeId) REFERENCES people.EmployeeProfile(SchoolId,EmployeeId),
+ FOREIGN KEY(SchoolId,SubjectId) REFERENCES academic.Subject(SchoolId,SubjectId)
+);
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(48,N''048_school_workload_configuration.sql'',0xa15b66b84ee8eb2f133956590004989fcd8c4549dfd70fb5f4d135aec6366af0,''executed'');';
+ -- BEGIN 049_principal_leave_hr_review.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+ALTER TABLE attendance.LeaveRequest ADD ReviewRoleCode varchar(30) NOT NULL
+ CONSTRAINT DF_LeaveRequest_ReviewRole DEFAULT(''principal'')
+ CONSTRAINT CK_LeaveRequest_ReviewRole CHECK(ReviewRoleCode IN(''principal'',''hr_officer''));
+-- Existing requests linked to a principal account are reviewed by HR as well.
+EXEC(N''UPDATE l SET ReviewRoleCode=''''hr_officer''''
+FROM attendance.LeaveRequest l JOIN people.EmployeeProfile e ON e.EmployeeId=l.EmployeeId AND e.SchoolId=l.SchoolId
+WHERE EXISTS(SELECT 1 FROM security.UserAccount u JOIN security.UserRole ur ON ur.UserId=u.UserId JOIN security.Role r ON r.RoleId=ur.RoleId WHERE u.PersonId=e.PersonId AND ur.SchoolId=l.SchoolId AND r.Code=''''principal'''');'');
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(49,N''049_principal_leave_hr_review.sql'',0x0d87968a8421e86ec00374de4d7188a8f310f57c6940196a430f270ad7404db6,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

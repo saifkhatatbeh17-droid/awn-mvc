@@ -58,6 +58,28 @@
 .ph-action strong, .ph-action small { display: block; }
 .ph-action small { font-weight: 400; color: var(--ph-muted); line-height: 1.6; margin-block-start: .25rem; }
 .ph-action > svg { margin-inline-start: auto; color: var(--ph-wine); }
+.principal-home .ph-hero .ph-date { background:#fff1f7; }
+.principal-home .ph-decision {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  gap:.65rem;
+}
+.ph-decision-count {
+  display:grid;
+  place-items:center;
+  min-width:2.25rem;
+  min-height:2.25rem;
+  padding-inline:.35rem;
+  border-radius:.65rem;
+  background:#f4f1f3;
+  color:var(--ph-muted);
+  font-variant-numeric:tabular-nums;
+}
+.ph-decision-count.ph-has-work { background:#fff0d7; color:#734811; }
+@media (max-width: 400px) {
+  .principal-home .ph-decision { grid-template-columns:auto minmax(0,1fr) auto; }
+  .principal-home .ph-decision > svg { display:none; }
+}
 @media (max-width: 620px) {
   .ph-attendance-grid, .ph-actions { grid-template-columns: minmax(0, 1fr); }
   .principal-home .ph-primary { justify-content: center; width: 100%; }

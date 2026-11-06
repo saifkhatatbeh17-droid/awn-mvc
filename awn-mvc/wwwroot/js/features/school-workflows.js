@@ -241,6 +241,11 @@
       shell(s, box(s.type === "term" ? "الخطة الفصلية" : "التحضير اليومي", (s.type === "term" ? await termPlanForm(s) : await preparationForm(s)) + `<details class="lp-history"><summary>الخطط المحفوظة (${data.total})</summary>${data.records.map(r => `<p>${button("plan-open", r.title + " · " + text(r.status), r.id)}</p>`).join("")}${page(s, data.total, data.records.length)}</details>`));
       return;
     }
+    if (s.role === "principal") {
+      const rows = [...data.records].sort((a,b) => Number(b.status === "submitted") - Number(a.status === "submitted"));
+      shell(s, `<section class="pd-approval-list"><p>راجع الخطة اليومية أو الفصلية المرسلة، ثم سجّل اعتمادك من داخلها.</p>${rows.map(r => `<article class="pd-approval-row"><div><h3>${esc(r.title)}</h3><p>${esc(r.teacherName)} · ${esc(r.subjectName)} · ${esc(r.className)} · ${r.planType === "term" ? "فصلية" : "يومية"}</p></div><span class="pd-status" data-status="${esc(r.status)}">${r.status === "submitted" ? "مرسلة للاعتماد" : text(r.status)}</span>${button("plan-open", r.status === "submitted" ? "مراجعة واعتماد" : "عرض الخطة", r.id)}</article>`).join("") || '<p class="pd-empty">لا توجد خطط متاحة.</p>'}${data.total > 20 ? page(s,data.total,data.records.length) : ""}</section>`);
+      return;
+    }
     shell(
       s,
       box(
@@ -275,10 +280,62 @@
     const c = p?.content || {};
     return `<form data-wf-form="plan-save"><fieldset ${p ? "disabled" : ""}><label>الإسناد<select name="assignmentId" required><option value="">اختر المادة والشعبة</option>${assignments.map((r) => option(r.id, r.name, p?.assignmentId)).join("")}</select></label><label>نوع الخطة<select name="planType">${option("daily", "يومية", p?.planType || s.type || "daily")}${option("term", "فصلية", p?.planType || s.type)}</select></label></fieldset>${field("title", "عنوان الخطة", "text", p?.title || "", true, 200)}${field("lessonDate", "تاريخ الخطة اليومية — يترك فارغًا للفصلية", "date", c.lessonDate || "", false)}${area("objectives", "الأهداف", c.objectives || "", 5000)}${area("activities", "الأنشطة", c.activities || "", 10000)}${area("assessment", "التقييم", c.assessment || "", 5000)}<label>المصادر<textarea name="resources" maxlength="3000">${esc(c.resources)}</textarea></label>${attachments(s)}${field("note", "سبب الحفظ")}<button>حفظ نسخة الخطة</button></form>`;
   }
+  function principalLeaveReview(s, data) {
+    const orderedRecords = [...data.records].sort((a, b) => Number(b.status === "submitted" && !b.isOwn) - Number(a.status === "submitted" && !a.isOwn));
+    const cards = orderedRecords.map(r => {
+      const submitted = r.status === "submitted";
+      const canDecide = !r.isOwn && (submitted || r.status === "approved");
+      const dateLabel = value => {
+        if (!value) return "—";
+        const parsed = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
+        return Number.isNaN(parsed.getTime()) ? esc(value) : new Intl.DateTimeFormat("ar-JO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(parsed);
+      };
+      const statusLabel = submitted ? "بانتظار قرار المدير" : text(r.status);
+      const dateRange = r.leaveType === "departure"
+        ? `${dateLabel(r.startDate)} · ${String(r.startTime || "").slice(0, 5)}–${String(r.endTime || "").slice(0, 5)}`
+        : `${dateLabel(r.startDate)}${r.endDate && r.endDate !== r.startDate ? ` <span aria-hidden="true">←</span> ${dateLabel(r.endDate)}` : ""}`;
+      return `<article class="pd-leave" aria-labelledby="pd-leave-${esc(r.id)}">
+        <header class="pd-leave-head">
+          <div class="pd-leave-person">
+            <span class="pd-leave-icon material-symbols-outlined" aria-hidden="true">${r.leaveType === "departure" ? "schedule" : "event_available"}</span>
+            <div class="pd-leave-person-copy"><p class="pd-leave-type">${r.leaveType === "departure" ? "طلب مغادرة" : `طلب إجازة · ${text(r.leaveType)}`}</p><h3 id="pd-leave-${esc(r.id)}"><bdi>${esc(r.employeeName)}</bdi></h3></div>
+          </div>
+          <span class="pd-status" data-status="${esc(r.status)}">${statusLabel}</span>
+        </header>
+        <dl class="pd-leave-facts">
+          <div class="pd-leave-period"><dt>${r.leaveType === "departure" ? "موعد المغادرة" : "فترة الإجازة"}</dt><dd><bdi>${dateRange}</bdi></dd></div>
+          ${r.submittedAt ? `<div><dt>تاريخ تقديم الطلب</dt><dd><bdi>${esc(stamp(r.submittedAt))}</bdi></dd></div>` : ""}
+        </dl>
+        <section class="pd-leave-reason" aria-label="سبب الطلب"><span class="pd-leave-reason-label">سبب الطلب</span><p>${esc(r.reason || "لم يُذكر سبب للطلب.")}</p></section>
+        ${r.decisionNote ? `<div class="pd-leave-note"><strong>ملاحظة القرار السابق</strong><p>${esc(r.decisionNote)}</p>${r.reviewerName ? `<small>${esc(r.reviewerName)}${r.decidedAt ? ` · ${esc(stamp(r.decidedAt))}` : ""}</small>` : ""}</div>` : ""}
+        <footer class="pd-leave-footer">
+          ${r.fileId ? `<a class="pd-leave-attachment" href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span>عرض المرفق</a>` : '<span class="pd-leave-no-attachment">لا يوجد مرفق</span>'}
+          ${r.isOwn ? '<p class="pd-leave-self-note">لا يمكن اعتماد طلبك الشخصي من حسابك.</p>' : ""}
+        </footer>
+        ${canDecide ? `<details class="pd-leave-decision" ${submitted ? "" : ""}>
+          <summary>${submitted ? "مراجعة الطلب واتخاذ القرار" : "إدارة الإجازة المعتمدة"}</summary>
+          <form data-wf-form="leave-decision" data-wf-id="${esc(r.id)}" aria-label="قرار ${r.leaveType === "departure" ? "المغادرة" : "الإجازة"} لـ ${esc(r.employeeName)}">
+            <div class="pd-leave-decision-fields">${field("note", submitted ? "ملاحظة القرار · اختيارية" : "سبب الإلغاء", "text", "", !submitted, 1000)}
+            ${submitted ? field("daysUsed", "أيام الرصيد المحتسبة · عند الحاجة", "number", "", false) : ""}</div>
+            ${submitted ? '<div class="pd-decision-actions"><button type="submit" name="action" value="approved" class="pd-primary"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>موافقة</button><button type="submit" name="action" value="rejected" class="pd-danger"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>رفض الطلب</button></div>' : '<div class="pd-decision-actions"><button type="submit" name="action" value="cancelled" class="pd-danger">إلغاء الإجازة وتغطياتها الفعالة</button></div>'}
+          </form></details>` : r.isOwn ? "" : ""}
+      </article>`;
+    }).join("");
+    const pendingOnPage = orderedRecords.filter(r => r.status === "submitted" && !r.isOwn).length;
+    shell(s, `<section class="pd-leave-list" aria-labelledby="pd-leave-heading">
+      <header class="pd-list-header"><div><span class="pd-list-eyebrow">قرارات شؤون الموظفين</span><h2 id="pd-leave-heading">طلبات الإجازة والمغادرة</h2><p>راجع سبب الطلب ومدته، ثم سجّل قرار الموافقة أو الرفض.</p></div><div class="pd-leave-summary"><strong>${pendingOnPage}</strong><span>بانتظار القرار ضمن الطلبات المعروضة</span><small>${data.total} طلبًا في السجل</small></div></header>
+      ${cards || '<div class="pd-empty"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><h3>لا توجد طلبات مسجلة</h3><p>ستظهر هنا طلبات الإجازة والمغادرة التي يرسلها الموظفون.</p></div>'}
+      ${data.total > 20 ? page(s, data.total, data.records.length) : ""}
+    </section>`);
+  }
   async function leaves(s) {
     const data = await AwnHttp.data(api(s, "leaves") + "&offset=" + s.offset + "&limit=20");
     s.rows = data.records;
     s.total = data.total;
+    if (s.role === "principal" && !s.ownOnly) {
+      principalLeaveReview(s, data);
+      return;
+    }
     if(s.role==='teacher'){
       shell(s,AwnTeacherLeave.template(s,data,files(s)));
       AwnTeacherLeave.sync(s.host.querySelector('[data-wf-form="leave-create"]'));
@@ -288,13 +345,26 @@
       s,
       box(
         "الإجازات والمغادرات",
-        `${s.role === "teacher" || s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>إرسال الطلب</button></form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" || (!r.isOwn && !s.ownOnly && s.role !== "teacher" && r.status === "approved") ? `<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}${!r.isOwn && !s.ownOnly && s.role !== "teacher" ? field("daysUsed", "الأيام المحتسبة عند وجود رصيد — للاعتماد فقط", "number", "", false) : ""}${r.isOwn || s.role === "teacher" || s.ownOnly ? '<button name="action" value="withdrawn">سحب الطلب</button>' : r.status === "submitted" ? '<button name="action" value="approved">اعتماد</button><button name="action" value="rejected">رفض</button>' : '<button name="action" value="cancelled">إلغاء الإجازة وتغطياتها الفعالة</button>'}</form>` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
+        `${s.role === "teacher" || s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>${s.role === "principal" && s.ownOnly ? "إرسال إلى الموارد البشرية" : "إرسال الطلب"}</button>${s.role === "principal" && s.ownOnly ? "<p>يراجع طلبك قسم الموارد البشرية للموافقة أو الرفض.</p>" : ""}</form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" || (!r.isOwn && !s.ownOnly && s.role !== "teacher" && r.status === "approved") ? `<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}${!r.isOwn && !s.ownOnly && s.role !== "teacher" ? field("daysUsed", "الأيام المحتسبة عند وجود رصيد — للاعتماد فقط", "number", "", false) : ""}${r.isOwn || s.role === "teacher" || s.ownOnly ? '<button name="action" value="withdrawn">سحب الطلب</button>' : r.status === "submitted" ? '<button name="action" value="approved">اعتماد</button><button name="action" value="rejected">رفض</button>' : '<button name="action" value="cancelled">إلغاء الإجازة وتغطياتها الفعالة</button>'}</form>` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
       ),
     );
   }
   async function covers(s) {
     const data = await AwnHttp.data(api(s, "covers") + "&offset=" + s.offset + "&limit=20");
     s.total = data.total;
+    if (s.coverHistory) {
+      shell(s, box("سجل تكليفات الإشغال", data.records.length ? `
+        <div class="ps-history-list">${data.records.map(r => `
+          <article class="ps-history-row">
+            <div><h3>${esc(r.subjectName)} · ${esc(r.className)}</h3>
+              <p>المعلم البديل · ${esc(r.substituteName)} <span aria-hidden="true">·</span> <bdi>${esc(r.date)}</bdi></p></div>
+            <span class="${r.status === "active" ? "ps-covered" : "ps-history-status"}">${r.status === "active" ? "تم الإسناد" : text(r.status)}</span>
+            ${r.status === "active" ? `<details><summary>إلغاء التكليف</summary>
+              <form data-wf-form="cover-cancel" data-wf-id="${esc(r.id)}">${field("note", "سبب الإلغاء")}<button>تأكيد الإلغاء</button></form></details>` : ""}
+          </article>`).join("")}</div>${data.total > 20 ? page(s, data.total, data.records.length) : ""}`
+        : '<p class="ps-empty">لا توجد تكليفات إشغال مسجلة بعد.</p>'));
+      return;
+    }
     let form = "";
     if (s.role !== "teacher") {
       const leaves = (await all(api(s, "leaves"))).filter((r) => r.status === "approved");
@@ -525,6 +595,8 @@
         ownOnly: Boolean(context.ownOnly),
         child: context.child,
         type: context.type,
+        coverHistory: context.coverHistory,
+        onCoverCancelled: context.onCoverCancelled,
         offset: 0,
         total: 0,
         files: [],
@@ -715,6 +787,7 @@
         "scope-revoke",
         "access-revoke",
       ].includes(kind) && !(kind === 'attendance-save' && s.role === 'teacher' && action === 'draft') &&
+      !(kind === "cover-cancel" && s.coverHistory) &&
       !confirm("تأكيد تنفيذ الإجراء وحفظه؟")
     )
       return;
@@ -1009,7 +1082,11 @@
       if (kind === "visit-decision" && action === "correct") s.editing = data.id;
       if (kind === "leave-create") s.files = [];
       await render(s);
-      message(s, kind==='leave-create'?'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.':"تم حفظ الإجراء وتحديث البيانات.");
+      message(s, kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى الموارد البشرية للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):"تم حفظ الإجراء وتحديث البيانات.");
+      if (kind === "leave-decision" && s.role === "principal" && !s.ownOnly) {
+        s.host.querySelector("[data-wf-message]")?.focus();
+      }
+      if (kind === "cover-cancel") s.onCoverCancelled?.();
     } catch (error) {
       message(
         s,
@@ -1087,6 +1164,10 @@
   }
   window.AwnSchoolWorkflows = Object.freeze({
     mount,
+    refreshCoverHistory(host) {
+      const state = states.get(host);
+      if (state?.coverHistory && !state.busy && !state.dirty && !host.hasAttribute("aria-busy")) return render(state);
+    },
     mountAdmin,
     renderAdmin,
     commitLeave() { for(const state of active)state.dirty=false; },

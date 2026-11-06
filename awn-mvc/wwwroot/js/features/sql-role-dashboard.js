@@ -1,24 +1,26 @@
-import "./principal-schedule.js";
-import "./principal-home.js";
+import "./principal-teaching.js?v=workload-configuration";
+import "./workload-configuration.js?v=1";
+import "./principal-absences.js";
+import "./principal-schedule.js?v=principal-schedule-compact";
+import "./principal-home.js?v=principal-decisions";
 import "./teacher-communication.js";
 import "./teacher-leave.js";
-import "./teacher-employment-profile.js";
+import "./teacher-employment-profile.js?v=principal-decisions";
 import "./teacher-grade-sheet.js";
 import "./homework-notices.js";
 import "./homeroom-marks.js";
 import "./homeroom-workspace.js";
-﻿import "./grading-workspace.js";
+import "./grading-workspace.js";
 import "./learning-workspace.js";
 import "./assessment-workspace.js";
-import "./finance-workspace.js";
+import "./finance-workspace.js?v=principal-finance-review";
 import "./behavior-workspace.js?v=operations-20261102";
-import "./communication-workspace.js?v=operations-20261102";
+import "./communication-workspace.js?v=principal-messages";
 import "./payroll-workspace.js?v=operations-20261102";
 import "./transport-workspace.js?v=operations-20261102";
-import "./integrations-workspace.js?v=operations-20261102";
 import "./session-contexts.js?v=operations-20261101";
 import "./term-plan.js";
-import "./school-workflows.js?v=operations-20261101";
+import "./school-workflows.js?v=principal-leave-review";
 import "./teacher-week.js";
 import "./teacher-home.js";
 import "./schedule-view.js?v=teacher-week-20261104";
@@ -31,14 +33,34 @@ if (!main || !user || !AwnSession.requireRole(main.dataset.sqlRole))
 const role = main.dataset.sqlRole,
   definition = AwnRoles.definitions[role],
   scheduleId = role === "parent" ? "view-calendar" : "view-schedule";
+if (role === "principal" && !document.querySelector('link[href*="/assets/css/principal-dashboard.css"]')) {
+  const stylesheet = document.createElement("link");
+  stylesheet.rel = "stylesheet";
+  stylesheet.href = "/assets/css/principal-dashboard.css?v=principal-composers";
+  document.head.append(stylesheet);
+  await new Promise(resolve => {
+    stylesheet.addEventListener("load", resolve, { once: true });
+    stylesheet.addEventListener("error", resolve, { once: true });
+  });
+}
 const esc = (value) => AwnUtils.escapeHtml(String(value ?? ""));
 const descriptors = new Map(definition.navigation.map((item) => [item.id, item]));
+if (role === "principal") {
+  descriptors.delete("view-reports");
+  descriptors.delete("view-incidents");
+  descriptors.delete("view-about");
+  descriptors.set("view-teachers",{...descriptors.get("view-teachers"),label:"المعلمون والأنصبة"});
+  for (const [id, label] of [["view-school-attendance", "حضور الطلبة"], ["view-approvals", "طلبات إجازة الموظفين"], ["view-circulars", "التعاميم والفعاليات"]]) {
+    descriptors.set(id, { ...descriptors.get(id), label });
+  }
+  descriptors.set("view-communication", {id:"view-communication", label:"المراسلات وأولياء الأمور", icon:"forum"});
+}
 if(role==="parent")descriptors.set("view-homework-notices",{id:"view-homework-notices",label:"إشعارات الواجبات",icon:"notifications_active"});
-if(role==="principal")descriptors.set("view-homeroom",{id:"view-homeroom",label:"تربية الصف",icon:"school"});
+if(role==="principal")descriptors.set("view-homeroom",{id:"view-homeroom",label:"إسناد مربي الصف",icon:"school"});
 if(["teacher","supervisor","student"].includes(role))descriptors.set("view-assessment",{id:"view-assessment",label:role==="student"?"الاختبارات": "بنك الأسئلة والاختبارات",icon:"quiz"});
 if(["teacher","student"].includes(role)){descriptors.set("view-assignments",{id:"view-assignments",label:role==="teacher"?"الواجبات والتصحيح":"الواجبات والتسليم",icon:"assignment"});if(role==="student")descriptors.set("view-resources",{id:"view-resources",label:"المصادر التعليمية",icon:"library_books"});}
 if(["principal","teacher","supervisor","student","parent"].includes(role))descriptors.set("view-grades",{id:"view-grades",label:role==="principal"?"اعتماد العلامات ونشرها":role==="supervisor"?"تدقيق سجلات العلامات":"العلامات والنتائج",icon:"grade"});
-if(role==="principal")descriptors.set("view-finance",{id:"view-finance",label:"الاعتمادات المالية",icon:"payments"});
+if(role==="principal")descriptors.delete("view-finance");
 if (!descriptors.has(scheduleId))
   descriptors.set(scheduleId, { id: scheduleId, label: "الجدول الدراسي", icon: "calendar_month" });
 
@@ -55,12 +77,7 @@ if (role === "principal")
     icon: "manage_accounts",
   });
 if (role === "teacher") descriptors.delete("view-leave-balances");
-if (role === "principal")
-  descriptors.set("view-staff-attendance", {
-    id: "view-staff-attendance",
-    label: "دوام الموظفين",
-    icon: "badge",
-  });
+if (role === "principal") descriptors.delete("view-staff-attendance");
 if (role === "principal")
   descriptors.set("view-plans", { id: "view-plans", label: "الخطط الدراسية", icon: "menu_book" });
 if (role === "principal")
@@ -68,6 +85,10 @@ if (role === "principal")
 if(["principal","supervisor"].includes(role)){
  descriptors.set("view-my-leaves",{id:"view-my-leaves",label:"طلباتي الشخصية",icon:"event_available"});
  descriptors.set("view-my-balances",{id:"view-my-balances",label:"رصيد إجازاتي",icon:"event_available"});
+}
+if (role === "principal") {
+  descriptors.set("view-my-profile", {id:"view-my-profile", label:"ملفي الوظيفي", icon:"badge"});
+  descriptors.delete("view-my-balances");
 }
 if(["principal","teacher"].includes(role) && !descriptors.has("view-appointments")){
  descriptors.set("view-appointments",{id:"view-appointments",label:"الساعات المكتبية والمواعيد",icon:"event_available"});
@@ -81,6 +102,42 @@ let view = "",
   selectedChild = "",
   childOffset = 0;
 const panel = (id) => document.getElementById(id);
+const principalWorkspaces = role === "principal" ? [
+  { label: "الجدول الدراسي", description: "جدول الحصص المدرسية وإسناد المعلمين البدلاء.", links: [
+    ["view-schedule", "جدول المدرسة", "calendar_month"], ["view-cover-classes", "حصص الإشغال", "event_repeat"],
+  ] },
+  { label: "حضور الطلبة", description: "تابع غياب الطلبة حسب الصف والشعبة وراجع الكشوف السابقة.", links: [
+    ["view-school-attendance", "كشف الغياب", "groups"], ["view-attendance-history", "سجل الحضور", "history"],
+  ] },
+  { label: "ملفي الوظيفي", description: "بيانات عقدك وراتبك وإجازاتك الشخصية.", links: [
+    ["view-my-profile", "العقد والراتب والرصيد", "badge"], ["view-my-leaves", "طلباتي الشخصية", "event_available"],
+  ] },
+] : [];
+const workspaceByRoute = new Map(principalWorkspaces.flatMap(workspace => workspace.links.map(([id]) => [id, workspace])));
+const principalDescriptions = {
+  "view-dashboard": "ملخص المدرسة والقرارات التي تحتاج إلى متابعة.",
+  "view-grade-approvals": "راجع كشوف العلامات بعد تدقيق المشرف وتابع النشر.",
+  "view-grades": "راجع كشوف العلامات بعد تدقيق المشرف وتابع النشر.",
+  "view-homeroom": "راجع تكليف مربي الصف لكل شعبة.",
+  "view-incidents": "راجع الوقائع المدرسية وتابع الإجراءات المسجلة.",
+  "view-plans": "راجع الخطط اليومية والفصلية المرسلة من المعلمين.",
+  "view-visits": "اطّلع على الزيارات والتقييمات وملاحظات التحسين.",
+  "view-supervision-access": "راجع نطاق الإشراف المسند لكل مشرف.",
+  "view-teachers": "تابع تخصص المعلم، وحدد الشعب ونصابه الأسبوعي لكل شعبة.",
+  "view-staff-attendance": "راجع دوام الموظفين وحالاتهم المسجلة حسب التاريخ.",
+  "view-approvals": "راجع طلبات الموظفين واتخذ القرار من داخل الطلب.",
+  "view-communication": "تابع المحادثات المدرسية والمراسلات مع أولياء الأمور.",
+  "view-circulars": "انشر التعاميم والفعاليات وتابع تأكيدات الاستلام.",
+  "view-appointments": "اطّلع على المواعيد ولقاءات أولياء الأمور مع المعلمين.",
+  "view-finance": "راجع المعاملات المالية المعروضة للاعتماد.",
+  "view-about": "معلومات عن مساحة المدرسة وخدماتها.",
+};
+const workspaceNavigation = document.createElement("nav");
+if (principalWorkspaces.length) {
+  workspaceNavigation.className = "principal-workspace-nav";
+  workspaceNavigation.hidden = true;
+  main.querySelector("[data-sql-panels]").before(workspaceNavigation);
+}
 const card = (title, content, extra = "") =>
   `<section class="sql-card ${extra}"><h2>${esc(title)}</h2>${content}</section>`;
 const button = (id, label) => `<button type="button" data-sql-go="${esc(id)}">${esc(label)}</button>`;
@@ -129,6 +186,13 @@ const navigationGroups = role === "teacher" ? [
   ["التواصل والمتابعة", ["view-circulars", "view-appointments", "view-supervision"]],
   ["ملفي وخدماتي", ["view-teacher-profile", "view-leave-requests"]],
   ["المساعدة والمعلومات", ["view-feedback", "view-about"]],
+] : role === "principal" ? [
+  ["الرئيسية", ["view-dashboard"]],
+  ["اليوم الدراسي", ["view-schedule", "view-school-attendance"]],
+  ["المعلمون والاعتمادات", ["view-teachers", "view-homeroom", "view-plans", "view-grade-approvals", "view-approvals"]],
+  ["الإشراف التربوي", ["view-visits", "view-supervision-access"]],
+  ["التواصل وأولياء الأمور", ["view-communication", "view-appointments", "view-circulars"]],
+  ["حسابي", ["view-my-profile"]],
 ] : [
   ["الرئيسية", ["view-dashboard"]],
   [role === "parent" ? "متابعة الأبناء" : "اليوم الدراسي", ["view-children", "view-homework-notices", "view-schedule", "view-calendar", "view-attendance", "view-school-attendance", "view-staff-attendance", "view-attendance-history", "view-homeroom", "view-cover-classes", "view-cover-assignments"]],
@@ -136,23 +200,45 @@ const navigationGroups = role === "teacher" ? [
   ["الإدارة والمتابعة", ["view-approvals", "view-finance", "view-fees", "view-transport", "view-incidents", "view-supervision-access", "view-reports"]],
   ["التواصل والمواعيد", ["view-circulars", "view-communication", "view-appointments"]],
   ["خدماتي", ["view-my-leaves", "view-my-balances", "view-leave-requests", "view-leave-balances"]],
-  ["الدعم والمعلومات", ["view-feedback", "view-about"]],
+  ["معلومات المدرسة", ["view-about"]],
 ];
 const sidebarNavigation = document.querySelector("[data-app-sidebar] nav");
 if (sidebarNavigation) {
+  if (role === "principal") {
+    sidebarNavigation.querySelectorAll("[data-path]").forEach(link => {
+      if (!descriptors.has(link.dataset.path)) link.remove();
+    });
+  }
+  if (role === "principal") sidebarNavigation.querySelector('[data-path="view-reports"]')?.remove();
   if(role === "teacher") sidebarNavigation.querySelector('[data-path="view-leave-balances"]')?.remove();
   const links = new Map([...sidebarNavigation.querySelectorAll("[data-path]")].map(link => [link.dataset.path, link]));
+  if (role === "principal") {
+    links.delete("view-feedback");
+    for (const { links: [[primary], [secondary, label]] } of principalWorkspaces) {
+      links.delete(secondary);
+      const link = links.get(primary);
+      if (link) link.dataset.searchAliases = label + " " + descriptors.get(secondary).label;
+    }
+    links.get("view-my-profile").dataset.searchAliases += " رصيد إجازاتي";
+    const messagesLink = links.get("view-communication");
+    if (messagesLink) messagesLink.dataset.searchAliases = "الملاحظات والشكاوى التواصل مع أولياء الأمور";
+  }
   const fragment = document.createDocumentFragment();
-  if (role === "teacher") sidebarNavigation.classList.add("awn-teacher-nav");
-  const groupIcons = ["home", "calendar_month", "menu_book", "fact_check", "forum", "badge", "help_outline"];
-  for (const [label, ids] of navigationGroups) {
+  const collapsible = role === "teacher" || role === "principal";
+  if (collapsible) sidebarNavigation.classList.add("awn-teacher-nav");
+  if (role === "principal") sidebarNavigation.classList.add("awn-principal-nav");
+  const groupIcons = role === "principal"
+    ? ["home", "calendar_month", "school", "supervisor_account", "forum", "person"]
+    : ["home", "calendar_month", "menu_book", "fact_check", "forum", "badge", "help_outline"];
+  for (const [index, [label, ids]] of navigationGroups.entries()) {
     const items = ids.map(id => links.get(id)).filter(Boolean);
     if (!items.length) continue;
-    if (role === "teacher" && label !== "الرئيسية") {
+    if (collapsible && label !== "الرئيسية") {
       const group = document.createElement("details"); group.className = "awn-teacher-group";
+      if (role === "principal") group.setAttribute("name", "principal-navigation");
       group.open = false;
       const summary = document.createElement("summary");
-      const icon = document.createElement("span"); icon.className = "material-symbols-outlined"; icon.setAttribute("aria-hidden", "true"); icon.textContent = groupIcons[navigationGroups.findIndex(g => g[0] === label)];
+      const icon = document.createElement("span"); icon.className = "material-symbols-outlined"; icon.setAttribute("aria-hidden", "true"); icon.textContent = groupIcons[index];
       const title = document.createElement("span"); title.textContent = label;
       const arrow = document.createElement("span"); arrow.className = "awn-group-chevron material-symbols-outlined"; arrow.setAttribute("aria-hidden", "true"); arrow.textContent = "expand_more";
       summary.append(icon, title, arrow); group.append(summary);
@@ -329,6 +415,8 @@ async function renderSupervisorReports() {
 }
 
 async function renderContent(id) {
+  if (role === "principal" && id === "view-school-attendance") return '<div data-principal-absences></div>';
+  if (role === "principal" && id === "view-cover-classes") return '<div data-principal-coverage></div><div class="principal-schedule ps-coverage-history" data-principal-cover-history data-wf-host></div>';
   if(role==="parent"&&id==="view-homework-notices")return '<div data-homework-notices></div>';
   if(id==="view-grades"&&role==="teacher")return '<div data-gs-host></div>';
   if((id==="view-grades"||id==="view-grade-approvals")&&role!=="parent")return '<div data-gr-host></div>';
@@ -370,15 +458,14 @@ async function renderContent(id) {
   if ((role === "teacher" && id === "view-students") || (role === "principal" && id === "view-homeroom")) return '<div data-homeroom-host></div>';
   if (id === "view-incidents")
     return `<div data-behavior-host data-initial-tab="${id === "view-incidents" ? "incidents" : "ledger"}"></div>`;
-  if (id === "view-teachers" && role === "principal") return '<div data-contracts-host></div>';
+  if (id === "view-teachers" && role === "principal") return '<div data-principal-teaching></div>';
   if (id === "view-reports") {
-    if (role === "principal") return '<div data-integrations-host></div>';
     if (role === "supervisor") return renderSupervisorReports();
   }
   if (id === "view-communication" || id === "view-feedback")
     return `<div data-messages-host data-msg-mode="${id === "view-feedback" ? "feedback" : "communication"}"></div>`;
   if(role==="teacher"&&id==="view-supervision")return '<div data-tc-supervision></div>';
-  if (id === "view-teacher-profile") return '<div data-ep-host></div>';
+  if (id === "view-teacher-profile" || (role === "principal" && id === "view-my-profile")) return '<div data-ep-host></div>';
 
   const operation =
     role === "teacher"
@@ -392,12 +479,10 @@ async function renderContent(id) {
         }[id]
       : role === "principal"
         ? {
-            "view-school-attendance": "attendance",
             "view-attendance-history": "history",
             "view-staff-attendance": "staff",
             "view-supervision-access": "scopes",
             "view-approvals": "leaves",
-            "view-cover-classes": "covers",
             "view-plans": "plans",
             "view-visits": "visits",
           }[id]
@@ -425,11 +510,27 @@ async function renderContent(id) {
   return pending(descriptors.get(id).label);
 }
 async function navigate(id, updateHash = true, nextChild = selectedChild) {
+  if (role === "principal" && id === "view-about") { id = "view-dashboard"; updateHash = true; }
+  if (role === "principal" && id === "view-finance") { id = "view-dashboard"; updateHash = true; }
+  if (role === "principal" && id === "view-incidents") { id = "view-communication"; updateHash = true; }
+  if (role === "principal" && id === "view-staff-attendance") id = "view-dashboard";
+  if (role === "principal" && id === "view-reports") {
+    id = "view-dashboard";
+    updateHash = true;
+  }
+  if (role === "principal" && id === "view-my-balances") {
+    id = "view-my-profile";
+    updateHash = true;
+  }
+  if (role === "principal" && id === "view-feedback") {
+    id = "view-communication";
+    updateHash = true;
+  }
   if (role === "teacher" && id === "view-leave-balances") { id = "view-leave-requests"; updateHash = true; }
   if (role === "teacher" && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
   if (role === "teacher" && ["view-cover-assignments", "view-teaching"].includes(id)) { id = scheduleId; updateHash = true; }
   const guards = [window.AwnTeacherCommunication, window.AwnGradeSheet, window.AwnGrading, window.AwnLearning, window.AwnAssessment,
-    window.AwnSchoolWorkflows, window.AwnFinance, window.AwnUnsavedDrafts].filter(Boolean);
+    window.AwnWorkloadConfiguration, window.AwnPrincipalTeaching, window.AwnSchoolWorkflows, window.AwnFinance, window.AwnUnsavedDrafts].filter(Boolean);
   if (view && guards.some(guard => typeof guard.canLeave === "function" && !guard.canLeave())) {
     if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
     const select = main.querySelector("[data-sql-child]");
@@ -442,25 +543,45 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
   if (childSelect) childSelect.value = selectedChild;
   if (!descriptors.has(id)) id = "view-dashboard";
   const movedToPage = Boolean(view && view !== id);
+  const workspace = role === "principal" ? workspaceByRoute.get(id) : null;
+  const movedWithinWorkspace = movedToPage && workspace && workspaceByRoute.get(view) === workspace;
   view = id;
   const token = ++generation;
   for (const element of main.querySelectorAll("[data-sql-panel]")) element.hidden = element.id !== id;
   for (const link of document.querySelectorAll("[data-app-sidebar] [data-path]")) {
-    const active = link.dataset.path === id || (role === "principal" && id === "view-grades" && link.dataset.path === "view-grade-approvals");
+    const active = link.dataset.path === (workspace?.links[0][0] || id) || (role === "principal" && id === "view-grades" && link.dataset.path === "view-grade-approvals");
     link.classList.toggle("is-active", active);
     if (active) { link.setAttribute("aria-current", "page"); const group = link.closest(".awn-teacher-group"); if (group) group.open = true; }
     else link.removeAttribute("aria-current");
   }
-  main.querySelector("[data-sql-page-title]").textContent = descriptors.get(id).label;
+  if (role === "principal") workspaceNavigation.hidden = !workspace;
+  if (workspace) {
+    workspaceNavigation.setAttribute("aria-label", "أقسام " + workspace.label);
+    workspaceNavigation.innerHTML = workspace.links.map(([route, label, icon]) =>
+      `<a href="#${route}" data-sql-go="${route}" ${route === id ? 'aria-current="page"' : ""}><span class="material-symbols-outlined" aria-hidden="true">${icon}</span>${label}</a>`).join("");
+  }
+  main.querySelector("[data-sql-page-title]").textContent = workspace?.label || descriptors.get(id).label;
   main.querySelector("[data-sql-page-description]").textContent =
-    definition.label + " · خدمات المدرسة المرتبطة بحسابك";
-  if (updateHash && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    workspace?.description || (role === "principal" ? principalDescriptions[id] : null) || definition.label + " · خدمات المدرسة المرتبطة بحسابك";
+  if (role === "principal") {
+    const primary = workspace?.links[0][0] || (id === "view-grades" ? "view-grade-approvals" : id);
+    const group = navigationGroups.find(([, routes]) => routes.includes(primary));
+    const eyebrow = main.querySelector(".sql-eyebrow");
+    if (eyebrow) eyebrow.textContent = primary === "view-dashboard" ? "إدارة المدرسة" : group?.[0] || "إدارة المدرسة";
+  }
+  if (updateHash && location.hash !== "#" + id) {
+    if (updateHash === "push") history.pushState(null, "", "#" + id);
+    else history.replaceState(null, "", "#" + id);
+  }
   window.AwnSidebar?.close({ restoreFocus: false });
-  if (movedToPage) {
+  if (movedWithinWorkspace) {
+    workspaceNavigation.querySelector('[aria-current="page"]').focus({preventScroll:true});
+  } else if (movedToPage) {
     const heading = main.querySelector("[data-sql-page-title]");
     heading.tabIndex = -1; heading.focus({ preventScroll: true }); heading.scrollIntoView?.({ block: "start", behavior: "auto" });
   }
   if (id === scheduleId) {
+    if (role === "principal" && movedToPage) await window.AwnScheduleView.refresh();
     if (role === "parent") {
       try {
         await loadChildren();
@@ -509,13 +630,26 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     const transportHost=target.querySelector("[data-transport-host]");
     if(transportHost)await AwnTransport.mountTransport(transportHost,{school:user.schoolId,role});
     const employmentHost=target.querySelector("[data-ep-host]");
-    if(employmentHost)await AwnEmploymentProfile.mount(employmentHost,{school:user.schoolId,name:user.name});
+    if(employmentHost)await AwnEmploymentProfile.mount(employmentHost,{school:user.schoolId,name:user.name,leaveRoute:role==="principal"?"view-my-leaves":"view-leave-requests"});
     const payslipsHost=target.querySelector("[data-payslips-host]");
     if(payslipsHost)await AwnPayroll.mountMyPayslips(payslipsHost,{school:user.schoolId});
+    if(target.querySelector("[data-principal-teaching]"))await AwnPrincipalTeaching.mount(target.querySelector("[data-principal-teaching]"),{school:user.schoolId});
     const contractsHost=target.querySelector("[data-contracts-host]");
     if(contractsHost)await AwnPayroll.mountContracts(contractsHost,{school:user.schoolId,role});
-    const integrationsHost=target.querySelector("[data-integrations-host]");
-    if(integrationsHost)await AwnIntegrations.mountIntegrations(integrationsHost,{school:user.schoolId,role});
+    const absences = target.querySelector("[data-principal-absences]");
+    if (absences) await AwnPrincipalAbsences.mount(absences);
+    const coverage = target.querySelector("[data-principal-coverage]");
+    if (coverage) {
+      const history = target.querySelector("[data-principal-cover-history]");
+      await Promise.all([
+        AwnPrincipalSchedule.renderCoverage(coverage, user.schoolId, () => AwnSchoolWorkflows.refreshCoverHistory(history)),
+        AwnSchoolWorkflows.mount(history, "covers", {
+          role, school: user.schoolId, coverHistory: true,
+          onCoverCancelled: () => AwnPrincipalSchedule.render(coverage),
+        }),
+      ]);
+      return true;
+    }
     const workflow = target.querySelector("[data-wf-host]");
     if (workflow)
       await AwnSchoolWorkflows.mount(workflow, workflow.dataset.wfKind, {
@@ -543,7 +677,7 @@ document.addEventListener("click", async (event) => {
     const id = navigation.dataset.path || navigation.dataset.sqlGo;
     if (descriptors.has(id)) {
       event.preventDefault();
-      await navigate(id);
+      await navigate(id, workspaceNavigation.contains(navigation) ? "push" : true);
       return;
     }
   }

@@ -13,6 +13,30 @@
   const number = value => Number.isFinite(value) ? fmt.format(value) : "—";
   const link = (route, label, className) => `<a href="#${route}" data-sql-go="${route}" class="${className}">${label}${icon("arrow")}</a>`;
 
+  async function countRecords(path, matches) {
+    const url = new URL(path, location.origin);
+    url.searchParams.set("limit", "100");
+    let offset = 0;
+    let count = 0;
+    do {
+      url.searchParams.set("offset", String(offset));
+      const {records, total} = await AwnHttp.data(url.pathname + url.search);
+      count += records.filter(matches).length;
+      offset += records.length;
+      if (offset >= total || !records.length) return count;
+    } while (true);
+  }
+
+  function decisionCard(route, title, detail, symbol, result) {
+    const available = result.status === "fulfilled";
+    return `<a class="ph-action ph-decision" href="#${route}" data-sql-go="${route}">
+      <span class="ph-icon">${icon(symbol)}</span>
+      <span><strong>${title}</strong><small>${available ? detail : "تعذّر تحميل العدد · افتح القسم للتحقق"}</small></span>
+      <span class="ph-decision-count${available && result.value > 0 ? " ph-has-work" : ""}">${available ? number(result.value) : "—"}</span>
+      ${icon("arrow")}
+    </a>`;
+  }
+
   function attendanceCard(title, symbol, data, route, label) {
     const progress = data?.total > 0
       ? `<progress value="${data.recorded}" max="${data.total}" aria-label="${title} المسجل"></progress>`
@@ -22,44 +46,55 @@
       ${data ? `<dl>
         <div><dt>تم التسجيل</dt><dd>${number(data.recorded)} <small>من ${number(data.total)}</small></dd></div>
         <div><dt>بانتظار التسجيل</dt><dd class="ph-pending-count">${number(data.unrecorded)}</dd></div>
+        <div><dt>الغياب المسجّل</dt><dd>${number(data.states?.absent)}</dd></div>
       </dl>${progress}` : '<p class="ph-muted">تعذّر تحميل بيانات التسجيل. حدّث الصفحة للمحاولة مرة أخرى.</p>'}
       ${link(route, label, "ph-card-link")}
     </article>`;
   }
 
   async function overview(user) {
-    const [attendance, calendar] = await Promise.allSettled([
+    const school = encodeURIComponent(user.schoolId);
+    const [attendance, covers, leaves, plans, grades] = await Promise.allSettled([
       AwnHttp.data("/api/attendance/summary"),
-      AwnHttp.data("/api/timetable/calendar?days=7&limit=1")
+      countRecords(`/api/timetable/calendar?days=7&schoolId=${school}`, row => row.absenceStatus && !row.isCover),
+      countRecords(`/api/workflows/leaves?schoolId=${school}`, row => row.status === "submitted" && row.isOwn === false),
+      countRecords(`/api/workflows/plans?schoolId=${school}`, row => row.status === "submitted"),
+      countRecords(`/api/grading/${school}/books`, row => row.status === "reviewed")
     ]);
     const summary = attendance.status === "fulfilled" ? attendance.value : null;
     const date = summary?.date ? new Intl.DateTimeFormat("ar-JO", {
       weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
     }).format(new Date(summary.date + "T00:00:00Z")) : "";
     const actions = [
-      ["view-approvals", "طلبات الإجازة والمغادرة", "مراجعة الطلبات واتخاذ القرار", "check"],
-      ["view-grade-approvals", "اعتماد العلامات", "مراجعة النتائج واعتماد نشرها", "check"],
+      ["view-communication", "المراسلات وأولياء الأمور", "فتح المحادثات والإشعارات", "groups"],
       ["view-circulars", "التعاميم والفعاليات", "نشر المستجدات والاجتماعات المدرسية", "notice"],
-      ["view-schedule", "الجدول الدراسي", calendar.status === "fulfilled"
-        ? `${number(calendar.value.total)} حصة خلال الأيام السبعة المعروضة` : "عرض حصص المدرسة", "calendar"]
+      ["view-schedule", "الجدول الدراسي", "عرض حصص المدرسة وإسنادات المعلمين", "calendar"],
+      ["view-my-profile", "ملفي الوظيفي", "العقد والراتب ورصيد الإجازات الشخصي", "badge"]
     ];
     return `<div class="principal-home">
       <header class="ph-hero">
         <div><p class="ph-eyebrow">${esc(user.school || "إدارة المدرسة")}</p>
           <h2>أهلًا، <bdi>${esc(user.name)}</bdi></h2>
-          <p>تابع تسجيل الحضور والدوام، وراجع طلبات المدرسة من مكان واحد.</p>
+          <p>تابع حضور المدرسة وراجع الطلبات والكشوف المرسلة.</p>
         </div>
-        ${link("view-approvals", "مراجعة طلبات الإجازة", "ph-primary")}
+        ${date ? `<span class="ph-date">${icon("calendar")}${esc(date)}</span>` : ""}
       </header>
+      <section aria-labelledby="ph-decisions-title">
+        <header class="ph-section-header"><div><h2 id="ph-decisions-title">المراجعة والقرارات</h2><p>افتح القسم لمراجعة السجلات واتخاذ الإجراء المناسب.</p></div></header>
+        <div class="ph-actions">
+          ${decisionCard("view-cover-classes", "حصص تحتاج بديلًا", "خلال الأيام السبعة المعروضة في جدول المدرسة", "calendar", covers)}
+          ${decisionCard("view-approvals", "طلبات الإجازة والمغادرة", "طلبات الموظفين بانتظار القرار", "badge", leaves)}
+          ${decisionCard("view-plans", "الخطط المرسلة", "تشمل الخطط التي تنتظر اعتماد الطرف الآخر", "check", plans)}
+          ${decisionCard("view-grade-approvals", "اعتماد العلامات", "كشوف راجعها المشرف وتنتظر اعتماد المدير", "check", grades)}
+        </div>
+      </section>
       <section aria-labelledby="ph-attendance-title">
-        <header class="ph-section-header"><div><h2 id="ph-attendance-title">متابعة اليوم الدراسي</h2><p>ملخص تسجيل الحضور والدوام</p></div>
-          ${date ? `<span class="ph-date">${icon("calendar")}${esc(date)}</span>` : ""}
+        <header class="ph-section-header"><div><h2 id="ph-attendance-title">متابعة اليوم الدراسي</h2><p>ملخص حضور الطلبة</p></div>
         </header>
         <div class="ph-attendance-grid">
-          ${attendanceCard("الحضور الصباحي للطلبة", "groups", summary?.students, "view-school-attendance", "فتح كشف حضور الطلبة")}
-          ${attendanceCard("دوام الموظفين", "badge", summary?.staff, "view-staff-attendance", "فتح سجل دوام الموظفين")}
+          ${attendanceCard("الحضور الصباحي للطلبة", "groups", summary?.students, "view-school-attendance", "فتح كشف غياب الطلبة")}
         </div>
-        ${summary ? '<p class="ph-muted ph-basis">يعتمد الملخص على آخر كشف صباحي مرسل للطلبة وسجل دوام الموظفين. «بانتظار التسجيل» تعني أن الحالة لم تُرصد بعد.</p>' : ""}
+        ${summary ? '<p class="ph-muted ph-basis">يعتمد الملخص على آخر كشف صباحي مرسل للطلبة. «بانتظار التسجيل» تعني أن الحالة لم تُرصد بعد.</p>' : ""}
       </section>
       <section aria-labelledby="ph-actions-title">
         <header class="ph-section-header"><div><h2 id="ph-actions-title">وصول سريع</h2><p>المهام الإدارية الأكثر استخدامًا</p></div></header>

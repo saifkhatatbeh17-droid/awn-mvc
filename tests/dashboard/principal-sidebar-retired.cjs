@@ -1,0 +1,13 @@
+const {JSDOM}=require('jsdom');
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const source=fs.readFileSync('awn-mvc/wwwroot/js/features/sql-role-dashboard.js','utf8');
+const grouping=source.slice(source.indexOf('const sidebarNavigation ='),source.indexOf('async function loadChildren()'));
+const routes=['view-dashboard','view-my-profile','view-communication','view-incidents','view-finance','view-staff-attendance','view-reports','view-about'];
+const dom=new JSDOM(`<aside data-app-sidebar><nav>${routes.map(id=>`<a data-path="${id}">${id}</a>`).join('')}</nav></aside>`,{runScripts:'outside-only'});
+dom.window.eval(`const role='principal';const descriptors=new Map(['view-dashboard','view-my-profile','view-communication'].map(id=>[id,{id,label:id}]));const principalWorkspaces=[];const navigationGroups=[['الرئيسية',['view-dashboard']],['حسابي',['view-my-profile']],['التواصل',['view-communication']]];${grouping}`);
+for(const id of ['view-incidents','view-finance','view-staff-attendance','view-reports','view-about'])assert.equal(dom.window.document.querySelector(`[data-path="${id}"]`),null,`${id} must not reappear in the fallback group`);
+assert.equal(dom.window.document.querySelectorAll('[data-path]').length,3);
+assert.equal(dom.window.document.querySelectorAll('details[name="principal-navigation"]').length,2);
+dom.window.close();
+console.log('PASS: retired principal routes are removed from the DOM before sidebar grouping and cannot reappear under school services.');

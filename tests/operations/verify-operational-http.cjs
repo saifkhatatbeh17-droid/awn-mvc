@@ -221,8 +221,8 @@ async function reads() {
     ["principal", "behavior", "incidents"],
     ["principal", "communication", "circulars"],
     ["principal", "communication", "slots"],
-    ["principal", "integrations", "exports"],
-    ["principal", "integrations", "imports"],
+    ["admissions_officer", "integrations", "exports"],
+    ["hr_officer", "integrations", "imports"],
     ["teacher", "communication", "circulars"],
     ["teacher", "communication", "slots"],
     ["teacher", "communication", "conversations"],
@@ -259,6 +259,9 @@ async function reads() {
       );
     });
   const denied = [
+    ["principal", "integrations", "exports"],
+    ["principal", "integrations", "imports"],
+    ["service_staff", "integrations", "exports"],
     ["parent", "clinic", "profiles"],
     ["teacher", "clinic", "profiles"],
     ["parent", "payroll", "runs"],

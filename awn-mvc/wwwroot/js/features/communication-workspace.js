@@ -71,6 +71,12 @@
     if(role==="teacher")return AwnTeacherCommunication.mountCirculars(host,{school});
     if (!host) return;
     const base = `/api/communication/${school}`;
+    const principal = role === "principal";
+    const icon = name => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
+    const eventLabels = {notice:"تعميم عام", parent_meeting:"اجتماع أولياء الأمور", meeting:"اجتماع مدرسي", initiative:"مبادرة / فعالية"};
+    const stamp = value => new Date(/Z$|[+-]\d\d:\d\d$/i.test(value) ? value : value + "Z")
+      .toLocaleString("ar-JO", {dateStyle:"medium", timeStyle:"short"});
+    const pageSize = principal ? 12 : 50;
     host.innerHTML = `
       <div class="comm-workspace">
         <div class="comm-card">
@@ -82,13 +88,21 @@
     let circulars = [];
     let audienceRoles = null;
     let filterStatus = "";
+    let offset = 0;
+    let total = 0;
+    let loading = false;
+    let feedback = "";
 
-    async function loadData() {
+    async function loadData(focus) {
+      if (loading) return;
+      loading = true;
+      host.setAttribute("aria-busy", "true");
       try {
-        let url = `${base}/circulars?limit=50`;
+        let url = `${base}/circulars?limit=${pageSize}&offset=${offset}`;
         if (filterStatus) url += `&status=${encodeURIComponent(filterStatus)}`;
         const res = await AwnHttp.data(url);
         circulars = res?.records || [];
+        total = res?.total ?? circulars.length;
         if (audienceRoles === null && ["admin", "school_admin", "principal", "vice_principal"].includes(role)) {
           audienceRoles = (await AwnHttp.data(`${base}/circulars/audience-options`))?.roles || [];
         }
@@ -97,26 +111,33 @@
           <div class="comm-workspace">
             <div class="comm-card">
               <p class="comm-msg" data-kind="error" role="alert">تعذر تحميل التعاميم: ${esc(err.message)}</p>
+              <button type="button" data-circular-retry>إعادة المحاولة</button>
             </div>
           </div>
         `;
+        host.querySelector("[data-circular-retry]").onclick = () => loadData(focus);
         return;
+      } finally {
+        loading = false;
+        host.removeAttribute("aria-busy");
       }
       render();
+      if (focus) host.querySelector(focus)?.focus({preventScroll:true});
     }
 
     function render() {
       const canManage = ["admin", "school_admin", "principal", "vice_principal"].includes(role);
       host.innerHTML = `
-        <div class="comm-workspace">
-          <div class="comm-card">
+        <div class="comm-workspace ${principal ? "principal-circulars" : ""}">
+          <div class="comm-card ${principal ? "pc-hero" : ""}">
             <div class="comm-header-row">
               <div class="comm-title-col">
-                <h2 class="comm-title">التعاميم المدرسية والإشعارات الرسمية</h2>
-                <p class="comm-subtitle">متابعة التعاميم الصادرة عن إدارة المدرسة وتأكيد الاطلاع والاستلام الموثق.</p>
+                ${principal ? `<span class="pc-symbol">${icon("campaign")}</span>` : ""}
+                <h2 class="comm-title">${principal ? "لوحة التعاميم" : "التعاميم المدرسية والإشعارات الرسمية"}</h2>
+                <p class="comm-subtitle">${principal ? "انشر تعليمات المدرسة واجتماعاتها وفعالياتها، وتابع تأكيدات الاستلام." : "متابعة التعاميم الصادرة عن إدارة المدرسة وتأكيد الاطلاع والاستلام الموثق."}</p>
               </div>
               <div class="comm-actions-row">
-                ${canManage ? `
+                ${principal ? `<button type="button" class="awn-btn awn-btn--primary pc-primary" data-action-toggle-create aria-expanded="false" aria-controls="principal-circular-create">${icon("add")} إنشاء تعميم</button>` : canManage ? `
                   <label for="circular-filter-status" class="sr-only">تصفية التعاميم بحسب الحالة</label>
                   <select id="circular-filter-status" class="comm-select" data-filter-status>
                     <option value="" ${filterStatus === "" ? "selected" : ""}>جميع الحالات</option>
@@ -130,9 +151,16 @@
           </div>
 
           ${canManage ? `
-            <div class="comm-card comm-create-section is-hidden" data-create-section>
+            <div class="comm-card comm-create-section is-hidden" data-create-section ${principal ? 'id="principal-circular-create"' : ""}>
               <h3>صياغة تعميم مدرسي جديد</h3>
-              <form class="comm-form" data-form-create-circular><div class="comm-form-grid"><label>نوع التعميم<select name="eventKind" class="comm-control"><option value="notice">تعميم عام</option><option value="parent_meeting">اجتماع أولياء الأمور</option><option value="meeting">اجتماع مدرسي</option><option value="initiative">مبادرة / فعالية</option></select></label><label>بداية الفعالية — بتوقيت جهازك<input type="datetime-local" name="eventStartsAt" class="comm-control"></label><label>نهاية الفعالية — بتوقيت جهازك<input type="datetime-local" name="eventEndsAt" class="comm-control"></label><label>المكان<input name="eventLocation" maxlength="250" class="comm-control"></label></div>
+              <form class="comm-form" data-form-create-circular>
+                <label class="comm-field">نوع التعميم<select name="eventKind" class="comm-control">${Object.entries(eventLabels).map(([id,label]) => `<option value="${id}">${label}</option>`).join("")}</select></label>
+                <fieldset class="comm-form-grid pc-event-fields" data-event-fields>
+                  <legend>موعد الفعالية ومكانها</legend>
+                  <label class="comm-field">البداية بتوقيت جهازك<input type="datetime-local" name="eventStartsAt" class="comm-control"></label>
+                  <label class="comm-field">النهاية بتوقيت جهازك<input type="datetime-local" name="eventEndsAt" class="comm-control"></label>
+                  <label class="comm-field">المكان<input name="eventLocation" maxlength="250" class="comm-control"></label>
+                </fieldset>
                 <div class="comm-form-grid">
                   <div class="comm-field">
                     <label for="circular-title-input">عنوان التعميم <span aria-hidden="true">*</span></label>
@@ -171,7 +199,15 @@
             </div>
           ` : ""}
 
-          <div class="circulars-feed">
+          ${principal ? `
+            <p class="comm-msg" data-kind="success" role="status">${esc(feedback)}</p>
+            <div class="pc-list-head">
+              <div><h2 id="pc-feed-heading" tabindex="-1">سجل التعاميم</h2><p class="comm-subtitle">${total} تعميم ضمن الحالة المحددة</p></div>
+              <label class="comm-field">حالة النشر<select class="comm-select" data-filter-status>
+                ${[["","جميع الحالات"],["published","المنشورة"],["draft","المسودات"],["archived","المؤرشفة"]].map(([value,label]) => `<option value="${value}" ${filterStatus === value ? "selected" : ""}>${label}</option>`).join("")}
+              </select></label>
+            </div>` : ""}
+          <div class="circulars-feed" ${principal ? 'aria-labelledby="pc-feed-heading"' : ""}>
             ${circulars.length === 0 ? `
               <div class="comm-card">
                 <p class="comm-subtitle">لا توجد تعاميم مدرسية مطابقة للمعايير المحددة حالياً.</p>
@@ -181,7 +217,7 @@
               return `
                 <article class="circular-item">
                   <div class="circular-header">
-                    <h3 class="circular-title">${esc(c.title)}</h3>
+                    <div class="pc-card-title">${principal ? `<span class="pc-kind">${icon(c.eventStartsAt ? "event" : "description")}${esc(eventLabels[c.eventKind] || eventLabels.notice)}</span>` : ""}<h3 class="circular-title"><bdi>${esc(c.title)}</bdi></h3></div>
                     <div class="circular-header-badges">
                       <span class="status-pill status-${esc(c.status)}">${esc(statusLabels[c.status] || c.status)}</span>
                       <span class="circular-version-badge">الإصدار <span class="comm-ltr-time">${esc(c.version || 1)}</span></span>
@@ -189,9 +225,13 @@
                   </div>
                   <div class="circular-meta">
                     <span>الناشر: <strong>${esc(c.createdBy || "الإدارة المدرسية")}</strong></span>
-                    <span>تاريخ النشر: <strong><span class="comm-ltr-time">${dateTimeStr(c.publishedAt || c.createdAt)}</span></strong></span>
+                    <span>${c.publishedAt ? "تاريخ النشر" : "تاريخ الإنشاء"}: <strong><span class="comm-ltr-time">${dateTimeStr(c.publishedAt || c.createdAt)}</span></strong></span>
                     ${c.expiresOn ? `<span>ساري حتى: <strong><span class="comm-ltr-time">${dateStr(c.expiresOn)}</span></strong></span>` : ""}
                   </div>
+                  ${principal && c.eventStartsAt ? `<div class="pc-event">
+                    <div>${icon("schedule")}<div><strong>موعد الفعالية</strong><span>${esc(stamp(c.eventStartsAt))}${c.eventEndsAt ? " – " + esc(stamp(c.eventEndsAt)) : ""}</span></div></div>
+                    ${c.eventLocation ? `<div>${icon("location_on")}<div><strong>المكان</strong><span>${esc(c.eventLocation)}</span></div></div>` : ""}
+                  </div>` : ""}
                   <div class="circular-body">${esc(c.body || "")}</div>
                   <div class="circular-footer">
                     <div class="circular-ack-count">
@@ -212,20 +252,36 @@
               `;
             }).join("")}
           </div>
+          ${principal && total > pageSize ? `<nav class="pc-pagination" aria-label="صفحات التعاميم">
+            <button type="button" data-circular-page="-1" ${offset === 0 ? "disabled" : ""}>${icon("chevron_right")} السابق</button>
+            <span>عرض ${offset + 1}–${offset + circulars.length} من ${total}</span>
+            <button type="button" data-circular-page="1" ${offset + pageSize >= total ? "disabled" : ""}>التالي ${icon("chevron_left")}</button>
+          </nav>` : ""}
         </div>
       `;
 
       const filterSel = host.querySelector("[data-filter-status]");
+      let saving = false;
       if (filterSel) {
         filterSel.addEventListener("change", () => {
-          if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host)) {
+          if (loading || saving || (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host))) {
             filterSel.value = filterStatus;
             return;
           }
           filterStatus = filterSel.value;
-          loadData();
+          offset = 0;
+          feedback = "";
+          loadData("[data-filter-status]");
         });
       }
+      host.querySelectorAll("[data-circular-page]").forEach(button => {
+        button.addEventListener("click", () => {
+          if (loading || saving || (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host))) return;
+          offset += Number(button.dataset.circularPage) * pageSize;
+          feedback = "";
+          loadData("#pc-feed-heading");
+        });
+      });
 
       if (canManage) {
         const toggleBtn = host.querySelector("[data-action-toggle-create]");
@@ -235,7 +291,7 @@
         if(form){
           const kind=form.querySelector('[name="eventKind"]');
           const fields=['eventStartsAt','eventEndsAt','eventLocation'].map(name=>form.querySelector('[name="'+name+'"]'));
-          const sync=()=>{const event=kind.value!=='notice';for(const field of fields){field.disabled=!event;field.required=event;}};
+          const sync=()=>{const event=kind.value!=='notice';if(principal)form.querySelector("[data-event-fields]").hidden=!event;for(const field of fields){field.disabled=!event;field.required=event;}};
           kind.addEventListener('change',sync);sync();
           form.querySelector('[name="eventEndsAt"]').addEventListener('change',e=>{const expiry=form.querySelector('[name="expiresOn"]');if(e.target.value.slice(0,10)>expiry.value)expiry.value=e.target.value.slice(0,10);});
         }
@@ -243,14 +299,20 @@
 
         if (toggleBtn && createSec) {
           toggleBtn.addEventListener("click", () => {
+            if (saving || loading) return;
             if (!createSec.classList.contains("is-hidden") && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(createSec)) return;
-            createSec.classList.toggle("is-hidden");
+            const open = !createSec.classList.toggle("is-hidden");
+            toggleBtn.setAttribute("aria-expanded", String(open));
+            if (open && principal) form.elements.eventKind.focus();
           });
         }
         if (cancelBtn && createSec) {
           cancelBtn.addEventListener("click", () => {
+            if (saving || loading) return;
             if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(createSec)) return;
             createSec.classList.add("is-hidden");
+            toggleBtn.setAttribute("aria-expanded", "false");
+            if (principal) toggleBtn.focus();
           });
         }
 
@@ -263,23 +325,12 @@
             field.hidden = !selected; field.classList.toggle("is-hidden", !selected);
             targetRole.disabled = !selected; targetRole.required = selected;
           });
-          let chosenStatus = "published";
           let savedCircularId = null;
-
-          if (cancelBtn) {
-            cancelBtn.addEventListener("click", () => {
-              savedCircularId = null;
-            });
-          }
-
-          form.querySelectorAll("button[type=submit]").forEach(btn => {
-            btn.addEventListener("click", () => {
-              chosenStatus = btn.dataset.submitAction;
-            });
-          });
 
           form.addEventListener("submit", async (e) => {
             e.preventDefault();
+            if (loading || saving) return;
+            const chosenStatus = e.submitter?.dataset.submitAction || "draft";
             const statusMsg = form.querySelector("[data-create-status]");
             const submitBtns = form.querySelectorAll("[type=submit]");
             submitBtns.forEach(b => {
@@ -312,6 +363,7 @@
             };
 
             let saveSucceeded = false;
+            saving = true;
             try {
               // Always save/update the draft with current form values
               const saved = await AwnHttp.post(`${base}/circulars`, payload);
@@ -328,7 +380,12 @@
               statusMsg.textContent = chosenStatus === "published" ? "تم حفظ ونشر التعميم بنجاح!" : "تم حفظ التعميم كمسودة.";
               statusMsg.dataset.kind = "success";
               savedCircularId = null;
-              setTimeout(() => loadData(), 600);
+              if (principal) {
+                feedback = statusMsg.textContent;
+                filterStatus = chosenStatus;
+                offset = 0;
+                await loadData("#pc-feed-heading");
+              } else setTimeout(() => loadData(), 600);
             } catch (err) {
               if (saveSucceeded && chosenStatus === "published") {
                 statusMsg.textContent = "حُفظت المسودة وتعذر نشرها: " + err.message;
@@ -338,6 +395,7 @@
                 statusMsg.dataset.kind = "error";
               }
             } finally {
+              saving = false;
               submitBtns.forEach(b => {
                 b.disabled = false;
                 b.removeAttribute("aria-busy");
@@ -348,21 +406,31 @@
 
         host.querySelectorAll("[data-action-publish]").forEach(btn => {
           btn.addEventListener("click", async () => {
+            if (saving || loading || btn.disabled) return;
+            if (principal && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host)) return;
             const id = btn.dataset.actionPublish;
-            const confirmed = await confirmModal(
-              "نشر التعميم",
-              "هل تؤكد اعتماد ونشر هذا التعميم وإتاحته لجميع المعنيين؟",
-              "اعتماد ونشر"
-            );
-            if (!confirmed) return;
-            btn.disabled = true;
-            btn.setAttribute("aria-busy", "true");
+            saving = true;
             try {
+              const confirmed = await confirmModal(
+                "نشر التعميم",
+                "هل تؤكد اعتماد ونشر هذا التعميم وإتاحته لجميع المعنيين؟",
+                "اعتماد ونشر"
+              );
+              if (!confirmed) return;
+              btn.disabled = true;
+              btn.setAttribute("aria-busy", "true");
               await AwnHttp.post(`${base}/circulars/${id}/publish`, {});
               showFeedback(host, "تم نشر التعميم بنجاح.", "success");
-              loadData();
+              if (principal) {
+                feedback = "تم نشر التعميم.";
+                filterStatus = "published";
+                offset = 0;
+              }
+              await loadData(principal ? "#pc-feed-heading" : undefined);
             } catch (err) {
               showFeedback(host, "تعذر نشر التعميم: " + err.message, "error");
+            } finally {
+              saving = false;
               btn.disabled = false;
               btn.removeAttribute("aria-busy");
             }
@@ -372,19 +440,25 @@
 
       host.querySelectorAll("[data-action-ack]").forEach(btn => {
         btn.addEventListener("click", async () => {
+          if (saving || loading || btn.disabled) return;
+          if (principal && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(host)) return;
           const id = btn.dataset.actionAck;
+          saving = true;
           btn.disabled = true;
           btn.setAttribute("aria-busy", "true");
           btn.textContent = "جارٍ التأكيد…";
           try {
             await AwnHttp.post(`${base}/circulars/${id}/acknowledge`, {});
             showFeedback(host, "تم تأكيد قراءة واستلام التعميم بنجاح.", "success");
-            loadData();
+            if (principal) feedback = "تم تأكيد الاطلاع والاستلام.";
+            await loadData(principal ? "#pc-feed-heading" : undefined);
           } catch (err) {
             showFeedback(host, "فشل تأكيد الاستلام: " + err.message, "error");
             btn.disabled = false;
             btn.removeAttribute("aria-busy");
             btn.textContent = "تأكيد قراءة واستلام التعميم";
+          } finally {
+            saving = false;
           }
         });
       });
@@ -729,6 +803,8 @@
   // =========================================================================
   async function mountMessages(host, { school, role, mode }) {
     if (!host) return;
+    const principal = role === "principal";
+    const icon = name => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
     const commBase = `/api/communication/${school}`;
     const notifBase = `/api/integrations/${school}`;
     host.innerHTML = `
@@ -745,23 +821,37 @@
     let notifications = [];
     let selectedConvId = null;
     let messages = [];
+    let messageError = false;
+    let selectionRequest = 0;
+    let sending = false;
+    const errors = new Set();
+    const canReplace = () => !sending && (!principal || !window.AwnUnsavedDrafts || window.AwnUnsavedDrafts.confirmLeave(host));
+
+    async function loadPart(key, url, field = "records") {
+      try {
+        const data = await AwnHttp.data(url);
+        errors.delete(key);
+        return data?.[field] || [];
+      } catch {
+        errors.add(key);
+        return [];
+      }
+    }
 
     async function loadAll() {
       try {
-        const [convRes, recRes, notifRes] = await Promise.all([
-          AwnHttp.data(`${commBase}/conversations`).catch(() => ({ records: [] })),
-          AwnHttp.data(`${commBase}/recipients`).catch(() => ({ recipients: [] })),
-          AwnHttp.data(`${notifBase}/notifications`).catch(() => ({ records: [] }))
+        [conversations, recipients, notifications] = await Promise.all([
+          loadPart("conversations", `${commBase}/conversations`),
+          loadPart("recipients", `${commBase}/recipients`, "recipients"),
+          loadPart("notifications", `${notifBase}/notifications`)
         ]);
-        conversations = convRes?.records || [];
-        recipients = recRes?.recipients || [];
-        notifications = notifRes?.records || [];
+        if (principal && !conversations.some(cv => String(cv.id) === String(selectedConvId))) selectedConvId = null;
         if (!selectedConvId && conversations.length > 0) {
           selectedConvId = conversations[0].id;
         }
         if (selectedConvId) {
-          const msgRes = await AwnHttp.data(`${commBase}/conversations/${selectedConvId}/messages?limit=50`).catch(() => ({ records: [] }));
-          messages = msgRes?.records || [];
+          messages = await loadPart("messages", `${commBase}/conversations/${selectedConvId}/messages?limit=50`);
+          messageError = errors.has("messages");
         } else {
           messages = [];
         }
@@ -785,9 +875,20 @@
         : "التراسل الداخلي المباشر بين أطراف العملية التعليمية ومتابعة الإشعارات الفورية.";
 
       const unreadCount = notifications.filter(n => !n.readAt).length;
+      const conversation = conversations.find(cv => String(cv.id) === String(selectedConvId));
+      const composeButton = `<button type="button" class="awn-btn awn-btn--primary" data-toggle-new-conv aria-controls="msg-compose" aria-expanded="false">${principal ? icon("edit_square") + " رسالة جديدة" : "+ رسالة / ملاحظة جديدة"}</button>`;
+      const sectionButtons = ["conversations", "notifications"].map(tab => {
+        const active = tab === activeTab;
+        const isInbox = tab === "conversations";
+        const count = errors.has(tab) ? "—" : isInbox ? conversations.length : unreadCount;
+        return `<button type="button" class="awn-btn awn-btn--${active ? "primary" : "secondary"}" data-msg-tab="${tab}" aria-pressed="${active}">${principal ? icon(isInbox ? "forum" : "notifications") : ""}
+          ${isInbox ? "المحادثات" : "الإشعارات"} <span class="msg-count">${count}</span>
+          ${!isInbox && unreadCount ? '<small class="msg-unread-label">غير مقروء</small>' : ""}</button>`;
+      }).join("");
 
       host.innerHTML = `
-        <div class="comm-workspace">
+        <div class="comm-workspace ${principal ? "principal-messages" : ""}">
+          ${principal ? `<div class="msg-toolbar"><div class="msg-switch" role="group" aria-label="عرض المراسلات">${sectionButtons}</div>${composeButton}</div>` : `
           <div class="comm-card">
             <div class="comm-header-row">
               <div class="comm-title-col">
@@ -801,29 +902,30 @@
                 <button type="button" class="awn-btn ${activeTab === "notifications" ? "awn-btn--primary" : "awn-btn--secondary"}" data-msg-tab="notifications" aria-pressed="${activeTab === "notifications" ? "true" : "false"}">
                   الإشعارات ${unreadCount > 0 ? `(<span class="comm-ltr-time">${unreadCount}</span> غير مقروء)` : `(<span class="comm-ltr-time">${notifications.length}</span>)`}
                 </button>
-                <button type="button" class="awn-btn awn-btn--primary" data-toggle-new-conv>+ رسالة / ملاحظة جديدة</button>
+                ${composeButton}
               </div>
             </div>
-          </div>
+          </div>`}
 
-          <div class="comm-card comm-create-section is-hidden" data-new-conv-card>
-            <h3>بدء محادثة أو إرسال ملاحظة جديدة</h3>
+          <section id="msg-compose" aria-labelledby="msg-compose-title" class="comm-card comm-create-section is-hidden" data-new-conv-card>
+            <h3 id="msg-compose-title">${principal ? "كتابة رسالة جديدة" : "بدء محادثة أو إرسال ملاحظة جديدة"}</h3>
+            ${principal && errors.has("recipients") ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل المستلمين.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : ""}
             <form class="comm-form" data-form-new-conv>
               <div class="comm-form-grid">
                 <div class="comm-field">
-                  <label for="new-conv-recipient">المستلم <span aria-hidden="true">*</span></label>
+                  <label for="new-conv-recipient">المستلم</label>
                   <select id="new-conv-recipient" name="recipientUserId" required class="comm-control">
                     <option value="">— اختر المستلم من المدرسة —</option>
                     ${recipients.map(r => `<option value="${esc(r.id)}">${esc(r.name)} — ${esc(roleLabels[r.roleCode] || r.roleCode)}</option>`).join("")}
                   </select>
                 </div>
                 <div class="comm-field">
-                  <label for="new-conv-subject">موضوع الرسالة / الملاحظة <span aria-hidden="true">*</span></label>
+                  <label for="new-conv-subject">موضوع الرسالة</label>
                   <input id="new-conv-subject" type="text" name="subject" required maxlength="250" placeholder="مثال: استفسار حول الخطة الأسبوعية أو متابعة الطالب…" class="comm-control">
                 </div>
               </div>
               <div class="comm-field">
-                <label for="new-conv-message">نص الرسالة <span aria-hidden="true">*</span></label>
+                <label for="new-conv-message">نص الرسالة</label>
                 <textarea id="new-conv-message" name="initialMessage" rows="3" required maxlength="4000" placeholder="اكتب تفاصيل الرسالة أو الملاحظة هنا…" class="comm-control"></textarea>
               </div>
               <div class="comm-btn-group">
@@ -832,9 +934,10 @@
               </div>
               <p data-new-conv-status role="status" class="comm-msg"></p>
             </form>
-          </div>
+          </section>
 
-          ${activeTab === "conversations" ? `
+          ${principal && errors.has(activeTab) ? '<section class="comm-card msg-empty"><p role="alert">تعذّر تحميل هذا القسم.</p><button type="button" data-msg-retry>إعادة المحاولة</button></section>' : principal && activeTab === "conversations" && !conversations.length ? `
+            <section class="comm-card msg-empty"><span class="msg-empty-icon">${icon("forum")}</span><h3>لا توجد محادثات بعد</h3><p class="comm-subtitle">اختر «رسالة جديدة» لبدء التواصل مع أحد أعضاء المدرسة.</p></section>` : activeTab === "conversations" ? `
             <div class="comm-chat-layout">
               <div class="comm-card">
                 <h3>قائمة المحادثات</h3>
@@ -845,7 +948,7 @@
                     ${conversations.map(cv => {
                       const active = String(cv.id) === String(selectedConvId);
                       return `
-                        <button type="button" class="conv-item ${active ? "is-active" : ""}" data-select-conv="${esc(cv.id)}">
+                        <button type="button" class="conv-item ${active ? "is-active" : ""}" data-select-conv="${esc(cv.id)}" aria-pressed="${active}">
                           <div class="conv-subject">${esc(cv.subject)}</div>
                           <div class="conv-preview">${esc(cv.lastMessage || "—")}</div>
                           <div class="conv-time"><span class="comm-ltr-time">${dateTimeStr(cv.lastMessageAt || cv.createdAt)}</span></div>
@@ -860,7 +963,8 @@
                 ${!selectedConvId ? `
                   <p class="comm-subtitle">اختر محادثة من القائمة لعرض الرسائل والرد عليها.</p>
                 ` : `
-                  <h3>سجل الرسائل</h3>
+                  <h3 tabindex="-1" data-msg-thread-title>${principal ? esc(conversation?.subject || "المحادثة") : "سجل الرسائل"}</h3>
+                  ${principal && messageError ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل الرسائل.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : `
                   <div class="chat-messages-container">
                     ${messages.length === 0 ? `<p class="comm-subtitle">لا توجد رسائل في هذه المحادثة بعد.</p>` : messages.map(m => `
                       <div class="chat-bubble ${m.isMine ? "chat-bubble--mine" : "chat-bubble--theirs"}">
@@ -872,9 +976,9 @@
                     `).join("")}
                   </div>
                   <form class="chat-reply-form" data-form-reply>
-                    <input type="text" name="body" required maxlength="4000" placeholder="اكتب ردك هنا…" class="comm-control chat-reply-input">
+                    <input type="text" name="body" aria-label="نص الرد" required maxlength="4000" placeholder="اكتب ردك هنا…" class="comm-control chat-reply-input">
                     <button type="submit" class="awn-btn awn-btn--primary" data-reply-btn>إرسال الرد</button>
-                  </form>
+                  </form>`}
                 `}
               </div>
             </div>
@@ -910,8 +1014,11 @@
 
       host.querySelectorAll("[data-msg-tab]").forEach(btn => {
         btn.addEventListener("click", () => {
+          if (activeTab === btn.dataset.msgTab || !canReplace()) return;
+          ++selectionRequest;
           activeTab = btn.dataset.msgTab;
           render();
+          host.querySelector('[data-msg-tab][aria-pressed="true"]')?.focus({preventScroll:true});
         });
       });
 
@@ -919,20 +1026,40 @@
       const newConvCard = host.querySelector("[data-new-conv-card]");
       const cancelNewBtn = host.querySelector("[data-cancel-new-conv]");
       const newConvForm = host.querySelector("[data-form-new-conv]");
+      function setCompose(open) {
+        newConvCard.classList.toggle("is-hidden", !open);
+        toggleNewBtn.setAttribute("aria-expanded", String(open));
+        if (principal) (open ? newConvForm.elements.recipientUserId : toggleNewBtn).focus();
+      }
+      function closeCompose() {
+        if (!canReplace()) return;
+        if (principal) {
+          newConvForm.reset();
+          const status = newConvForm.querySelector("[data-new-conv-status]");
+          status.textContent = "";
+          window.AwnUnsavedDrafts?.markClean(newConvForm);
+        }
+        setCompose(false);
+      }
 
       if (toggleNewBtn && newConvCard) {
         toggleNewBtn.addEventListener("click", () => {
-          newConvCard.classList.toggle("is-hidden");
+          if (sending) return;
+          if (newConvCard.classList.contains("is-hidden")) setCompose(true);
+          else closeCompose();
         });
       }
       if (cancelNewBtn && newConvCard) {
         cancelNewBtn.addEventListener("click", () => {
-          newConvCard.classList.add("is-hidden");
+          closeCompose();
         });
       }
       if (newConvForm) {
         newConvForm.addEventListener("submit", async (e) => {
           e.preventDefault();
+          if (sending) return;
+          const reply = host.querySelector("[data-form-reply]");
+          if (principal && reply && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(reply)) return;
           const st = newConvForm.querySelector("[data-new-conv-status]");
           const submitBtn = newConvForm.querySelector("[data-submit-btn]");
           if (submitBtn) {
@@ -949,16 +1076,20 @@
             participantUserIds: [recId],
             initialMessage: String(fd.get("initialMessage") || "").trim()
           };
+          sending = true;
+          ++selectionRequest;
           try {
             const res = await AwnHttp.post(`${commBase}/conversations`, payload);
             if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(newConvForm);
             selectedConvId = res?.id || selectedConvId;
             activeTab = "conversations";
             await loadAll();
+            if (principal) host.querySelector("[data-msg-thread-title]")?.focus();
           } catch (err) {
             st.textContent = "تعذر إرسال الرسالة: " + err.message;
             st.dataset.kind = "error";
           } finally {
+            sending = false;
             if (submitBtn) {
               submitBtn.disabled = false;
               submitBtn.removeAttribute("aria-busy");
@@ -969,10 +1100,20 @@
 
       host.querySelectorAll("[data-select-conv]").forEach(btn => {
         btn.addEventListener("click", async () => {
-          selectedConvId = btn.dataset.selectConv;
-          const msgRes = await AwnHttp.data(`${commBase}/conversations/${selectedConvId}/messages?limit=50`).catch(() => ({ records: [] }));
-          messages = msgRes?.records || [];
+          if (String(selectedConvId) === btn.dataset.selectConv || !canReplace()) return;
+          const id = btn.dataset.selectConv;
+          const request = ++selectionRequest;
+          const result = await AwnHttp.data(`${commBase}/conversations/${id}/messages?limit=50`).catch(() => null);
+          if (request !== selectionRequest || sending || (principal && window.AwnUnsavedDrafts?.hasDirty(host))) return;
+          selectedConvId = id;
+          messageError = !result;
+          messages = result?.records || [];
           render();
+          if (principal && activeTab === "conversations") {
+            const focus = window.matchMedia?.("(max-width: 740px)").matches
+              ? host.querySelector("[data-msg-thread-title]") : host.querySelector('[data-select-conv][aria-pressed="true"]');
+            focus?.focus();
+          }
         });
       });
 
@@ -980,14 +1121,17 @@
       if (replyForm && selectedConvId) {
         replyForm.addEventListener("submit", async (e) => {
           e.preventDefault();
+          if (sending) return;
+          const body = String(new FormData(replyForm).get("body") || "").trim();
+          if (!body) return;
+          if (principal && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(newConvForm)) return;
+          sending = true;
+          ++selectionRequest;
           const replyBtn = replyForm.querySelector("[data-reply-btn]");
           if (replyBtn) {
             replyBtn.disabled = true;
             replyBtn.setAttribute("aria-busy", "true");
           }
-          const fd = new FormData(replyForm);
-          const body = String(fd.get("body") || "").trim();
-          if (!body) return;
           try {
             await AwnHttp.post(`${commBase}/conversations/${selectedConvId}/messages`, {
               body,
@@ -997,6 +1141,7 @@
           } catch (err) {
             showFeedback(host, "تعذر إرسال الرد: " + err.message, "error");
           } finally {
+            sending = false;
             if (replyBtn) {
               replyBtn.disabled = false;
               replyBtn.removeAttribute("aria-busy");
@@ -1007,18 +1152,38 @@
 
       host.querySelectorAll("[data-mark-notif]").forEach(btn => {
         btn.addEventListener("click", async () => {
+          if (!canReplace()) return;
+          sending = true;
+          ++selectionRequest;
           const id = btn.dataset.markNotif;
           btn.disabled = true;
           btn.setAttribute("aria-busy", "true");
           try {
             await AwnHttp.post(`${notifBase}/notifications/${id}/read`, {});
+            window.dispatchEvent(new Event('awn:notifications-updated'));
             await loadAll();
+            if (principal) host.querySelector('[data-msg-tab="notifications"]')?.focus({preventScroll:true});
           } catch (err) {
+            showFeedback(host, "تعذّر تحديث الإشعار: " + err.message, "error");
             btn.disabled = false;
             btn.removeAttribute("aria-busy");
+          } finally {
+            sending = false;
           }
         });
       });
+      host.querySelectorAll("[data-msg-retry]").forEach(btn => btn.addEventListener("click", async () => {
+        if (!canReplace()) return;
+        const reopen = newConvCard.contains(btn);
+        sending = true;
+        ++selectionRequest;
+        try {
+          await loadAll();
+        } finally {
+          sending = false;
+        }
+        if (reopen) host.querySelector("[data-toggle-new-conv]")?.click();
+      }));
     }
 
     await loadAll();

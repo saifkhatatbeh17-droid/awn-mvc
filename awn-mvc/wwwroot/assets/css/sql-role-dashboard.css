@@ -1,6 +1,6 @@
-@import url("principal-schedule.css");
-@import url("principal-home.css");
-﻿@import url("teacher-home.css");
+@import url("principal-schedule.css?v=principal-schedule-compact");
+@import url("principal-home.css?v=principal-decisions");
+@import url("teacher-home.css");
 @import url("teacher-preparation.css");
 @import url("teacher-schedule.css");
 @import url("teacher-attendance.css");

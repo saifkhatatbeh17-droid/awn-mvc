@@ -98,7 +98,7 @@
     s.currency = c;
     const ch = (id) => d.charges.find((x) => x.id === id),
       install = (id) => d.installments.find((x) => x.id === id);
-    return `<div data-fin-statement><div class="sql-page-heading"><div><h3>${esc(d.account.studentName)}</h3><p>${esc(d.account.studentNumber)} · ${esc(d.account.yearName)} · ${text(d.account.status)}</p></div><div class="sql-actions fin-no-print">${button("data-fin-back", "الحسابات")}${button("data-fin-print", "طباعة الكشف")}${button("data-fin-export", "تصدير CSV")}${d.canManage ? button("data-fin-new-charge", "إضافة رسم") : ""}</div></div><div class="sql-kpis">${[
+    return `<div data-fin-statement><div class="sql-page-heading"><div><h3 tabindex="-1">${esc(d.account.studentName)}</h3><p>${esc(d.account.studentNumber)} · ${esc(d.account.yearName)} · ${text(d.account.status)}</p></div><div class="sql-actions fin-no-print">${button("data-fin-back", s.approvals && s.view === "requests" ? "العودة إلى الطلبات" : "الحسابات")}${button("data-fin-print", "طباعة الكشف")}${button("data-fin-export", "تصدير CSV")}${d.canManage ? button("data-fin-new-charge", "إضافة رسم") : ""}</div></div><div class="sql-kpis">${[
       ["صافي الرسوم", "net"],
       ["الخصومات المعتمدة", "discount"],
       ["صافي المسدد", "paid"],
@@ -177,11 +177,43 @@
     }</div>`;
   }
   function requestsHtml(s, d) {
+    if (s.approvals) return principalRequestsHtml(s, d);
     return `<h3>طلبات الخصومات والإرجاع وإلغاء الرسوم</h3><p class="sql-service-note">المالية تُعدّ الطلب، والمدير يراجعه ويعتمده أو يرفضه. لا يؤثر الطلب المعلّق على الرصيد.</p>${d.records.map((r) => `<article class="sql-card"><div class="sql-page-heading"><h4>${text(r.type)} · ${esc(r.studentName)}</h4><span class="fin-status">${text(r.status)}</span></div><p>${money(r.amount, r.currency)} · أعدّه ${esc(r.requester)}</p><p>${esc(r.reason)}</p>${r.decisionNote ? `<p>ملاحظة القرار: ${esc(r.decisionNote)}</p>` : ""}<div class="sql-actions">${button(`data-fin-account="${esc(r.accountId)}"`, "كشف الطالب")}</div>${d.canApprove && r.status === "pending" && r.requestedBy !== AwnSession.current().id ? form("decision", `<label>القرار<select name="decision" required><option value="">اختر القرار</option><option value="approved">اعتماد وتنفيذ</option><option value="rejected">رفض</option></select></label><label>ملاحظة القرار<textarea name="note" required maxlength="1000"></textarea></label>`, `data-id="${esc(r.id)}" data-revision="${esc(r.revision)}"`) : ""}</article>`).join("") || "<p>لا توجد طلبات مسجلة.</p>"}${page("requests", s.requestOffset, d.records.length, d.records[0]?.total)}`;
+  }
+  function principalRequestsHtml(s, d) {
+    const actorId = AwnSession.current().id;
+    const records = d.records;
+    const total = records[0]?.total;
+    const cards = records.map(r => {
+      const canDecide = d.canApprove && r.status === "pending" && r.requestedBy !== actorId;
+      const date = r.createdAt ? new Date(r.createdAt) : null;
+      return `<article class="fin-review-card">
+        <header class="fin-review-header">
+          <div><p class="fin-review-type">${text(r.type)}</p><h3><bdi>${esc(r.studentName)}</bdi></h3>
+            ${r.studentNumber ? `<p class="fin-review-number">الرقم المدرسي <bdi>${esc(r.studentNumber)}</bdi></p>` : ""}</div>
+          <div class="fin-review-value"><span class="fin-review-status" data-status="${esc(r.status)}">${text(r.status)}</span>
+            <div><span>مبلغ الطلب</span><strong>${money(r.amount, r.currency)}</strong></div></div>
+        </header>
+        <dl class="fin-review-meta"><div><dt>مقدّم الطلب</dt><dd><bdi>${esc(r.requester || "قسم المالية")}</bdi></dd></div>
+          ${date && !Number.isNaN(date.valueOf()) ? `<div><dt>تاريخ الطلب</dt><dd><time datetime="${date.toISOString()}">${esc(date.toLocaleDateString("ar-JO", {dateStyle:"medium"}))}</time></dd></div>` : ""}</dl>
+        <div class="fin-review-reason"><strong>سبب الطلب</strong><p>${esc(r.reason)}</p></div>
+        ${r.decisionNote ? `<div class="fin-review-note"><strong>ملاحظة القرار</strong><p>${esc(r.decisionNote)}</p></div>` : ""}
+        <div class="fin-review-links">${button(`data-fin-account="${esc(r.accountId)}"`, "عرض كشف الطالب")}</div>
+        ${canDecide ? `<details class="fin-review-decision"><summary>مراجعة واتخاذ قرار</summary>
+          ${form("decision", '<label>القرار<select name="decision" required><option value="">اختر القرار</option><option value="approved">اعتماد وتنفيذ</option><option value="rejected">رفض</option></select></label><label>ملاحظة القرار<textarea name="note" required maxlength="1000"></textarea></label>', `data-id="${esc(r.id)}" data-revision="${esc(r.revision)}"`)}</details>` : ""}
+      </article>`;
+    }).join("");
+    return `<section class="fin-review-list" aria-labelledby="fin-review-title">
+      <header class="fin-review-intro"><div><h2 id="fin-review-title" tabindex="-1">طلبات الاعتماد</h2>
+      <p>راجع طلبات الخصم والإرجاع وإلغاء الرسوم. يتحدّث رصيد الطالب عند اعتماد الطلب وتنفيذه.</p></div>
+      ${total !== undefined ? `<span class="fin-review-total">${new Intl.NumberFormat("ar-JO").format(total)} طلب في السجل</span>` : ""}</header>
+      ${cards || '<p class="fin-review-empty">لا توجد طلبات مالية مسجلة في هذه الصفحة.</p>'}
+      ${s.requestOffset || total > records.length ? page("requests", s.requestOffset, records.length, total) : ""}
+    </section>`;
   }
   async function render(s) {
     let content;
-    if (!s.parent)
+    if (!s.parent && (!s.approvals || s.view !== "requests" || s.account))
       s.catalog = await AwnHttp.data(
         s.base + `/catalog?limit=50&offset=${s.studentOffset}&search=${encodeURIComponent(s.studentSearch)}`,
       );
@@ -206,13 +238,17 @@
       );
       content = accountsHtml(s, d);
     }
-    s.host.innerHTML = `<div class="sql-page-heading fin-no-print"><h2>${s.parent ? "الرسوم والأقساط" : "المالية والرسوم والأقساط"}</h2>${button("data-fin-refresh", "تحديث البيانات")}</div>${
+    s.host.innerHTML = `${s.approvals ? "" : `<div class="sql-page-heading fin-no-print"><h2>${s.parent ? "الرسوم والأقساط" : "المالية والرسوم والأقساط"}</h2>${button("data-fin-refresh", "تحديث البيانات")}</div>`}${
       !s.parent
-        ? `<nav class="sql-actions fin-no-print" aria-label="أقسام المالية">${[
+        ? `<nav class="sql-actions fin-no-print ${s.approvals ? "fin-review-nav" : ""}" aria-label="أقسام المالية">${(s.approvals ? [
+            ["requests", "طلبات الاعتماد"],
+            ["accounts", "حسابات الطلاب"],
+            ["items", "بنود الرسوم"],
+          ] : [
             ["accounts", "حسابات الطلاب"],
             ["items", "بنود الرسوم"],
             ["requests", "طلبات الاعتماد"],
-          ]
+          ])
             .map(([key, title]) =>
               button(
                 `data-fin-view="${key}" aria-current="${s.view === key && !s.account ? "page" : "false"}"`,
@@ -221,7 +257,7 @@
             )
             .join("")}</nav>`
         : ""
-    }<p data-fin-message role="status"></p><div data-fin-content>${content}</div>`;
+    }<p data-fin-message role="status" tabindex="-1"></p><div data-fin-content>${content}</div>`;
     s.dirty = false;
   }
   function editor(s, kind, data) {
@@ -308,6 +344,7 @@
       school,
       student,
       parent,
+      approvals,
       view: approvals ? "requests" : "accounts",
       base: "/api/finance/" + encodeURIComponent(school),
       offset: 0,
@@ -320,6 +357,7 @@
       account: null,
     };
     states.add(s);
+    host.classList.toggle("principal-finance", approvals);
     host.oninput = (e) => {
       if (e.target.closest("[data-fin-form]")) s.dirty = true;
     };
@@ -422,6 +460,11 @@
           s[key] = Math.max(0, s[key] + Number(b.dataset.delta) * 50);
         }
         await render(s);
+        if (s.approvals) {
+          if (b.dataset.finAccount) host.querySelector("[data-fin-statement] h3")?.focus();
+          else if (b.dataset.finView) host.querySelector('[data-fin-view][aria-current="page"]')?.focus({preventScroll:true});
+          else host.querySelector("#fin-review-title")?.focus();
+        }
       });
     };
     host.onsubmit = async (e) => {
@@ -530,6 +573,7 @@
               ? "تم حفظ الطلب بانتظار اعتماد المدير؛ لم يتغير الرصيد."
               : "تم حفظ العملية وتحديث الكشف من قاعدة البيانات.",
           );
+          if (s.approvals && kind === "decision") host.querySelector("[data-fin-message]")?.focus();
         } finally {
           controls.disabled = false;
         }
