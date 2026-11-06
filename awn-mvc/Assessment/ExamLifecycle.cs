@@ -206,6 +206,9 @@ public sealed partial class ExamService
         var attempt = await AttemptRow(c, t, a, school, id, scope.Today, ct);
         var reveal = a.Role == "teacher" || attempt["released"] is not null && (string)attempt["status"]! == "graded";
         var rows = await ResponseRows(c, t, school, id, ct);
+        // The attempt ID is generated once and persisted; reloads preserve each student's order.
+        rows=rows.OrderBy(r=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(id.ToString("N")+":"+r["questionId"]))),StringComparer.Ordinal).ToList();
         foreach (var r in rows)
         {
             r["answer"] = r["answer"] is string raw ? JsonSerializer.Deserialize<JsonElement>(raw).GetProperty("value") : null;
