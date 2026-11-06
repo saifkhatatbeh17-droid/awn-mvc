@@ -10,7 +10,7 @@ namespace awn_mvc.Assessment;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ExamLine(Guid QuestionId, decimal MaximumScore);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ExamInput(Guid Id, Guid AssignmentId, string Title, DateTimeOffset OpensAt, DateTimeOffset ClosesAt, int DurationMinutes, int MaximumAttempts, List<ExamLine> Questions, string? Revision);
+public sealed record ExamInput(Guid Id, Guid AssignmentId, string Title, DateTimeOffset OpensAt, DateTimeOffset ClosesAt, int DurationMinutes, int MaximumAttempts, List<ExamLine> Questions, string? Revision, string ExamKind = "quiz");
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ExamDecision(string Action, string Revision, string Note);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -48,7 +48,7 @@ public sealed partial class ExamService(SqlAccountStore accounts)
     }
     private static (string, SqlDbType, object?)[] Ps(AccountSession a, Guid school, DateOnly today, Guid? id = null) => [("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@today", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)), ("@id", SqlDbType.UniqueIdentifier, id)];
     private const string Join = " FROM assessment.Exam e JOIN academic.TeachingAssignment ta ON ta.SchoolId=e.SchoolId AND ta.TeachingAssignmentId=e.TeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId ";
-    private const string Columns = "e.ExamId AS id,e.TeachingAssignmentId AS assignmentId,e.Title AS title,e.OpensAtUtc AS opensAt,e.ClosesAtUtc AS closesAt,e.DurationMinutes AS durationMinutes,e.MaximumAttempts AS maximumAttempts,e.Status AS status,e.ReviewStatus AS reviewStatus,e.ReviewCycle AS reviewCycle,e.ResultsReleasedAtUtc AS resultsReleasedAt,e.Revision AS revision,su.Name AS subjectName,cl.Name AS className,ta.EmployeeId AS employeeId,ta.SubjectId AS subjectId,ta.ClassSectionId AS classId";
+    private const string Columns = "e.ExamId AS id,e.TeachingAssignmentId AS assignmentId,e.Title AS title,e.ExamKind AS examKind,e.OpensAtUtc AS opensAt,e.ClosesAtUtc AS closesAt,e.DurationMinutes AS durationMinutes,e.MaximumAttempts AS maximumAttempts,e.Status AS status,e.ReviewStatus AS reviewStatus,e.ReviewCycle AS reviewCycle,e.ResultsReleasedAtUtc AS resultsReleasedAt,e.Revision AS revision,su.Name AS subjectName,cl.Name AS className,ta.EmployeeId AS employeeId,ta.SubjectId AS subjectId,ta.ClassSectionId AS classId";
     private static string Access(AccountSession a) => a.Role switch
     {
         "teacher" => "EXISTS(SELECT 1 FROM people.EmployeeProfile em JOIN security.UserAccount u ON u.PersonId=em.PersonId WHERE em.EmployeeId=ta.EmployeeId AND em.SchoolId=ta.SchoolId AND u.UserId=@u)",
@@ -128,7 +128,7 @@ public sealed partial class ExamService(SqlAccountStore accounts)
             throw new OperationProblem(403, "إعداد الاختبار للمعلم فقط.");
         School(a, school);
         Text(x.Title, 200, "عنوان الاختبار");
-        if (x.Id == Guid.Empty || existing is not null && existing != x.Id || x.AssignmentId == Guid.Empty || x.OpensAt >= x.ClosesAt || x.DurationMinutes is < 1 or > 1440 || x.MaximumAttempts is < 1 or > 20 || x.Questions is null || x.Questions.Count is < 1 or > 200 || x.Questions.Any(q => q is null || q.QuestionId == Guid.Empty || q.MaximumScore <= 0 || q.MaximumScore > 10000 || decimal.Round(q.MaximumScore, 4) != q.MaximumScore) || x.Questions.Select(q => q.QuestionId).Distinct().Count() != x.Questions.Count)
+        if (x.ExamKind is not ("quiz" or "month1" or "month2" or "final_exam") || x.Id == Guid.Empty || existing is not null && existing != x.Id || x.AssignmentId == Guid.Empty || x.OpensAt >= x.ClosesAt || x.DurationMinutes is < 1 or > 1440 || x.MaximumAttempts is < 1 or > 20 || x.Questions is null || x.Questions.Count is < 1 or > 200 || x.Questions.Any(q => q is null || q.QuestionId == Guid.Empty || q.MaximumScore <= 0 || q.MaximumScore > 10000 || decimal.Round(q.MaximumScore, 4) != q.MaximumScore) || x.Questions.Select(q => q.QuestionId).Distinct().Count() != x.Questions.Count)
             throw new OperationProblem(400, "تحقق من توقيت الاختبار ومدته ومحاولاته وأسئلته وعلاماتها.");
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
@@ -149,10 +149,10 @@ public sealed partial class ExamService(SqlAccountStore accounts)
             Revision((string)row["revision"]!, x.Revision);
             if ((string)row["status"]! != "draft" || (string)row["reviewStatus"]! is "submitted" or "approved")
                 throw new OperationProblem(409, "الاختبار قيد المراجعة أو معتمد أو منشور؛ لا يمكن تحريره.");
-            await Exec(c, t, "DELETE assessment.ExamQuestion WHERE SchoolId=@s AND ExamId=@id;UPDATE assessment.Exam SET TeachingAssignmentId=@assignment,Title=@title,OpensAtUtc=@open,ClosesAtUtc=@close,OpensOnSchoolDate=@localDate,DurationMinutes=@duration,MaximumAttempts=@maximum,ReviewStatus='draft' WHERE SchoolId=@s AND ExamId=@id;", ct, ExamPs(a, school, x, localStart));
+            await Exec(c, t, "DELETE assessment.ExamQuestion WHERE SchoolId=@s AND ExamId=@id;UPDATE assessment.Exam SET TeachingAssignmentId=@assignment,Title=@title,ExamKind=@kind,OpensAtUtc=@open,ClosesAtUtc=@close,OpensOnSchoolDate=@localDate,DurationMinutes=@duration,MaximumAttempts=@maximum,ReviewStatus='draft' WHERE SchoolId=@s AND ExamId=@id;", ct, ExamPs(a, school, x, localStart));
         }
         else
-            await Exec(c, t, "INSERT assessment.Exam(ExamId,SchoolId,TeachingAssignmentId,Title,OpensAtUtc,ClosesAtUtc,DurationMinutes,MaximumAttempts,OpensOnSchoolDate)VALUES(@id,@s,@assignment,@title,@open,@close,@duration,@maximum,@localDate);", ct, ExamPs(a, school, x, localStart));
+            await Exec(c, t, "INSERT assessment.Exam(ExamId,SchoolId,TeachingAssignmentId,Title,OpensAtUtc,ClosesAtUtc,DurationMinutes,MaximumAttempts,OpensOnSchoolDate,ExamKind)VALUES(@id,@s,@assignment,@title,@open,@close,@duration,@maximum,@localDate,@kind);", ct, ExamPs(a, school, x, localStart));
         for (var i = 0; i < x.Questions.Count; i++)
         {
             var line = x.Questions[i];
@@ -172,5 +172,5 @@ public sealed partial class ExamService(SqlAccountStore accounts)
             id = x.Id
         };
     }
-    private static (string, SqlDbType, object?)[] ExamPs(AccountSession a, Guid school, ExamInput x, DateOnly localStart) => [("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, x.Id), ("@assignment", SqlDbType.UniqueIdentifier, x.AssignmentId), ("@title", SqlDbType.NVarChar, x.Title.Trim()), ("@open", SqlDbType.DateTime2, x.OpensAt.UtcDateTime), ("@close", SqlDbType.DateTime2, x.ClosesAt.UtcDateTime), ("@duration", SqlDbType.SmallInt, x.DurationMinutes), ("@maximum", SqlDbType.SmallInt, x.MaximumAttempts), ("@localDate", SqlDbType.Date, localStart.ToDateTime(TimeOnly.MinValue))];
+    private static (string, SqlDbType, object?)[] ExamPs(AccountSession a, Guid school, ExamInput x, DateOnly localStart) => [("@kind", SqlDbType.VarChar, x.ExamKind), ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, x.Id), ("@assignment", SqlDbType.UniqueIdentifier, x.AssignmentId), ("@title", SqlDbType.NVarChar, x.Title.Trim()), ("@open", SqlDbType.DateTime2, x.OpensAt.UtcDateTime), ("@close", SqlDbType.DateTime2, x.ClosesAt.UtcDateTime), ("@duration", SqlDbType.SmallInt, x.DurationMinutes), ("@maximum", SqlDbType.SmallInt, x.MaximumAttempts), ("@localDate", SqlDbType.Date, localStart.ToDateTime(TimeOnly.MinValue))];
 }

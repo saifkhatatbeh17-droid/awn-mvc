@@ -1,3 +1,4 @@
+import "./teacher-grade-sheet.js";
 import "./homework-notices.js";
 import "./homeroom-marks.js";
 import "./homeroom-workspace.js";
@@ -353,6 +354,7 @@ async function renderSupervisorReports() {
 
 async function renderContent(id) {
   if(role==="parent"&&id==="view-homework-notices")return '<div data-homework-notices></div>';
+  if(id==="view-grades"&&role==="teacher")return '<div data-gs-host></div>';
   if((id==="view-grades"||id==="view-grade-approvals")&&role!=="parent")return '<div data-gr-host></div>';
   if((["teacher","student"].includes(role)&&id==="view-assignments")||(role==="student"&&id==="view-resources"))return `<div data-lw-host data-lw-kind="${id==="view-resources"?"resources":"assignments"}"></div>`;
   if(id==="view-assessment")return '<div data-as-host></div>';
@@ -448,7 +450,7 @@ async function renderContent(id) {
 async function navigate(id, updateHash = true, nextChild = selectedChild) {
   if (role === "teacher" && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
   if (role === "teacher" && ["view-cover-assignments", "view-teaching"].includes(id)) { id = scheduleId; updateHash = true; }
-  const guards = [window.AwnGrading, window.AwnLearning, window.AwnAssessment,
+  const guards = [window.AwnGradeSheet, window.AwnGrading, window.AwnLearning, window.AwnAssessment,
     window.AwnSchoolWorkflows, window.AwnFinance, window.AwnUnsavedDrafts].filter(Boolean);
   if (view && guards.some(guard => typeof guard.canLeave === "function" && !guard.canLeave())) {
     if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
@@ -500,6 +502,8 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     if (token !== generation) return;
     target.innerHTML = html;
     AwnUI.enhance(target);
+    const sheetHost=target.querySelector("[data-gs-host]");
+    if(sheetHost)await AwnGradeSheet.mount(sheetHost,{school:user.schoolId});
     const gradingHost=target.querySelector("[data-gr-host]");
     if(gradingHost)await AwnGrading.mount(gradingHost,{school:user.schoolId,role,student:role==="parent"?selectedChild:null});
     const homeworkNotices=target.querySelector("[data-homework-notices]");

@@ -4628,7 +4628,7 @@ GRANT SELECT,INSERT,UPDATE ON academic.HomeroomAssignment TO awn_backend;
 
 
 ';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(40,N''040_homeroom_registry.sql'',0x5f254b138937bcfa02c97e6e5747ad045ad36de465b1c75e663c2eb1d38e0e3b,''executed'');';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(40,N''040_homeroom_registry.sql'',0x98c78a36670a569a52d3fccaca0f075afc65f3a79faf2767e35414d0372eb533,''executed'');';
  -- BEGIN 041_homeroom_grade_review.sql
  EXEC sys.sp_executesql N'SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
@@ -4712,6 +4712,20 @@ GRANT EXECUTE ON assessment.ReturnApprovedGradebook TO awn_backend;
 
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(41,N''041_homeroom_grade_review.sql'',0x5286d99bd2873dbaf0b4c9d823404704d095515e64f9c5be598546b2d260a692,''executed'');';
+ -- BEGIN 042_teacher_grade_sheet.sql
+ EXEC sys.sp_executesql N'SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
+
+ALTER TABLE assessment.Exam ADD ExamKind varchar(20) NOT NULL CONSTRAINT DF_Exam_Kind DEFAULT ''quiz'';
+ALTER TABLE assessment.GradeItem ADD SourceExamId uniqueidentifier NULL;
+';
+ EXEC sys.sp_executesql N'
+ALTER TABLE assessment.Exam ADD CONSTRAINT CK_Exam_Kind CHECK(ExamKind IN(''quiz'',''month1'',''month2'',''final_exam''));
+ALTER TABLE assessment.GradeItem ADD CONSTRAINT FK_GradeItem_SourceExam FOREIGN KEY(SchoolId,SourceExamId) REFERENCES assessment.Exam(SchoolId,ExamId);
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(42,N''042_teacher_grade_sheet.sql'',0x57b539987be0b806715b758465ad1c561152fa922775cf048dc81e0e40fbf0a8,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

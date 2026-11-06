@@ -28,6 +28,9 @@ public sealed class GradingController(GradingService grading, ILogger<GradingCon
         catch (SqlException e) { logger.LogError(e, "Grading unavailable"); return StatusCode(503, new { success = false, message = "تعذر تأكيد العملية. احتفظ بإجاباتك وحدّث حالة سجل العلامات قبل إعادة المحاولة." }); }
     }
 
+    [HttpGet("sheets/options")] public Task<IActionResult> SheetOptions(Guid school,CancellationToken cancellation) => Run(a=>grading.SheetOptions(a,school,cancellation));
+    [HttpPost("sheets")] public Task<IActionResult> EnsureSheet(Guid school,BookInput x,CancellationToken cancellation) => Run(a=>grading.CreateBook(a,school,x,cancellation,true));
+    [HttpPost("books/{id:guid}/sync-exams")] public Task<IActionResult> SyncSheet(Guid school,Guid id,CancellationToken cancellation) => Run(a=>grading.SyncSheet(a,school,id,cancellation));
     [HttpGet("options")] public Task<IActionResult> Options(Guid school, CancellationToken cancellation) => Run(a => grading.Options(a, school, cancellation));
     [HttpGet("policies")] public Task<IActionResult> Policies(Guid school, int offset = 0, int limit = 50, CancellationToken cancellation = default) => Run(a => grading.Policies(a, school, offset, limit, cancellation));
     [HttpGet("policies/{id:guid}")] public Task<IActionResult> Policy(Guid school, Guid id, CancellationToken cancellation) => Run(a => grading.GetPolicy(a, school, id, cancellation));
@@ -37,6 +40,7 @@ public sealed class GradingController(GradingService grading, ILogger<GradingCon
     [HttpGet("books")] public Task<IActionResult> Books(Guid school, int offset = 0, int limit = 50, CancellationToken cancellation = default) => Run(a => grading.Books(a, school, offset, limit, cancellation));
     [HttpGet("books/{id:guid}")] public Task<IActionResult> Book(Guid school, Guid id, CancellationToken cancellation) => Run(a => grading.GetBook(a, school, id, cancellation));
     [HttpPost("books")] public Task<IActionResult> CreateBook(Guid school, BookInput x, CancellationToken cancellation) => Run(a => grading.CreateBook(a, school, x, cancellation), 201);
+    [HttpPut("books/{id:guid}/sheet-marks")] public Task<IActionResult> SaveSheet(Guid school,Guid id,GradeSet x,CancellationToken cancellation) => Run(a=>grading.SaveGrades(a,school,id,x,cancellation,true));
     [HttpPut("books/{id:guid}/marks")] public Task<IActionResult> SaveGrades(Guid school, Guid id, GradeSet x, CancellationToken cancellation) => Run(a => grading.SaveGrades(a, school, id, x, cancellation));
     [HttpPost("books/{id:guid}/decision")] public Task<IActionResult> BookDecision(Guid school, Guid id, BookDecision x, CancellationToken cancellation) => Run(a => grading.DecideBook(a, school, id, x, cancellation));
     [HttpGet("books/{id:guid}/sources")] public Task<IActionResult> Sources(Guid school, Guid id, CancellationToken cancellation) => Run(a => grading.Sources(a, school, id, cancellation));

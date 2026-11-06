@@ -78,6 +78,7 @@ public sealed partial class ExamService
             }
         }
         await Exec(c, t, update, ct, ps);
+        if(x.Action=="release") await awn_mvc.Grading.GradingService.SyncReleasedExam(c,t,a,school,id,scope.Today,ct);
         await Audit(c, t, a, school, scope.Org, "exam." + x.Action, "assessment.Exam", id, new
         {
             note = x.Note.Trim(),

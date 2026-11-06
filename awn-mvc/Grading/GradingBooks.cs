@@ -53,14 +53,14 @@ public sealed partial class GradingService
             components = await Components(c, null, school, policy, ct),
             levels = await Rows(c, null, "SELECT Name AS name FROM assessment.GradingLevel WHERE SchoolId=@s AND GradingPolicyId=@p ORDER BY SortOrder;", ct, ps.Append(("@p", SqlDbType.UniqueIdentifier, (object?)policy)).ToArray()),
             roster = await Rows(c, null, "SELECT r.EnrollmentId AS id,r.StudentName AS name,r.StudentCode AS code,e.Status AS enrollmentStatus FROM assessment.GradebookEnrollment r JOIN people.StudentEnrollment e ON e.EnrollmentId=r.EnrollmentId WHERE r.SchoolId=@s AND r.GradebookId=@id ORDER BY r.StudentName,r.EnrollmentId;", ct, ps),
-            grades = await Rows(c, null, "SELECT EnrollmentId AS enrollmentId,GradingComponentId AS componentId,Score AS score,DescriptiveLevel AS level,Feedback AS feedback FROM assessment.GradeItem WHERE SchoolId=@s AND GradebookId=@id;", ct, ps),
+            grades = await Rows(c, null, "SELECT EnrollmentId AS enrollmentId,GradingComponentId AS componentId,Score AS score,DescriptiveLevel AS level,Feedback AS feedback,SourceExamId AS sourceExamId FROM assessment.GradeItem WHERE SchoolId=@s AND GradebookId=@id;", ct, ps),
             history = await Rows(c, null, "SELECT TOP(100) FromStatus AS fromStatus,ToStatus AS status,Note AS note,OccurredAtUtc AS at,Revision AS revision FROM assessment.GradebookWorkflowEvent WHERE SchoolId=@s AND GradebookId=@id ORDER BY Revision DESC,OccurredAtUtc DESC;", ct, ps),
             changes = await Rows(c, null, "SELECT TOP(100) r.EnrollmentId AS enrollmentId,r.GradingComponentId AS componentId,c.Name AS componentName,e.StudentName AS studentName,r.Score AS score,r.DescriptiveLevel AS level,r.Feedback AS feedback,r.ActionCode AS action,r.CreatedAtUtc AS at FROM assessment.GradeItemRevision r JOIN assessment.GradingComponent c ON c.GradingComponentId=r.GradingComponentId JOIN assessment.GradebookEnrollment e ON e.SchoolId=r.SchoolId AND e.GradebookId=r.GradebookId AND e.EnrollmentId=r.EnrollmentId WHERE r.SchoolId=@s AND r.GradebookId=@id ORDER BY r.CreatedAtUtc DESC,r.GradeItemRevisionId DESC;", ct, ps),
             publications = await Rows(c, null, "SELECT GradePublicationId AS id,VersionNo AS version,PublishedAtUtc AS at,RevokedAtUtc AS revokedAt FROM assessment.GradePublication WHERE SchoolId=@s AND GradebookId=@id AND SealedAtUtc IS NOT NULL ORDER BY VersionNo DESC;", ct, ps),
             reopenRequests = await Rows(c, null, "SELECT ReopenRequestId AS id,Reason AS reason,Status AS status,DecisionNote AS note,RequestedAtUtc AS at FROM assessment.ReopenRequest WHERE SchoolId=@s AND GradebookId=@id ORDER BY RequestedAtUtc DESC,ReopenRequestId;", ct, ps)
         };
     }
-    public async Task<object> CreateBook(AccountSession a, Guid school, BookInput x, CancellationToken ct)
+    public async Task<object> CreateBook(AccountSession a, Guid school, BookInput x, CancellationToken ct, bool ensureSheet = false)
     {
         Teacher(a);
         School(a, school);
@@ -75,6 +75,15 @@ public sealed partial class GradingService
         var valid = await Rows(c, t, "SELECT ta.TeachingAssignmentId FROM academic.TeachingAssignment ta JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId JOIN academic.GradeLevel g ON g.GradeLevelId=cl.GradeLevelId JOIN core.AcademicTerm term ON term.TermId=ta.TermId JOIN core.SchoolYear y ON y.SchoolYearId=ta.SchoolYearId JOIN assessment.GradingPolicy p ON p.SchoolId=ta.SchoolId AND p.GradingPolicyId=@p AND p.SchoolYearId=ta.SchoolYearId AND p.TermId=ta.TermId AND p.StageId=g.StageId AND(p.GradeLevelId IS NULL OR p.GradeLevelId=cl.GradeLevelId) AND(p.SubjectId IS NULL OR p.SubjectId=ta.SubjectId) WHERE ta.SchoolId=@s AND ta.TeachingAssignmentId=@ta AND ta.Status='active' AND term.Status IN('planned','active') AND y.Status IN('planned','active') AND p.Status='approved' AND " + Owner, ct, ps);
         if (valid.Count != 1)
             throw new OperationProblem(404, "الإسناد أو السياسة المعتمدة غير متاحين أو غير متوافقين.");
+        if (ensureSheet)
+        {
+            var mapped = await Rows(c,t,"SELECT COUNT(*) AS n FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@p AND RegistrySlot IN('month1','month2','participation','final_exam') AND MaximumScore IS NOT NULL AND EXISTS(SELECT 1 FROM assessment.GradingPolicy p WHERE p.SchoolId=@s AND p.GradingPolicyId=@p AND p.AssessmentMode='weighted');",ct,ps);
+            var other = await Rows(c,t,"SELECT COUNT(*) AS n FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@p;",ct,ps);
+            if ((int)mapped[0]["n"]! != 4 || (int)other[0]["n"]! != 4)
+                throw new OperationProblem(409,"يلزم اعتماد سياسة فصلية تربط الشهر الأول والثاني والمشاركة والنهائي.");
+            var prior = await Rows(c,t,"SELECT TOP(1) GradebookId AS id FROM assessment.Gradebook WHERE SchoolId=@s AND TeachingAssignmentId=@ta AND GradingPolicyId=@p ORDER BY CreatedAtUtc DESC,GradebookId;",ct,ps);
+            if(prior.Count>0) { await t.CommitAsync(ct); return new { id=prior[0]["id"] }; }
+        }
         await Exec(c, t, "EXEC assessment.CreateGradebook @SchoolId=@s,@GradebookId=@id,@TeachingAssignmentId=@ta,@GradingPolicyId=@p,@ActorUserId=@u;EXEC assessment.SyncGradebookRoster @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u;", ct, ps);
         await Audit(c, t, a, school, scope.Org, "grading.book.created", "assessment.Gradebook", x.Id, new
         {
@@ -115,11 +124,11 @@ public sealed partial class GradingService
                         throw new OperationProblem(400, "اختر مستوى من مستويات السياسة المعتمدة.");
                 }
             }
-            await Exec(c, t, clear ? "DELETE assessment.GradeItem WHERE SchoolId=@s AND GradebookId=@id AND EnrollmentId=@en AND GradingComponentId=@c;" : "UPDATE assessment.GradeItem SET Score=@score,DescriptiveLevel=@level,Feedback=@feedback,UpdatedByUserId=@u,UpdatedAtUtc=SYSUTCDATETIME() WHERE SchoolId=@s AND GradebookId=@id AND EnrollmentId=@en AND GradingComponentId=@c;IF @@ROWCOUNT=0 INSERT assessment.GradeItem(SchoolId,GradebookId,EnrollmentId,GradingComponentId,Score,DescriptiveLevel,Feedback,UpdatedByUserId)VALUES(@s,@id,@en,@c,@score,@level,@feedback,@u);", ct, ps);
+            await Exec(c, t, clear ? "DELETE assessment.GradeItem WHERE SchoolId=@s AND GradebookId=@id AND EnrollmentId=@en AND GradingComponentId=@c;" : "UPDATE assessment.GradeItem SET SourceExamId=NULL,Score=@score,DescriptiveLevel=@level,Feedback=@feedback,UpdatedByUserId=@u,UpdatedAtUtc=SYSUTCDATETIME() WHERE SchoolId=@s AND GradebookId=@id AND EnrollmentId=@en AND GradingComponentId=@c;IF @@ROWCOUNT=0 INSERT assessment.GradeItem(SchoolId,GradebookId,EnrollmentId,GradingComponentId,Score,DescriptiveLevel,Feedback,UpdatedByUserId)VALUES(@s,@id,@en,@c,@score,@level,@feedback,@u);", ct, ps);
         }
         await Exec(c, t, "EXEC sys.sp_set_session_context @key=N'Awn.GradingActor',@value=NULL;", ct);
     }
-    public async Task<object> SaveGrades(AccountSession a, Guid school, Guid id, GradeSet x, CancellationToken ct)
+    public async Task<object> SaveGrades(AccountSession a, Guid school, Guid id, GradeSet x, CancellationToken ct, bool wholeSheet = false)
     {
         Teacher(a);
         School(a, school);
@@ -130,7 +139,13 @@ public sealed partial class GradingService
         await Lock(c, t, school, id.ToString(), ct);
         var b = await Book(c, t, a, school, id, scope.Today, ct);
         Editable(b, x.Revision);
-        await SaveCells(c, t, a, school, id, x.Cells, ct);
+        if (wholeSheet)
+        {
+            if(x.Cells is null || x.Cells.Count is <1 or >20000 || x.Cells.Any(v=>v is null) || x.Cells.Select(v=>(v.EnrollmentId,v.ComponentId)).Distinct().Count()!=x.Cells.Count)
+                throw new OperationProblem(400,"تحقق من خلايا كشف العلامات.");
+            foreach(var part in x.Cells.Chunk(100)) await SaveCells(c,t,a,school,id,part.ToList(),ct);
+        }
+        else await SaveCells(c, t, a, school, id, x.Cells, ct);
         await Exec(c, t, "EXEC assessment.TouchGradebook @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u,@ExpectedRevision=@v;", ct, Ps(a, school, scope.Today, id).Append(("@v", SqlDbType.Int, (object?)x.Revision)).ToArray());
         await Audit(c, t, a, school, scope.Org, "grading.marks.saved", "assessment.Gradebook", id, new
         {
@@ -139,7 +154,7 @@ public sealed partial class GradingService
         await t.CommitAsync(ct);
         return new
         {
-            id
+            id, revision=x.Revision+1
         };
     }
     public async Task<object> DecideBook(AccountSession a, Guid school, Guid id, BookDecision x, CancellationToken ct)
