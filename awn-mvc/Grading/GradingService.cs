@@ -10,7 +10,7 @@ using static awn_mvc.SchoolOperations.SchoolOperation;
 namespace awn_mvc.Grading;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record PolicyComponent(string Code, string Name, decimal? MaximumScore, decimal? Weight, bool Required);
+public sealed record PolicyComponent(string Code, string Name, decimal? MaximumScore, decimal? Weight, bool Required, string? RegistrySlot = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PolicyInput(Guid Id, Guid YearId, Guid TermId, Guid StageId, Guid? GradeId, Guid? SubjectId, string Code, string Title, string Mode, string Rounding, decimal? TotalMaximum, List<string> Levels, List<PolicyComponent> Components, string? Revision);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -68,7 +68,7 @@ public sealed partial class GradingService(SqlAccountStore accounts, IDataProtec
         var rows = await Rows(c, t, "SELECT " + BookCols + BookJoin + " WHERE b.SchoolId=@s AND b.GradebookId=@id AND " + BookAccess(a), ct, Ps(a, school, today, id));
         return rows.Count == 1 ? rows[0] : throw new OperationProblem(404, "سجل العلامات غير متاح.");
     }
-    private static async Task<List<Dictionary<string, object?>>> Components(SqlConnection c, SqlTransaction? t, Guid school, Guid policy, CancellationToken ct) => await Rows(c, t, "SELECT GradingComponentId AS id,Code AS code,Name AS name,MaximumScore AS maximumScore,WeightPercent AS weight,IsRequired AS required FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@id ORDER BY SortOrder,Code;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, policy));
+    private static async Task<List<Dictionary<string, object?>>> Components(SqlConnection c, SqlTransaction? t, Guid school, Guid policy, CancellationToken ct) => await Rows(c, t, "SELECT GradingComponentId AS id,Code AS code,Name AS name,MaximumScore AS maximumScore,WeightPercent AS weight,IsRequired AS required,RegistrySlot AS registrySlot FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@id ORDER BY SortOrder,Code;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, policy));
     public async Task<object> Options(AccountSession a, Guid school, CancellationToken ct)
     {
         School(a, school);
@@ -139,11 +139,15 @@ public sealed partial class GradingService(SqlAccountStore accounts, IDataProtec
             throw new OperationProblem(400, "تحقق من نوع السياسة ومكوناتها ورمزها.");
         foreach (var v in x.Components)
         {
+            if(v.RegistrySlot is not (null or "" or "month1" or "month2" or "participation" or "final_exam") || !string.IsNullOrEmpty(v.RegistrySlot) && v.MaximumScore is null)
+                throw new OperationProblem(400,"اختر تصنيفًا رقميًا صالحًا لكشف مربي الصف.");
             Text(v.Code, 50, "رمز المكون");
             Text(v.Name, 160, "اسم المكون");
             if (!Regex.IsMatch(v.Code, "^[A-Za-z0-9_-]+$") || v.MaximumScore is not null && (v.MaximumScore <= 0 || v.MaximumScore > 10000 || decimal.Round(v.MaximumScore.Value, 4) != v.MaximumScore || v.Weight is null || v.Weight <= 0 || v.Weight > 100 || decimal.Round(v.Weight.Value, 4) != v.Weight) || v.MaximumScore is null && v.Weight is not null)
                 throw new OperationProblem(400, "تحقق من الحد الأعلى والوزن لكل مكون رقمي؛ المهارة الوصفية دون وزن.");
         }
+        if(x.Components.Where(v=>!string.IsNullOrEmpty(v.RegistrySlot)).Select(v=>v.RegistrySlot).Distinct().Count()!=x.Components.Count(v=>!string.IsNullOrEmpty(v.RegistrySlot)))
+            throw new OperationProblem(400,"لا يمكن تكرار تصنيف الشهر أو المشاركة أو النهائي داخل السياسة.");
         if (x.Components.Select(v => v.Code.ToUpperInvariant()).Distinct().Count() != x.Components.Count || x.Components.Select(v => v.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != x.Components.Count)
             throw new OperationProblem(400, "رموز المكونات وأسماؤها يجب أن تكون مختلفة.");
         if (x.Mode == "weighted" && x.Components.Any(v => v.MaximumScore is null) || x.Mode == "descriptive" && x.Components.Any(v => v.MaximumScore is not null) || x.Mode == "hybrid" && (!x.Components.Any(v => v.MaximumScore is null) || !x.Components.Any(v => v.MaximumScore is not null)))
@@ -181,7 +185,7 @@ public sealed partial class GradingService(SqlAccountStore accounts, IDataProtec
         for (int i = 0; i < x.Components.Count; i++)
         {
             var v = x.Components[i];
-            await Exec(c, t, "INSERT assessment.GradingComponent(SchoolId,GradingPolicyId,Code,Name,MaximumScore,WeightPercent,IsRequired,SortOrder)VALUES(@s,@id,@code2,@name,@max2,@weight,@required,@order);", ct, ps.Concat(new (string, SqlDbType, object?)[] { ("@code2", SqlDbType.NVarChar, v.Code), ("@name", SqlDbType.NVarChar, v.Name.Trim()), ("@max2", SqlDbType.Decimal, v.MaximumScore), ("@weight", SqlDbType.Decimal, v.Weight), ("@required", SqlDbType.Bit, v.MaximumScore is not null || v.Required), ("@order", SqlDbType.SmallInt, i) }).ToArray());
+            await Exec(c, t, "INSERT assessment.GradingComponent(SchoolId,GradingPolicyId,Code,Name,MaximumScore,WeightPercent,IsRequired,SortOrder,RegistrySlot)VALUES(@s,@id,@code2,@name,@max2,@weight,@required,@order,@slot);", ct, ps.Concat(new (string, SqlDbType, object?)[] { ("@code2", SqlDbType.NVarChar, v.Code), ("@name", SqlDbType.NVarChar, v.Name.Trim()), ("@max2", SqlDbType.Decimal, v.MaximumScore), ("@weight", SqlDbType.Decimal, v.Weight), ("@required", SqlDbType.Bit, v.MaximumScore is not null || v.Required), ("@order", SqlDbType.SmallInt, i), ("@slot",SqlDbType.VarChar,string.IsNullOrEmpty(v.RegistrySlot)?null:v.RegistrySlot) }).ToArray());
         }
         for (int i = 0; i < x.Levels.Count; i++)
             await Exec(c, t, "INSERT assessment.GradingLevel(SchoolId,GradingPolicyId,Name,SortOrder)VALUES(@s,@id,@name,@order);", ct, ps.Concat(new (string, SqlDbType, object?)[] { ("@name", SqlDbType.NVarChar, x.Levels[i].Trim()), ("@order", SqlDbType.SmallInt, i) }).ToArray());

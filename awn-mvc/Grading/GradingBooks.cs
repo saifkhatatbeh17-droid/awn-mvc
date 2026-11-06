@@ -49,6 +49,7 @@ public sealed partial class GradingService
         return new
         {
             item = b,
+            homeroomApproval = await HomeroomApproval(c,null,school,id,ct),
             components = await Components(c, null, school, policy, ct),
             levels = await Rows(c, null, "SELECT Name AS name FROM assessment.GradingLevel WHERE SchoolId=@s AND GradingPolicyId=@p ORDER BY SortOrder;", ct, ps.Append(("@p", SqlDbType.UniqueIdentifier, (object?)policy)).ToArray()),
             roster = await Rows(c, null, "SELECT r.EnrollmentId AS id,r.StudentName AS name,r.StudentCode AS code,e.Status AS enrollmentStatus FROM assessment.GradebookEnrollment r JOIN people.StudentEnrollment e ON e.EnrollmentId=r.EnrollmentId WHERE r.SchoolId=@s AND r.GradebookId=@id ORDER BY r.StudentName,r.EnrollmentId;", ct, ps),
@@ -161,12 +162,13 @@ public sealed partial class GradingService
             ("supervisor", "review", "submitted") => "reviewed",
             ("supervisor", "return", "submitted") => "returned",
             ("principal", "approve", "reviewed") => "approved",
-            ("principal", "return", "reviewed") => "returned",
+            ("principal", "return", "reviewed" or "approved") => "returned",
             ("principal", "publish", "approved") => "publish",
             ("teacher", "request-reopen", "locked") => "request-reopen",
             ("principal", "approve-reopen" or "reject-reopen", "locked") => x.Action,
             _ => throw new OperationProblem(409, "الإجراء لا يناسب دورك أو حالة السجل.")
         };
+        await RequireHomeroom(c,t,a,school,id,command,ct);
         if (a.Role is "supervisor" or "principal")
         {
             var own = await Rows(c, t, "SELECT ta.TeachingAssignmentId FROM academic.TeachingAssignment ta WHERE ta.SchoolId=@s AND ta.TeachingAssignmentId=@ta AND " + Owner, ct, Ps(a, school, scope.Today, id).Append(("@ta", SqlDbType.UniqueIdentifier, b["teachingAssignmentId"])).ToArray());
@@ -183,6 +185,8 @@ public sealed partial class GradingService
         }
         if (command == "sync")
             await Exec(c, t, "EXEC assessment.SyncGradebookRoster @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u;EXEC assessment.TouchGradebook @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u,@ExpectedRevision=@v;", ct, ps);
+        else if(command=="returned"&&state=="approved")
+            await Exec(c,t,"EXEC assessment.ReturnApprovedGradebook @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u,@ExpectedRevision=@v,@Note=@note;",ct,ps);
         else if (command == "publish")
             await Exec(c, t, "EXEC assessment.PublishGradebook @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u,@ExpectedRevision=@v;", ct, ps);
         else if (command == "request-reopen")
@@ -198,6 +202,8 @@ public sealed partial class GradingService
         }
         else
             await Exec(c, t, "EXEC assessment.TransitionGradebook @SchoolId=@s,@GradebookId=@id,@ActorUserId=@u,@ExpectedRevision=@v,@ToStatus=@status,@Note=@note;", ct, ps);
+        if(command=="reviewed")
+            await Exec(c,t,"INSERT learning.Notification(SchoolId,RecipientUserId,Title,Body) SELECT @s,u.UserId,N'اعتماد المشرف لكشف العلامات',@reviewBody FROM security.UserAccount u WHERE u.Status='active' AND u.UserId<>@u AND EXISTS(SELECT 1 FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId WHERE ur.UserId=u.UserId AND ur.SchoolId=@s AND r.Code='principal' AND ur.Status='active' AND ur.ValidFrom<=SYSUTCDATETIME() AND(ur.ValidTo IS NULL OR ur.ValidTo>SYSUTCDATETIME())) AND security.HasSchoolPermission(u.UserId,@s,'grades.publish')=1;",ct,ps.Append(("@reviewBody",SqlDbType.NVarChar,(object?)$"اعتمد المشرف كشف {b["subjectName"]} للشعبة {b["className"]} بعد تدقيق مربي الصف. الكشف جاهز للاعتماد النهائي من مدير المدرسة.")).ToArray());
         await Audit(c, t, a, school, scope.Org, "grading.book." + x.Action, "assessment.Gradebook", id, new
         {
             note = x.Note

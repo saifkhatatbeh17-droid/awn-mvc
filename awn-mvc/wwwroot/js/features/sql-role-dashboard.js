@@ -1,3 +1,6 @@
+import "./homework-notices.js";
+import "./homeroom-marks.js";
+import "./homeroom-workspace.js";
 ﻿import "./grading-workspace.js";
 import "./learning-workspace.js";
 import "./assessment-workspace.js";
@@ -24,8 +27,10 @@ const role = main.dataset.sqlRole,
   scheduleId = role === "parent" ? "view-calendar" : "view-schedule";
 const esc = (value) => AwnUtils.escapeHtml(String(value ?? ""));
 const descriptors = new Map(definition.navigation.map((item) => [item.id, item]));
+if(role==="parent")descriptors.set("view-homework-notices",{id:"view-homework-notices",label:"إشعارات الواجبات",icon:"notifications_active"});
+if(role==="principal")descriptors.set("view-homeroom",{id:"view-homeroom",label:"تربية الصف",icon:"school"});
 if(["teacher","supervisor","student"].includes(role))descriptors.set("view-assessment",{id:"view-assessment",label:role==="student"?"الاختبارات": "بنك الأسئلة والاختبارات",icon:"quiz"});
-if(["teacher","student"].includes(role)){descriptors.set("view-assignments",{id:"view-assignments",label:role==="teacher"?"الواجبات والتصحيح":"الواجبات والتسليم",icon:"assignment"});descriptors.set("view-resources",{id:"view-resources",label:"المصادر التعليمية",icon:"library_books"});}
+if(["teacher","student"].includes(role)){descriptors.set("view-assignments",{id:"view-assignments",label:role==="teacher"?"الواجبات والتصحيح":"الواجبات والتسليم",icon:"assignment"});if(role==="student")descriptors.set("view-resources",{id:"view-resources",label:"المصادر التعليمية",icon:"library_books"});}
 if(["principal","teacher","supervisor","student","parent"].includes(role))descriptors.set("view-grades",{id:"view-grades",label:role==="principal"?"اعتماد العلامات ونشرها":role==="supervisor"?"تدقيق سجلات العلامات":"العلامات والنتائج",icon:"grade"});
 if(role==="principal")descriptors.set("view-finance",{id:"view-finance",label:"الاعتمادات المالية",icon:"payments"});
 if (!descriptors.has(scheduleId))
@@ -113,14 +118,14 @@ document.querySelectorAll("[data-app-sidebar] .awn-nav-badge").forEach((badge) =
 const navigationGroups = role === "teacher" ? [
   ["الرئيسية", ["view-dashboard"]],
   ["يومي الدراسي", ["view-schedule", "view-attendance", "view-students"]],
-  ["التخطيط والتدريس", ["view-daily-plans", "view-lesson-plans", "view-resources"]],
+  ["التخطيط والتدريس", ["view-daily-plans", "view-lesson-plans"]],
   ["الواجبات والتقييم", ["view-assignments", "view-assessment", "view-grades"]],
   ["التواصل والمتابعة", ["view-circulars", "view-appointments", "view-supervision"]],
   ["ملفي وخدماتي", ["view-teacher-profile", "view-leave-requests", "view-leave-balances"]],
   ["المساعدة والمعلومات", ["view-feedback", "view-about"]],
 ] : [
   ["الرئيسية", ["view-dashboard"]],
-  [role === "parent" ? "متابعة الأبناء" : "اليوم الدراسي", ["view-children", "view-schedule", "view-calendar", "view-attendance", "view-school-attendance", "view-staff-attendance", "view-attendance-history", "view-cover-classes", "view-cover-assignments"]],
+  [role === "parent" ? "متابعة الأبناء" : "اليوم الدراسي", ["view-children", "view-homework-notices", "view-schedule", "view-calendar", "view-attendance", "view-school-attendance", "view-staff-attendance", "view-attendance-history", "view-homeroom", "view-cover-classes", "view-cover-assignments"]],
   ["التعليم والتقييم", ["view-teachers", "view-term-plans", "view-daily-plans", "view-plans", "view-assignments", "view-resources", "view-assessment", "view-grade-approvals", "view-grades", "view-visits"]],
   ["الإدارة والمتابعة", ["view-approvals", "view-finance", "view-fees", "view-transport", "view-incidents", "view-supervision-access", "view-reports"]],
   ["التواصل والمواعيد", ["view-circulars", "view-communication", "view-appointments"]],
@@ -347,8 +352,9 @@ async function renderSupervisorReports() {
 }
 
 async function renderContent(id) {
+  if(role==="parent"&&id==="view-homework-notices")return '<div data-homework-notices></div>';
   if((id==="view-grades"||id==="view-grade-approvals")&&role!=="parent")return '<div data-gr-host></div>';
-  if(["teacher","student"].includes(role)&&["view-assignments","view-resources"].includes(id))return `<div data-lw-host data-lw-kind="${id==="view-resources"?"resources":"assignments"}"></div>`;
+  if((["teacher","student"].includes(role)&&id==="view-assignments")||(role==="student"&&id==="view-resources"))return `<div data-lw-host data-lw-kind="${id==="view-resources"?"resources":"assignments"}"></div>`;
   if(id==="view-assessment")return '<div data-as-host></div>';
   if(id==="view-my-leaves"||id==="view-my-balances")return `<div data-wf-host data-wf-kind="${id==="view-my-leaves"?"leaves":"balances"}" data-wf-own="true"></div>`;
   if (id === "view-dashboard") return overview();
@@ -383,7 +389,8 @@ async function renderContent(id) {
   if (id === "view-circulars") return '<div data-circulars-host></div>';
   if (id === "view-appointments") return '<div data-appointments-host></div>';
   if (id === "view-transport") return '<div data-transport-host></div>';
-  if (id === "view-incidents" || (role === "teacher" && id === "view-students"))
+  if ((role === "teacher" && id === "view-students") || (role === "principal" && id === "view-homeroom")) return '<div data-homeroom-host></div>';
+  if (id === "view-incidents")
     return `<div data-behavior-host data-initial-tab="${id === "view-incidents" ? "incidents" : "ledger"}"></div>`;
   if (id === "view-teachers" && role === "principal") return '<div data-contracts-host></div>';
   if (id === "view-reports") {
@@ -439,6 +446,7 @@ async function renderContent(id) {
   return pending(descriptors.get(id).label);
 }
 async function navigate(id, updateHash = true, nextChild = selectedChild) {
+  if (role === "teacher" && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
   if (role === "teacher" && ["view-cover-assignments", "view-teaching"].includes(id)) { id = scheduleId; updateHash = true; }
   const guards = [window.AwnGrading, window.AwnLearning, window.AwnAssessment,
     window.AwnSchoolWorkflows, window.AwnFinance, window.AwnUnsavedDrafts].filter(Boolean);
@@ -494,6 +502,8 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     AwnUI.enhance(target);
     const gradingHost=target.querySelector("[data-gr-host]");
     if(gradingHost)await AwnGrading.mount(gradingHost,{school:user.schoolId,role,student:role==="parent"?selectedChild:null});
+    const homeworkNotices=target.querySelector("[data-homework-notices]");
+    if(homeworkNotices)await AwnHomeworkNotices.mount(homeworkNotices,{school:user.schoolId});
     const learningHost=target.querySelector("[data-lw-host]");
     if(learningHost)await AwnLearning.mount(learningHost,{school:user.schoolId,role,kind:learningHost.dataset.lwKind});
     const assessmentHost=target.querySelector("[data-as-host]");
@@ -506,6 +516,8 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     if(appointmentsHost)await AwnCommunication.mountAppointments(appointmentsHost,{school:user.schoolId,role,student:role==="parent"?selectedChild:null});
     const messagesHost=target.querySelector("[data-messages-host]");
     if(messagesHost)await AwnCommunication.mountMessages(messagesHost,{school:user.schoolId,role,mode:messagesHost.dataset.msgMode});
+    const homeroomHost=target.querySelector("[data-homeroom-host]");
+    if(homeroomHost)await AwnHomeroom.mount(homeroomHost,{role});
     const behaviorHost=target.querySelector("[data-behavior-host]");
     if(behaviorHost)await AwnBehavior.mount(behaviorHost,{school:user.schoolId,role,initialTab:behaviorHost.dataset.initialTab||"ledger",student:role==="parent"?selectedChild:null});
     const transportHost=target.querySelector("[data-transport-host]");

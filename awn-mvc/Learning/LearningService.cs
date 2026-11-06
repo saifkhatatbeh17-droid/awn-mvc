@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Data;
 using System.Text.Json.Serialization;
 using awn_mvc.Authentication;
@@ -7,7 +8,7 @@ using static awn_mvc.SchoolOperations.SchoolOperation;
 namespace awn_mvc.Learning;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record AssignmentInput(Guid Id, Guid TeachingAssignmentId, string Title, string? Instructions, DateTimeOffset DueAt, decimal MaximumScore, bool? AllowLate, List<Guid> FileIds, string? Revision);
+public sealed record AssignmentInput(Guid Id, Guid TeachingAssignmentId, string Title, string? Instructions, DateTimeOffset DueAt, decimal MaximumScore, bool? AllowLate, List<Guid> FileIds, string? Revision, string? DueAtLocal = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record LearningDecision(string Action, string Revision);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -21,13 +22,13 @@ public sealed partial class LearningService(SqlAccountStore accounts)
 {
     // These predicates are also used by private-file downloads; metadata access never grants broader file access.
     public const string TeacherAccess = "EXISTS(SELECT 1 FROM people.EmployeeProfile em JOIN security.UserAccount u ON u.PersonId=em.PersonId WHERE em.EmployeeId=ta.EmployeeId AND em.SchoolId=ta.SchoolId AND u.UserId=@u)";
-    public const string StudentAccess = "EXISTS(SELECT 1 FROM people.StudentEnrollment en JOIN people.StudentProfile st ON st.StudentId=en.StudentId JOIN security.UserAccount u ON u.PersonId=st.PersonId WHERE en.SchoolId=ta.SchoolId AND en.ClassSectionId=ta.ClassSectionId AND en.SchoolYearId=ta.SchoolYearId AND en.Status<>'cancelled' AND u.UserId=@u AND @today BETWEEN en.StartDate AND COALESCE(en.EndDate,'99991231'))";
+    public const string StudentAccess = "EXISTS(SELECT 1 FROM people.StudentEnrollment en JOIN people.StudentProfile st ON st.StudentId=en.StudentId JOIN security.UserAccount u ON u.PersonId=st.PersonId WHERE en.SchoolId=ta.SchoolId AND en.ClassSectionId=ta.ClassSectionId AND en.SchoolYearId=ta.SchoolYearId AND en.Status='active' AND u.UserId=@u AND @today BETWEEN en.StartDate AND COALESCE(en.EndDate,'99991231'))";
     public static string AssignmentAccess(string role) => role switch { "teacher" => TeacherAccess, "student" => "a.Status IN('published','closed','archived') AND (" + StudentAccess + " OR EXISTS(SELECT 1 FROM learning.Submission sx JOIN people.StudentEnrollment ex ON ex.EnrollmentId=sx.EnrollmentId JOIN people.StudentProfile px ON px.StudentId=ex.StudentId JOIN security.UserAccount ux ON ux.PersonId=px.PersonId WHERE sx.SchoolId=a.SchoolId AND sx.AssignmentId=a.AssignmentId AND ux.UserId=@u))", _ => "1=0" };
     public static string ResourceAccess(string role) => role switch { "teacher" => "r.CreatedByUserId=@u AND " + TeacherAccess, "student" => "r.Status='published' AND " + StudentAccess, _ => "1=0" };
     private static string Permission(AccountSession a, bool resources = false) => a.Role switch { "teacher" => resources ? "resources.manage" : "assignments.manage", "student" => resources ? "resources.read" : "assignments.read", _ => throw new OperationProblem(403, "هذا القسم متاح للمعلم والطالب فقط.") };
     private const string AssignmentJoin = " FROM learning.Assignment a JOIN academic.TeachingAssignment ta ON ta.SchoolId=a.SchoolId AND ta.TeachingAssignmentId=a.TeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId ";
     private const string ResourceJoin = " FROM learning.Resource r JOIN academic.TeachingAssignment ta ON ta.SchoolId=r.SchoolId AND ta.TeachingAssignmentId=r.TargetTeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId ";
-    private const string AssignmentColumns = "a.AssignmentId AS id,a.TeachingAssignmentId AS teachingAssignmentId,a.Title AS title,a.Instructions AS instructions,a.DueAtUtc AS dueAt,a.MaximumScore AS maximumScore,a.AllowLate AS allowLate,a.Status AS status,a.RowVersion AS revision,su.Name AS subjectName,cl.Name AS className";
+    private const string AssignmentColumns = "a.AssignmentId AS id,a.TeachingAssignmentId AS teachingAssignmentId,a.Title AS title,a.Instructions AS instructions,a.DueAtUtc AS dueAt,a.DueAtLocal AS dueAtLocal,(SELECT COUNT(*) FROM learning.AssignmentFile af WHERE af.SchoolId=a.SchoolId AND af.AssignmentId=a.AssignmentId) AS fileCount,a.MaximumScore AS maximumScore,a.AllowLate AS allowLate,a.Status AS status,a.RowVersion AS revision,su.Name AS subjectName,cl.Name AS className";
     private const string ResourceColumns = "r.ResourceId AS id,r.TargetTeachingAssignmentId AS teachingAssignmentId,r.Title AS title,r.Description AS description,r.ResourceType AS type,r.ExternalUrl AS url,r.Status AS status,r.Revision AS revision,su.Name AS subjectName,cl.Name AS className";
     private static (string, SqlDbType, object?)[] Ps(AccountSession a, Guid s, DateOnly today, Guid? id = null) => [("@s", SqlDbType.UniqueIdentifier, s), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@today", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)), ("@id", SqlDbType.UniqueIdentifier, id)];
     private static async Task<List<Dictionary<string, object?>>> Rows(SqlConnection c, SqlTransaction? t, string sql, CancellationToken ct, params (string, SqlDbType, object?)[] ps)
@@ -40,7 +41,7 @@ public sealed partial class LearningService(SqlAccountStore accounts)
             var row = Row(r);
             foreach (var k in row.Keys.ToArray())
             if (row[k] is DateTime d)
-                row[k] = DateTime.SpecifyKind(d, DateTimeKind.Utc);
+                row[k] = DateTime.SpecifyKind(d, k=="dueAtLocal"?DateTimeKind.Unspecified:DateTimeKind.Utc);
             list.Add(row);
         }
         return list;
@@ -84,7 +85,7 @@ public sealed partial class LearningService(SqlAccountStore accounts)
             throw new OperationProblem(404, "إسناد التدريس غير متاح.");
         return rows[0];
     }
-    public async Task<object> List(AccountSession a, Guid school, bool resource, int offset, int limit, CancellationToken ct)
+    public async Task<object> List(AccountSession a, Guid school, bool resource, int offset, int limit, CancellationToken ct, string? status = null, string? query = null)
     {
         School(a, school);
         Paging(offset, limit);
@@ -92,13 +93,17 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, school, Permission(a, resource), ct);
         var join = (resource ? ResourceJoin : AssignmentJoin) + " WHERE " + (resource ? "r.SchoolId=@s AND " + ResourceAccess(a.Role) : "a.SchoolId=@s AND " + AssignmentAccess(a.Role));
-        var ps = Ps(a, school, scope.Today).Concat(new (string, SqlDbType, object?)[] { ("@off", SqlDbType.Int, offset), ("@lim", SqlDbType.Int, limit) }).ToArray();
+        if(status is not (null or "" or "draft" or "published" or "closed" or "archived")||query?.Length>200)throw new OperationProblem(400,"تحقق من تصفية الواجبات ونص البحث.");
+        if(!resource)join+=" AND(@status IS NULL OR a.Status=@status) AND(@q IS NULL OR a.Title LIKE @q ESCAPE '~')";
+        var search=string.IsNullOrWhiteSpace(query)?null:"%"+query.Trim().Replace("~","~~").Replace("%","~%").Replace("_","~_").Replace("[","~[")+"%";
+        var ps = Ps(a, school, scope.Today).Concat(new (string, SqlDbType, object?)[] { ("@off", SqlDbType.Int, offset), ("@lim", SqlDbType.Int, limit),("@status",SqlDbType.VarChar,string.IsNullOrEmpty(status)?null:status),("@q",SqlDbType.NVarChar,search) }).ToArray();
         var total = await Rows(c, null, "SELECT COUNT(*) AS total" + join, ct, ps);
         var rows = await Rows(c, null, "SELECT " + (resource ? ResourceColumns : AssignmentColumns) + join + " ORDER BY " + (resource ? "r.CreatedAtUtc DESC,r.ResourceId" : "a.DueAtUtc DESC,a.AssignmentId") + " OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;", ct, ps);
         return new
         {
             records = rows,
             total = total[0]["total"],
+            timeZone = await Zone(c,school,ct),
             offset,
             limit
         };
@@ -132,6 +137,7 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         {
             item,
             files,
+            timeZone=await Zone(c,school,ct),
             submissions
         };
     }
@@ -150,7 +156,14 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         await Lock(c, t, school, x.Id, ct);
         var teaching = await Teaching(c, t, a, school, x.TeachingAssignmentId, scope.Today, ct);
         var zone = TimeZoneInfo.FindSystemTimeZoneById((string)teaching["zone"]!);
-        var due = TimeZoneInfo.ConvertTime(x.DueAt, zone).DateTime;
+        var dueAt=x.DueAt;
+        if(x.DueAtLocal is not null)
+        {
+            if(!DateTime.TryParseExact(x.DueAtLocal,"yyyy-MM-ddTHH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var local)||zone.IsInvalidTime(local)||zone.IsAmbiguousTime(local))
+                throw new OperationProblem(400,"اختر موعد تسليم صالحًا وواضحًا بتوقيت المدرسة.");
+            dueAt=new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local,DateTimeKind.Unspecified),zone));
+        }
+        var due = TimeZoneInfo.ConvertTime(dueAt, zone).DateTime;
         var day = DateOnly.FromDateTime(due);
         if (day < (DateOnly)teaching["startDate"]! || day > (DateOnly)teaching["endDate"]!)
             throw new OperationProblem(400, "موعد التسليم يجب أن يقع ضمن الفصل بتوقيت المدرسة.");
@@ -162,7 +175,7 @@ public sealed partial class LearningService(SqlAccountStore accounts)
                 throw new OperationProblem(409, "الواجب المنشور مقفل؛ أنشئ واجبًا جديدًا لتغيير محتواه.");
         }
         await CheckFiles(c, t, a, school, x.FileIds, ct);
-        var ps = Ps(a, school, scope.Today, x.Id).Concat(new (string, SqlDbType, object?)[] { ("@ta", SqlDbType.UniqueIdentifier, x.TeachingAssignmentId), ("@title", SqlDbType.NVarChar, x.Title.Trim()), ("@text", SqlDbType.NVarChar, x.Instructions), ("@due", SqlDbType.DateTime2, x.DueAt.UtcDateTime), ("@local", SqlDbType.DateTime2, due), ("@max", SqlDbType.Decimal, x.MaximumScore), ("@late", SqlDbType.Bit, x.AllowLate ?? true) }).ToArray();
+        var ps = Ps(a, school, scope.Today, x.Id).Concat(new (string, SqlDbType, object?)[] { ("@ta", SqlDbType.UniqueIdentifier, x.TeachingAssignmentId), ("@title", SqlDbType.NVarChar, x.Title.Trim()), ("@text", SqlDbType.NVarChar, x.Instructions), ("@due", SqlDbType.DateTime2, dueAt.UtcDateTime), ("@local", SqlDbType.DateTime2, due), ("@max", SqlDbType.Decimal, x.MaximumScore), ("@late", SqlDbType.Bit, x.AllowLate ?? true) }).ToArray();
         await Exec(c, t, update ? "DELETE learning.AssignmentFile WHERE SchoolId=@s AND AssignmentId=@id;UPDATE learning.Assignment SET TeachingAssignmentId=@ta,Title=@title,Instructions=@text,DueAtLocal=@local,DueAtUtc=@due,MaximumScore=@max,AllowLate=@late WHERE SchoolId=@s AND AssignmentId=@id;" : "INSERT learning.Assignment(AssignmentId,SchoolId,TeachingAssignmentId,Title,Instructions,DueAtLocal,DueAtUtc,MaximumScore,AllowLate,CreatedByUserId,Status)VALUES(@id,@s,@ta,@title,@text,@local,@due,@max,@late,@u,'draft');", ct, ps);
         foreach (var f in x.FileIds)
             await Exec(c, t, "INSERT learning.AssignmentFile(SchoolId,AssignmentId,FileObjectId)VALUES(@s,@id,@f);", ct, ps.Append(("@f", SqlDbType.UniqueIdentifier, (object?)f)).ToArray());
@@ -170,10 +183,12 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         {
             fileCount = x.FileIds.Count
         }, ct);
+        var saved=await Rows(c,t,"SELECT RowVersion AS revision FROM learning.Assignment WHERE SchoolId=@s AND AssignmentId=@id;",ct,ps);
         await t.CommitAsync(ct);
         return new
         {
-            id = x.Id
+            id = x.Id,
+            revision=saved[0]["revision"]
         };
     }
     public async Task<object> Decide(AccountSession a, Guid school, Guid id, bool resource, LearningDecision x, CancellationToken ct)
@@ -200,6 +215,8 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         if (x.Action == "publish")
             await Teaching(c, t, a, school, (Guid)item["teachingAssignmentId"]!, scope.Today, ct);
         await Exec(c, t, resource ? "UPDATE learning.Resource SET Status=@status,PublishedAtUtc=CASE WHEN @status='published' THEN SYSUTCDATETIME() ELSE PublishedAtUtc END WHERE SchoolId=@s AND ResourceId=@id;" : "UPDATE learning.Assignment SET Status=@status,PublishedOnSchoolDate=CASE WHEN @status='published' THEN @today ELSE PublishedOnSchoolDate END WHERE SchoolId=@s AND AssignmentId=@id;", ct, Ps(a, school, scope.Today, id).Append(("@status", SqlDbType.VarChar, (object?)next)).ToArray());
+        var guardianNotifications=0;
+        if(!resource&&x.Action=="publish")guardianNotifications=await NotifyGuardians(c,t,school,id,scope.Today,ct);
         await Audit(c, t, a, school, scope.Org, (resource ? "resource." : "assignment.") + x.Action, resource ? "learning.Resource" : "learning.Assignment", id, new
         {
             status = next
@@ -208,7 +225,8 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         return new
         {
             id,
-            status = next
+            status = next,
+            guardianNotifications
         };
     }
     public async Task<object> SaveResource(AccountSession a, Guid school, ResourceInput x, bool update, CancellationToken ct)

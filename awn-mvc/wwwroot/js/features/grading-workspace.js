@@ -86,6 +86,10 @@
       s,
       `${kind}?offset=${offset}&limit=20${kind === "results" && s.student ? "&studentId=" + encodeURIComponent(s.student) : ""}`,
     );
+    let notifications='';
+    if(kind==='books'&&['teacher','supervisor','principal'].includes(s.role)){
+      try{const inbox=await AwnHttp.data(`/api/integrations/${s.school}/notifications?unreadOnly=true`);const items=(inbox.records||[]).filter(x=>/مربي الصف|كشف العلامات/.test(x.title)).slice(0,5);if(items.length)notifications=`<details class="gr-review-notifications" open><summary>إشعارات اعتماد العلامات (${items.length})</summary>${items.map(x=>`<article><strong>${esc(x.title)}</strong><time>${date(x.createdAt)}</time><p>${esc(x.body)}</p></article>`).join('')}</details>`;}catch{notifications='<p class="sql-muted">تعذر تحديث إشعارات الاعتماد؛ يمكنك متابعة حالة الكشوف أدناه.</p>';}
+    }
     s.kind = kind;
     s.offset = offset;
     s.dirty = false;
@@ -93,7 +97,7 @@
     s.preview = null;
     shell(
       s,
-      `<p>${s.kind === "policies" ? "توزيعات المدرسة المعتمدة ومراحل إعدادها" : s.kind === "books" ? "إدخال المعلم ← مراجعة المشرف المسند ← اعتماد المدير ← النشر والقفل" : "تظهر هنا النسخة الحالية من النتائج المنشورة المسموح لك بمتابعتها."}</p>${d.records.length ? `<div class="sql-grid">${d.records.map((r) => (s.kind === "policies" ? `<article class="sql-card"><h2>${esc(r.title)}</h2><p>${esc(r.code)} · نسخة ${esc(r.version)} · ${txt(r.mode)}</p><p>${txt(r.status)} · ${txt(r.reviewStatus)}</p>${btn("policy", "فتح السياسة", `data-id="${esc(r.id)}"`)}</article>` : s.kind === "books" ? `<article class="sql-card"><h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.policyTitle)} · نسخة سياسة ${esc(r.policyVersion)}</p><p>${txt(r.status)}</p>${btn("book", "فتح السجل", `data-id="${esc(r.id)}"`)}</article>` : `<article class="sql-card"><h2>${esc(r.subjectName)}</h2><p>${esc(parsed(r).studentName || "")} · ${esc(r.className)}</p><p>${esc(r.yearName)} · ${esc(r.termName)}</p><p>${r.score === null ? "تقييم وصفي حسب المهارات" : `<bdi dir="ltr">${esc(r.score)} / ${esc(r.maximumScore)}</bdi>`} · نسخة ${esc(r.version)}</p>${btn("result", "تفاصيل النتيجة والشهادة", `data-id="${esc(r.id)}" data-enrollment="${esc(r.enrollmentId)}"`)}</article>`)).join("")}</div>` : "<p>لا توجد سجلات متاحة حاليًا. إعداد السياسة والتسجيلات والإسنادات واعتمادها يسبق فتح سجل العلامات.</p>"}${page(s, d)}`,
+      `${notifications}<p>${s.kind === "policies" ? "توزيعات المدرسة المعتمدة ومراحل إعدادها" : s.kind === "books" ? "إدخال معلم المادة ← تدقيق واعتماد مربي الصف ← اعتماد المشرف المسند ← اعتماد المدير ← النشر والقفل" : "تظهر هنا النسخة الحالية من النتائج المنشورة المسموح لك بمتابعتها."}</p>${d.records.length ? `<div class="sql-grid">${d.records.map((r) => (s.kind === "policies" ? `<article class="sql-card"><h2>${esc(r.title)}</h2><p>${esc(r.code)} · نسخة ${esc(r.version)} · ${txt(r.mode)}</p><p>${txt(r.status)} · ${txt(r.reviewStatus)}</p>${btn("policy", "فتح السياسة", `data-id="${esc(r.id)}"`)}</article>` : s.kind === "books" ? `<article class="sql-card"><h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.policyTitle)} · نسخة سياسة ${esc(r.policyVersion)}</p><p>${txt(r.status)}</p>${btn("book", "فتح السجل", `data-id="${esc(r.id)}"`)}</article>` : `<article class="sql-card"><h2>${esc(r.subjectName)}</h2><p>${esc(parsed(r).studentName || "")} · ${esc(r.className)}</p><p>${esc(r.yearName)} · ${esc(r.termName)}</p><p>${r.score === null ? "تقييم وصفي حسب المهارات" : `<bdi dir="ltr">${esc(r.score)} / ${esc(r.maximumScore)}</bdi>`} · نسخة ${esc(r.version)}</p>${btn("result", "تفاصيل النتيجة والشهادة", `data-id="${esc(r.id)}" data-enrollment="${esc(r.enrollmentId)}"`)}</article>`)).join("")}</div>` : "<p>لا توجد سجلات متاحة حاليًا. إعداد السياسة والتسجيلات والإسنادات واعتمادها يسبق فتح سجل العلامات.</p>"}${page(s, d)}`,
     );
   }
   async function policy(s, id) {
@@ -110,10 +114,10 @@
     );
   }
   function componentTable(rows) {
-    return `<div class="sql-overflow"><table><caption>مكونات السياسة</caption><thead><tr><th>المكون / المهارة</th><th>الحد الأعلى</th><th>الوزن %</th><th>مطلوب</th></tr></thead><tbody>${rows.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.maximumScore === null ? "وصفي" : esc(c.maximumScore)}</td><td>${esc(c.weight ?? "—")}</td><td>${c.required ? "نعم" : "لا"}</td></tr>`).join("")}</tbody></table></div>`;
+    return `<div class="sql-overflow"><table><caption>مكونات السياسة</caption><thead><tr><th>المكون / المهارة</th><th>الحد الأعلى</th><th>الوزن %</th><th>التصنيف في كشف مربي الصف</th><th>مطلوب</th></tr></thead><tbody>${rows.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.maximumScore === null ? "وصفي" : esc(c.maximumScore)}</td><td>${esc(c.weight ?? "—")}</td><td>${esc(({month1:"الشهر الأول",month2:"الشهر الثاني",participation:"المشاركة",final_exam:"امتحان نهاية الفصل"})[c.registrySlot]||"غير مصنف")}</td><td>${c.required ? "نعم" : "لا"}</td></tr>`).join("")}</tbody></table></div>`;
   }
   function row(c = {}, i = 0) {
-    return `<section class="sql-card gr-component" data-gr-component><h3>مكون ${i + 1}</h3><div class="gr-row">${input("component-code", "الرمز", "text", `required maxlength="50" value="${esc(c.code || "")}"`)}${input("component-name", "اسم المكون / المهارة", "text", `required maxlength="160" value="${esc(c.name || "")}"`)}<label>نوع المكون<select name="component-kind"><option value="numeric" ${c.maximumScore !== null ? "selected" : ""}>رقمي</option><option value="skill" ${c.maximumScore === null ? "selected" : ""}>مهارة وصفية</option></select></label>${input("component-max", "الحد الأعلى", "number", `min="0.0001" max="10000" step="0.0001" value="${esc(c.maximumScore ?? "")}"`)}${input("component-weight", "الوزن %", "number", `min="0.0001" max="100" step="0.0001" value="${esc(c.weight ?? "")}"`)}<label><input type="checkbox" name="component-required" ${c.required !== false ? "checked" : ""}>مطلوب</label></div>${btn("remove-component", "إزالة المكون")}</section>`;
+    return `<section class="sql-card gr-component" data-gr-component><h3>مكون ${i + 1}</h3><div class="gr-row">${input("component-code", "الرمز", "text", `required maxlength="50" value="${esc(c.code || "")}"`)}${input("component-name", "اسم المكون / المهارة", "text", `required maxlength="160" value="${esc(c.name || "")}"`)}<label>نوع المكون<select name="component-kind"><option value="numeric" ${c.maximumScore !== null ? "selected" : ""}>رقمي</option><option value="skill" ${c.maximumScore === null ? "selected" : ""}>مهارة وصفية</option></select></label><label>تصنيفه في كشف مربي الصف<select name="component-slot"><option value="">مكون آخر / غير مصنف</option>${Object.entries({month1:'امتحان الشهر الأول',month2:'امتحان الشهر الثاني',participation:'المشاركة',final_exam:'امتحان نهاية الفصل'}).map(([v,l])=>`<option value="${v}" ${c.registrySlot===v?'selected':''}>${l}</option>`).join('')}</select></label>${input("component-max", "الحد الأعلى", "number", `min="0.0001" max="10000" step="0.0001" value="${esc(c.maximumScore ?? "")}"`)}${input("component-weight", "الوزن %", "number", `min="0.0001" max="100" step="0.0001" value="${esc(c.weight ?? "")}"`)}<label><input type="checkbox" name="component-required" ${c.required !== false ? "checked" : ""}>مطلوب</label></div>${btn("remove-component", "إزالة المكون")}</section>`;
   }
   function readComponents(s) {
     return [...s.host.querySelectorAll("[data-gr-component]")].map((n) => {
@@ -125,6 +129,7 @@
         maximumScore: numeric && get("max").value !== "" ? Number(get("max").value) : null,
         weight: numeric && get("weight").value !== "" ? Number(get("weight").value) : null,
         required: numeric || get("required").checked,
+        registrySlot: numeric ? (get("slot").value || null) : null,
       };
     });
   }
@@ -253,7 +258,7 @@
       r = d.item,
       editable = s.role === "teacher" && ["draft", "returned"].includes(r.status),
       actions = [];
-    if (editable) actions.push(["sync", "إضافة التسجيلات الجديدة للقائمة"], ["submit", "إرسال السجل للمشرف"]);
+    if (editable) actions.push(["sync", "إضافة التسجيلات الجديدة للقائمة"], ["submit", "إرسال السجل لمربي الصف"]);
     if (
       s.role === "teacher" &&
       r.status === "locked" &&
@@ -261,11 +266,11 @@
     )
       actions.push(["request-reopen", "طلب إعادة فتح السجل"]);
     if (s.role === "supervisor" && r.status === "submitted")
-      actions.push(["review", "اعتماد المراجعة"], ["return", "إعادة للمعلم"]);
+      actions.push(...(d.homeroomApproval?[["review", "اعتماد المشرف بعد مربي الصف"]]:[]), ["return", "إعادة للمعلم"]);
     if (s.role === "principal" && r.status === "reviewed")
-      actions.push(["approve", "اعتماد السجل"], ["return", "إعادة للمعلم"]);
+      actions.push(...(d.homeroomApproval?[["approve", "اعتماد المدير النهائي"]]:[]), ["return", "إعادة للمعلم"]);
     if (s.role === "principal" && r.status === "approved")
-      actions.push(["publish", "نشر النتائج وقفل السجل"]);
+      actions.push(...(d.homeroomApproval?[["publish", "نشر النتائج وقفل السجل"]]:[]),["return", "إعادة الكشف للتصحيح قبل النشر"]);
     if (
       s.role === "principal" &&
       r.status === "locked" &&
@@ -274,7 +279,7 @@
       actions.push(["approve-reopen", "الموافقة على إعادة الفتح"], ["reject-reopen", "رفض إعادة الفتح"]);
     shell(
       s,
-      `<h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.policyTitle)} · نسخة سياسة ${esc(r.policyVersion)} · ${txt(r.policyStatus)} · ${txt(r.status)}</p><p>العلامة النهائية: ${r.totalMaximum === null ? "وصفي" : esc(r.totalMaximum)} · نسخة السجل ${esc(r.revision)}</p><div class="sql-actions">${actions.map(([a, l]) => btn("book-" + a, l)).join("")}${editable && d.components.some((c) => c.maximumScore !== null) ? btn("import-form", "استيراد من واجب أو اختبار معلن") : ""}</div>${componentTable(d.components)}<h3>طلاب السجل</h3>${d.roster.length ? `<div class="sql-overflow"><table><caption>قائمة الطلاب المثبتة في السجل؛ لا تُحذف تلقائيًا عند النقل</caption><thead><tr><th>الطالب</th><th>التسجيل</th><th>العلامات المدخلة</th><th>التفاصيل</th></tr></thead><tbody>${d.roster.map((x) => `<tr><td>${esc(x.name)}<br>${esc(x.code)}</td><td>${txt(x.enrollmentStatus)}</td><td><bdi dir="ltr">${d.grades.filter((g) => g.enrollmentId === x.id).length} / ${d.components.length}</bdi></td><td>${btn("student", editable ? "إدخال / تعديل العلامات" : "عرض العلامات", `data-enrollment="${esc(x.id)}"`)}${d.publications.length ? btn("result", "النتيجة المنشورة", `data-id="${esc(d.publications[0].id)}" data-enrollment="${esc(x.id)}"`) : ""}</td></tr>`).join("")}</tbody></table></div>` : "<p>لا توجد تسجيلات تتقاطع مع الفصل. أضف التسجيلات أولًا، ثم حدّث قائمة السجل.</p>"}<details><summary>المراجعة وطلبات إعادة الفتح</summary>${d.history.map((x) => `<p>${txt(x.fromStatus)} ← ${txt(x.status)} · ${date(x.at)} · ${esc(x.note || "")}</p>`).join("")}${d.reopenRequests.map((x) => `<p>إعادة فتح: ${txt(x.status)} · ${esc(x.reason)} · ${esc(x.note || "")}</p>`).join("") || "<p>لا توجد طلبات إعادة فتح.</p>"}</details><details><summary>أحدث 100 تعديل على العلامات</summary>${d.changes.map((x) => `<p>${esc(x.studentName)} · ${esc(x.componentName)} · ${x.action === "cleared" ? "مسح القيمة" : esc(x.score ?? x.level ?? "—")} · ${date(x.at)} · ${esc(x.feedback || "")}</p>`).join("") || "<p>لا توجد تعديلات بعد.</p>"}</details>`,
+      `<h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.policyTitle)} · نسخة سياسة ${esc(r.policyVersion)} · ${txt(r.policyStatus)} · ${txt(r.status)}</p><p>العلامة النهائية: ${r.totalMaximum === null ? "وصفي" : esc(r.totalMaximum)} · نسخة السجل ${esc(r.revision)}</p><div class="sql-actions">${actions.map(([a, l]) => btn("book-" + a, l)).join("")}${editable && d.components.some((c) => c.maximumScore !== null) ? btn("import-form", "استيراد من واجب أو اختبار معلن") : ""}</div>${componentTable(d.components)}<p class="gr-homeroom-status">${d.homeroomApproval?`✓ اعتماد مربي الصف: ${esc(d.homeroomApproval.name)} · ${date(d.homeroomApproval.at)}`:r.status==='submitted'?'بانتظار تدقيق واعتماد مربي الصف من سجل الطلاب؛ لا يستطيع المشرف اعتماد الكشف قبله.':'مسار الاعتماد: مربي الصف ← المشرف التربوي ← مدير المدرسة.'}</p><h3>طلاب السجل</h3>${d.roster.length ? `<div class="sql-overflow"><table><caption>قائمة الطلاب المثبتة في السجل؛ لا تُحذف تلقائيًا عند النقل</caption><thead><tr><th>الطالب</th><th>التسجيل</th><th>العلامات المدخلة</th><th>التفاصيل</th></tr></thead><tbody>${d.roster.map((x) => `<tr><td>${esc(x.name)}<br>${esc(x.code)}</td><td>${txt(x.enrollmentStatus)}</td><td><bdi dir="ltr">${d.grades.filter((g) => g.enrollmentId === x.id).length} / ${d.components.length}</bdi></td><td>${btn("student", editable ? "إدخال / تعديل العلامات" : "عرض العلامات", `data-enrollment="${esc(x.id)}"`)}${d.publications.length ? btn("result", "النتيجة المنشورة", `data-id="${esc(d.publications[0].id)}" data-enrollment="${esc(x.id)}"`) : ""}</td></tr>`).join("")}</tbody></table></div>` : "<p>لا توجد تسجيلات تتقاطع مع الفصل. أضف التسجيلات أولًا، ثم حدّث قائمة السجل.</p>"}<details><summary>المراجعة وطلبات إعادة الفتح</summary>${d.history.map((x) => `<p>${txt(x.fromStatus)} ← ${txt(x.status)} · ${date(x.at)} · ${esc(x.note || "")}</p>`).join("")}${d.reopenRequests.map((x) => `<p>إعادة فتح: ${txt(x.status)} · ${esc(x.reason)} · ${esc(x.note || "")}</p>`).join("") || "<p>لا توجد طلبات إعادة فتح.</p>"}</details><details><summary>أحدث 100 تعديل على العلامات</summary>${d.changes.map((x) => `<p>${esc(x.studentName)} · ${esc(x.componentName)} · ${x.action === "cleared" ? "مسح القيمة" : esc(x.score ?? x.level ?? "—")} · ${date(x.at)} · ${esc(x.feedback || "")}</p>`).join("") || "<p>لا توجد تعديلات بعد.</p>"}</details>`,
     );
   }
   function studentEditor(s, en) {
@@ -319,7 +324,7 @@
     s.action = action;
     s.policyAction = policyAction;
     const names = {
-      submit: policyAction ? "إرسال السياسة للمدير" : "إرسال السجل للمشرف",
+      submit: policyAction ? "إرسال السياسة للمدير" : "إرسال السجل لمربي الصف",
       approve: "اعتماد",
       return: "إعادة للتعديل",
       retire: "إيقاف السياسة للسجلات الجديدة",

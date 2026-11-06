@@ -6,6 +6,7 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<awn_mvc.SchoolOperations.HomeroomService>();
 builder.Services.AddScoped<awn_mvc.Files.PrivateFileService>();
 builder.Services.AddScoped<awn_mvc.AccountManagement.AccountAccessService>();
 builder.Services.AddScoped<awn_mvc.Planning.PlanningService>();
