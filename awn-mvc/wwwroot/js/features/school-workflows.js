@@ -1,4 +1,4 @@
-﻿// Live school workflows. No local demo persistence or optimistic success messages.
+// Live school workflows. No local demo persistence or optimistic success messages.
 (() => {
   const states = new WeakMap(),
     active = new Set();
@@ -80,6 +80,7 @@
   async function upload(s, input) {
     const file = input?.files?.[0];
     if (!file) throw Error("اختر ملفًا أولًا.");
+    if(s.role==='teacher'&&s.kind==='leaves'&&s.files.length>=1)throw Error("يسمح بمرفق واحد للطلب. أزل المرفق الحالي قبل إرفاق بديل.");
     const form = new FormData();
     form.append("file", file);
     const result = await AwnHttp.data("/api/files?" + query(s), {
@@ -278,6 +279,11 @@
     const data = await AwnHttp.data(api(s, "leaves") + "&offset=" + s.offset + "&limit=20");
     s.rows = data.records;
     s.total = data.total;
+    if(s.role==='teacher'){
+      shell(s,AwnTeacherLeave.template(s,data,files(s)));
+      AwnTeacherLeave.sync(s.host.querySelector('[data-wf-form="leave-create"]'));
+      return;
+    }
     shell(
       s,
       box(
@@ -535,6 +541,12 @@
   function discard(s) {
     return !s.dirty || confirm("توجد قيم غير محفوظة. هل تريد تركها؟");
   }
+  document.addEventListener("change",e=>{
+    const form=e.target.closest('.tl-form');
+    if(!form)return;
+    const host=form.closest('[data-wf-host]'),s=host&&states.get(host);
+    if(s&&!s.busy){s.dirty=true;if(e.target.matches('[name="requestMode"],[name="startDate"]'))AwnTeacherLeave.sync(form);}
+  });
   document.addEventListener("input", (e) => {
     const host = e.target.closest("[data-wf-host]"),
       s = host && states.get(host);
@@ -884,6 +896,10 @@
         };
       }
       if (kind === "leave-create") {
+        if(s.role==='teacher'){
+          const file=host.querySelector('[data-wf-file]');
+          if(file?.files?.length)await upload(s,file);
+        }
         endpoint = api(s, "leaves");
         body = {
           leaveType: f.leaveType,
@@ -993,7 +1009,7 @@
       if (kind === "visit-decision" && action === "correct") s.editing = data.id;
       if (kind === "leave-create") s.files = [];
       await render(s);
-      message(s, "تم حفظ الإجراء وتحديث البيانات.");
+      message(s, kind==='leave-create'?'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.':"تم حفظ الإجراء وتحديث البيانات.");
     } catch (error) {
       message(
         s,

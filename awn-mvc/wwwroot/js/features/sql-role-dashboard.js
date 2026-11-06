@@ -1,3 +1,4 @@
+import "./teacher-leave.js";
 import "./teacher-employment-profile.js";
 import "./teacher-grade-sheet.js";
 import "./homework-notices.js";
