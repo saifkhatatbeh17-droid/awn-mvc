@@ -95,7 +95,7 @@ async function verify(role, username, isStaff) {
     eq(cat.status, 200, username + " live finance catalog");
     const data = (await cat.json()).data;
     eq(data.canManage, role === "finance_officer", username + " finance prepare separation");
-    eq(data.canApprove, role === "principal", username + " finance approve separation");
+    eq(data.canApprove, role === "finance_officer", username + " finance approve separation");
     eq((await request(fp + "/accounts")).status, 200, username + " live financial accounts");
   }
   if(["teacher","supervisor","student"].includes(role)){

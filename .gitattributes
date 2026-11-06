@@ -1,0 +1,4 @@
+# Preserve the byte checksums of new SQL migrations across Windows and Unix checkouts.
+database/migrations/05[0-9]_*.sql text eol=lf
+database/migrations/0[6-9][0-9]_*.sql text eol=lf
+database/migrations/[1-9][0-9][0-9]_*.sql text eol=lf

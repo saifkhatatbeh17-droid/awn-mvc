@@ -243,12 +243,12 @@ function client() {
   assert(choices.policies.some((x) => x.id === policy.id && x.assignmentId === flow.assignment));
   checks++;
   const book = { id: uuid(), teachingAssignmentId: flow.assignment, policyId: policy.id };
-  async function approveAsHomeroom() {
-    const { item } = await t.data(p + "/books/" + book.id);
+  async function approveAsHomeroom(bookId = book.id) {
+    const { item } = await t.data(p + "/books/" + bookId);
     await expect(
       await t.send(`/api/homeroom/${homeroom}/grades/approve`, {
         termId: term.id,
-        books: [{ id: book.id, revision: item.revision }],
+        books: [{ id: bookId, revision: item.revision }],
         note: "Verified current marks before supervisor review",
       }),
       200,
@@ -593,6 +593,13 @@ function client() {
     [principal, "approve"],
     [principal, "publish"],
   ]) {
+    if (action === "review") {
+      const registry = await t.data(`/api/homeroom/${homeroom}/grades?termId=${term.id}`);
+      const row = registry.rows.find((record) => record.bookId === db.id);
+      assert.equal(row.assessmentMode, "descriptive");
+      assert.deepEqual(JSON.parse(row.descriptiveMarks), [{ name: "مهارة", level: "متقن" }]);
+      await approveAsHomeroom(db.id);
+    }
     dd = await t.data(p + "/books/" + db.id);
     await expect(
       await c.send(p + `/books/${db.id}/decision`, {
@@ -608,6 +615,9 @@ function client() {
   eq(results.total, 1, "Current result spans replacement policy versions");
   eq(results.records[0].score, null, "Descriptive total remains nonnumeric");
   eq(JSON.parse(results.records[0].details).components[0].level, "متقن", "Configured skill level published");
+  const guardianResults = await parent.data(p + "/results?studentId=" + flow.student.id);
+  eq(guardianResults.records[0].id, results.records[0].id, "Guardian sees the same descriptive publication");
+  eq(JSON.parse(guardianResults.records[0].details).components[0].level, "متقن", "Guardian sees the published skill level");
   fs.writeFileSync(
     path.join(awnReportRoot, "artifacts/grading-api-fixture.json"),
     JSON.stringify({

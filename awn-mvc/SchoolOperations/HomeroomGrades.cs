@@ -37,7 +37,17 @@ public sealed partial class HomeroomService
          CASE WHEN b.Status IN('submitted','reviewed','approved','locked') THEN co.finalExam END AS finalExam,co.finalExamMaximum,
          CAST(CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND co.missing=0 AND co.numericCount>0 THEN
           CASE p.RoundingRule WHEN 'nearest' THEN ROUND(co.total,0) WHEN 'floor' THEN FLOOR(co.total) WHEN 'ceiling' THEN CEILING(co.total) ELSE co.total END END AS decimal(9,4)) AS finalScore,
-         CAST(CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND ro.EnrollmentId IS NOT NULL AND co.missing=0 AND co.numericCount>0 AND co.slots=3 THEN 1 ELSE 0 END AS bit) AS complete,
+         p.AssessmentMode AS assessmentMode,
+         CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND p.AssessmentMode='descriptive' THEN (
+          SELECT component.Name AS name,item.DescriptiveLevel AS level
+          FROM assessment.GradingComponent component LEFT JOIN assessment.GradeItem item
+            ON item.SchoolId=component.SchoolId AND item.GradingComponentId=component.GradingComponentId
+            AND item.GradebookId=b.GradebookId AND item.EnrollmentId=ro.EnrollmentId
+          WHERE component.SchoolId=@s AND component.GradingPolicyId=b.GradingPolicyId
+          ORDER BY component.SortOrder,component.Code FOR JSON PATH, INCLUDE_NULL_VALUES
+         ) END AS descriptiveMarks,
+         CAST(CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND ro.EnrollmentId IS NOT NULL AND co.missing=0
+          AND (p.AssessmentMode='descriptive' OR (co.numericCount>0 AND co.slots=3)) THEN 1 ELSE 0 END AS bit) AS complete,
          CAST(CASE WHEN co.slots=3 THEN 1 ELSE 0 END AS bit) AS mapped,
          review.ReviewedAtUtc AS homeroomReviewedAt,review.ReviewedByUserId AS homeroomReviewerId,review.SubmissionRevision AS approvedRevision,
          CASE WHEN review.HomeroomGradeReviewId IS NOT NULL THEN CONCAT(reviewer.GivenName,N' ',reviewer.FamilyName) END AS homeroomReviewerName
@@ -95,7 +105,10 @@ public sealed partial class HomeroomService
             var marks=rows.Where(r=>r["bookId"] is Guid b&&b==book.Id).ToList();
             if(marks.Count==0)throw new OperationProblem(404,"الكشف ليس ضمن مواد شعبة تربية الصف وفصلها.");
             if(marks.Any(r=>(int)r["revision"]! != book.Revision||(string?)r["status"]!="submitted"||r["homeroomReviewedAt"] is not null))throw new OperationProblem(409,"تغير الكشف أو سبق اعتماده؛ حدّث البيانات قبل الاعتماد.");
-            if(marks.Any(r=>!(bool)r["complete"]!))throw new OperationProblem(409,"أكمل علامات جميع الطلاب وحدد الشهر الأول والثاني والمشاركة في سياسة التقييم؛ الفراغ لا يُحتسب صفرًا.");
+            if(marks.Any(r=>!(bool)r["complete"]!))throw new OperationProblem(409,
+                (string?)marks[0]["assessmentMode"]=="descriptive"
+                    ? "أكمل مستويات التقييم الوصفي المطلوبة لجميع الطلاب قبل الاعتماد."
+                    : "أكمل علامات جميع الطلاب وحدد الشهر الأول والثاني والمشاركة في سياسة التقييم؛ الفراغ لا يُحتسب صفرًا.");
             var ps=new (string,SqlDbType,object?)[]{("@s",SqlDbType.UniqueIdentifier,school),("@book",SqlDbType.UniqueIdentifier,book.Id),("@v",SqlDbType.Int,book.Revision),("@h",SqlDbType.UniqueIdentifier,id),("@u",SqlDbType.UniqueIdentifier,a.Id),("@employee",SqlDbType.UniqueIdentifier,marks[0]["employeeId"]),("@subject",SqlDbType.UniqueIdentifier,marks[0]["subjectId"]),("@d",SqlDbType.Date,scope.Today.ToDateTime(TimeOnly.MinValue)),("@note",SqlDbType.NVarChar,x.Note?.Trim()??"تم تدقيق علامات الشعبة واعتمادها من مربي الصف.")};
             // A captured roster may contain students not returned by the current section query.
             var missing=await Read(c,t,"SELECT COUNT(*) AS n FROM assessment.GradebookEnrollment ro JOIN assessment.Gradebook b ON b.SchoolId=ro.SchoolId AND b.GradebookId=ro.GradebookId CROSS JOIN assessment.GradingComponent co LEFT JOIN assessment.GradeItem g ON g.SchoolId=ro.SchoolId AND g.GradebookId=ro.GradebookId AND g.EnrollmentId=ro.EnrollmentId AND g.GradingComponentId=co.GradingComponentId WHERE ro.SchoolId=@s AND ro.GradebookId=@book AND co.GradingPolicyId=b.GradingPolicyId AND(co.IsRequired=1 OR co.MaximumScore IS NOT NULL) AND(g.GradeItemId IS NULL OR(co.MaximumScore IS NOT NULL AND g.Score IS NULL) OR(co.MaximumScore IS NULL AND g.DescriptiveLevel IS NULL));",ct,ps);

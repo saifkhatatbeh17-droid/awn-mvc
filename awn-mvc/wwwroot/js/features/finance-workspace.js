@@ -3,7 +3,7 @@
   const states = new Set(),
     esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
   const label = {
-    pending: "بانتظار المدير",
+    pending: "بانتظار اعتماد المالية",
     approved: "معتمد",
     rejected: "مرفوض",
     discount: "خصم",
@@ -98,7 +98,7 @@
     s.currency = c;
     const ch = (id) => d.charges.find((x) => x.id === id),
       install = (id) => d.installments.find((x) => x.id === id);
-    return `<div data-fin-statement><div class="sql-page-heading"><div><h3 tabindex="-1">${esc(d.account.studentName)}</h3><p>${esc(d.account.studentNumber)} · ${esc(d.account.yearName)} · ${text(d.account.status)}</p>${Number(d.account.siblingsCount) > 0 ? `<p class="sql-muted"><span class="fin-status">👨‍👩‍👧‍👦 له ${d.account.siblingsCount} ${Number(d.account.siblingsCount) === 1 ? 'أخ مسجل' : Number(d.account.siblingsCount) === 2 ? 'أخوان مسجلان' : 'إخوة مسجلين'} بالمدرسة · مؤهل لخصم الأخوة</span></p>` : ''}</div><div class="sql-actions fin-no-print">${button("data-fin-back", s.approvals && s.view === "requests" ? "العودة إلى الطلبات" : "الحسابات")}${button("data-fin-print", "طباعة الكشف")}${button("data-fin-export", "تصدير CSV")}${d.canManage ? button("data-fin-new-charge", "إضافة رسم") : ""}</div></div><div class="sql-kpis">${[
+    return `<div data-fin-statement><div class="sql-page-heading"><div><h3 tabindex="-1">${esc(d.account.studentName)}</h3><p>${esc(d.account.studentNumber)} · ${esc(d.account.yearName)} · ${text(d.account.status)}</p></div><div class="sql-actions fin-no-print">${button("data-fin-back", s.approvals && s.view === "requests" ? "العودة إلى الطلبات" : "الحسابات")}${button("data-fin-print", "طباعة الكشف")}${button("data-fin-export", "تصدير CSV")}${d.canManage ? button("data-fin-new-charge", "إضافة رسم") : ""}</div></div><div class="sql-kpis">${[
       ["صافي الرسوم", "net"],
       ["الخصومات المعتمدة", "discount"],
       ["صافي المسدد", "paid"],
@@ -178,14 +178,13 @@
   }
   function requestsHtml(s, d) {
     if (s.approvals) return principalRequestsHtml(s, d);
-    return `<h3>طلبات الخصومات والإرجاع وإلغاء الرسوم</h3><p class="sql-service-note">المالية تُعدّ الطلب، والمدير يراجعه ويعتمده أو يرفضه. لا يؤثر الطلب المعلّق على الرصيد.</p>${d.records.map((r) => `<article class="sql-card"><div class="sql-page-heading"><h4>${text(r.type)} · ${esc(r.studentName)}</h4><span class="fin-status">${text(r.status)}</span></div><p>${money(r.amount, r.currency)} · أعدّه ${esc(r.requester)}</p><p>${esc(r.reason)}</p>${r.decisionNote ? `<p>ملاحظة القرار: ${esc(r.decisionNote)}</p>` : ""}<div class="sql-actions">${button(`data-fin-account="${esc(r.accountId)}"`, "كشف الطالب")}</div>${d.canApprove && r.status === "pending" && r.requestedBy !== AwnSession.current().id ? form("decision", `<label>القرار<select name="decision" required><option value="">اختر القرار</option><option value="approved">اعتماد وتنفيذ</option><option value="rejected">رفض</option></select></label><label>ملاحظة القرار<textarea name="note" required maxlength="1000"></textarea></label>`, `data-id="${esc(r.id)}" data-revision="${esc(r.revision)}"`) : ""}</article>`).join("") || "<p>لا توجد طلبات مسجلة.</p>"}${page("requests", s.requestOffset, d.records.length, d.records[0]?.total)}`;
+    return `<h3>طلبات الخصومات والإرجاع وإلغاء الرسوم</h3><p class="sql-service-note">يراجع الطلب موظف مالية مخوّل غير مقدّم الطلب. لا يؤثر الطلب المعلّق على الرصيد.</p>${d.records.map((r) => `<article class="sql-card"><div class="sql-page-heading"><h4>${text(r.type)} · ${esc(r.studentName)}</h4><span class="fin-status">${text(r.status)}</span></div><p>${money(r.amount, r.currency)} · أعدّه ${esc(r.requester)}</p><p>${esc(r.reason)}</p>${r.decisionNote ? `<p>ملاحظة القرار: ${esc(r.decisionNote)}</p>` : ""}<div class="sql-actions">${button(`data-fin-account="${esc(r.accountId)}"`, "كشف الطالب")}</div>${d.canApprove && r.status === "pending" && r.isOwnRequest === false ? form("decision", `<label>القرار<select name="decision" required><option value="">اختر القرار</option><option value="approved">اعتماد وتنفيذ</option><option value="rejected">رفض</option></select></label><label>ملاحظة القرار<textarea name="note" required maxlength="1000"></textarea></label>`, `data-id="${esc(r.id)}" data-revision="${esc(r.revision)}"`) : ""}</article>`).join("") || "<p>لا توجد طلبات مسجلة.</p>"}${page("requests", s.requestOffset, d.records.length, d.records[0]?.total)}`;
   }
   function principalRequestsHtml(s, d) {
-    const actorId = AwnSession.current().id;
     const records = d.records;
     const total = records[0]?.total;
     const cards = records.map(r => {
-      const canDecide = d.canApprove && r.status === "pending" && r.requestedBy !== actorId;
+      const canDecide = d.canApprove && r.status === "pending" && r.isOwnRequest === false;
       const date = r.createdAt ? new Date(r.createdAt) : null;
       return `<article class="fin-review-card">
         <header class="fin-review-header">
@@ -283,7 +282,7 @@
     else
       html = form(
         "approval",
-        `<p>${text(data.type)} · ${esc(data.charge.feeName)} · يحتاج اعتماد المدير.</p>${Number(d.account.siblingsCount) > 0 && data.type === "discount" ? `<p class="sql-muted">💡 الطالب له إخوة مسجلون بالمدرسة (${d.account.siblingsCount}). مؤهل لخصم الأخوة المقترح (${Number(d.account.siblingsCount) >= 2 ? '15%' : '10%'}).</p><div class="sql-actions fin-no-print"><button type="button" class="awn-btn awn-btn--secondary" data-fin-sibling-rate="${Number(d.account.siblingsCount) >= 2 ? 0.15 : 0.10}">تطبيق نسبة خصم الأخوة (${Number(d.account.siblingsCount) >= 2 ? '15%' : '10%'})</button></div>` : ''}${amountField(c, data.max)}<label>سبب الطلب<textarea name="reason" required maxlength="1000"></textarea></label>`,
+        `<p>${text(data.type)} · ${esc(data.charge.feeName)} · يحتاج اعتماد موظف مالية آخر.</p>${amountField(c, data.max)}<label>سبب الطلب<textarea name="reason" required maxlength="1000"></textarea></label>`,
         `data-id="${esc(data.charge.id)}" data-type="${data.type}" ${data.payment ? `data-payment="${esc(data.payment.id)}"` : ""}`,
       );
     const node = s.host.querySelector("[data-fin-editor]");
@@ -446,20 +445,6 @@
         s.dirty = false;
         return;
       }
-      if (b.dataset.finSiblingRate) {
-        const rate = Number(b.dataset.finSiblingRate);
-        const editorForm = host.querySelector('[data-fin-form="approval"]');
-        if (editorForm) {
-          const amt = editorForm.querySelector('[name=amount]');
-          const reason = editorForm.querySelector('[name=reason]');
-          const maxVal = Number(amt?.max) || 0;
-          const calc = Math.min(maxVal, Math.round(maxVal * rate * 100) / 100);
-          if (amt) amt.value = calc;
-          if (reason) reason.value = `خصم إخوة بنسبة ${Math.round(rate * 100)}% (الأخ رقم ${(Number(s.statement?.account?.siblingsCount) || 1) + 1})`;
-          s.dirty = true;
-        }
-        return;
-      }
       await act(s, async () => {
         if (b.dataset.finView) {
           s.view = b.dataset.finView;
@@ -584,7 +569,7 @@
           message(
             s,
             kind === "approval"
-              ? "تم حفظ الطلب بانتظار اعتماد المدير؛ لم يتغير الرصيد."
+              ? "تم حفظ الطلب بانتظار اعتماد موظف مالية آخر؛ لم يتغير الرصيد."
               : "تم حفظ العملية وتحديث الكشف من قاعدة البيانات.",
           );
           if (s.approvals && kind === "decision") host.querySelector("[data-fin-message]")?.focus();

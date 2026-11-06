@@ -29,6 +29,12 @@ public sealed record DecisionInput(Guid RequestId, string Revision, string Decis
 
 public sealed class FinanceService(SqlAccountStore accounts)
 {
+    private const string ApprovalPermission = "finance.approve";
+    private const string OwnRequest = """
+        (r.RequestedByUserId=@u OR EXISTS(
+            SELECT 1 FROM security.UserAccount maker JOIN security.UserAccount reviewer ON reviewer.PersonId=maker.PersonId
+            WHERE maker.UserId=r.RequestedByUserId AND reviewer.UserId=@u))
+        """;
     private const string ChargeQuery = """
 SELECT x.ChargeId AS id,x.StudentFeeAccountId AS accountId,x.FeeItemId AS feeItemId,f.Name AS feeName,x.Description AS description,x.Amount AS gross,x.CurrencyCode AS currency,x.DueDate AS dueDate,x.Status AS storedStatus,x.RowVersion AS revision,
 COALESCE(adj.total,0) AS adjustment,CASE WHEN x.Status IN('cancelled','reversed') THEN 0 ELSE x.Amount+COALESCE(adj.total,0) END AS net,
@@ -51,6 +57,8 @@ FROM finance.Installment i OUTER APPLY(SELECT SUM(p.Amount-COALESCE(rv.total,0))
         return rows;
     }
     private static decimal Money(Dictionary<string, object?> row, string key) => Convert.ToDecimal(row[key]);
+    private static async Task<bool> CanApprove(SqlConnection c, SqlTransaction? t, AccountSession actor, CancellationToken ct) =>
+        actor.SqlRole == "finance_officer" && await SqlPermissionGate.AllowsAsync(c, t, actor, ApprovalPermission, ct);
     private static void Currency(string code)
     {
         if (code is not ("JOD" or "USD" or "EUR"))
@@ -85,8 +93,7 @@ FROM finance.Installment i OUTER APPLY(SELECT SUM(p.Amount-COALESCE(rv.total,0))
     private static async Task<Dictionary<string, object?>> Account(SqlConnection c, SqlTransaction? t, AccountSession actor, Guid school, Guid id, DateOnly today, CancellationToken ct, bool write = false)
     {
         var rows = await Rows(c, t, """
-SELECT a.StudentFeeAccountId AS id,a.StudentId AS studentId,a.SchoolYearId AS yearId,a.CurrencyCode AS currency,a.Status AS status,a.RowVersion AS revision,s.StudentNumber AS studentNumber,CONCAT(p.GivenName,N' ',p.FamilyName) AS studentName,y.Name AS yearName,sc.Name AS schoolName,
-COALESCE((SELECT COUNT(DISTINCT sg2.StudentId) FROM people.StudentGuardian sg1 JOIN people.StudentGuardian sg2 ON sg2.GuardianId=sg1.GuardianId AND sg2.StudentId<>sg1.StudentId AND sg2.SchoolId=sg1.SchoolId WHERE sg1.StudentId=a.StudentId AND sg1.SchoolId=a.SchoolId AND sg1.Status='active' AND sg2.Status='active'), 0) AS siblingsCount
+SELECT a.StudentFeeAccountId AS id,a.StudentId AS studentId,a.SchoolYearId AS yearId,a.CurrencyCode AS currency,a.Status AS status,a.RowVersion AS revision,s.StudentNumber AS studentNumber,CONCAT(p.GivenName,N' ',p.FamilyName) AS studentName,y.Name AS yearName,sc.Name AS schoolName
 FROM finance.StudentFeeAccount a JOIN people.StudentProfile s ON s.SchoolId=a.SchoolId AND s.StudentId=a.StudentId JOIN people.Person p ON p.PersonId=s.PersonId JOIN core.SchoolYear y ON y.SchoolId=a.SchoolId AND y.SchoolYearId=a.SchoolYearId JOIN core.School sc ON sc.SchoolId=a.SchoolId
 WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT 1 FROM people.StudentGuardian sg JOIN people.GuardianProfile g ON g.GuardianId=sg.GuardianId JOIN security.UserAccount u ON u.PersonId=g.PersonId WHERE sg.SchoolId=a.SchoolId AND sg.StudentId=a.StudentId AND u.UserId=@u AND sg.Status='active' AND sg.CanViewFinance=1 AND sg.ValidFrom<=@today AND(sg.ValidTo IS NULL OR sg.ValidTo>=@today)))
 """, ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, id), ("@parent", SqlDbType.Bit, actor.Role == "parent"), ("@u", SqlDbType.UniqueIdentifier, actor.Id), ("@today", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)));
@@ -98,6 +105,8 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }
     private async Task<Guid> Write<T>(AccountSession a, Guid school, string permission, string operation, Guid request, T payload, Func<SqlConnection, SqlTransaction, Guid, DateOnly, Task<Guid>> action, CancellationToken ct)
     {
+        if (permission == ApprovalPermission && a.SqlRole != "finance_officer")
+            throw new OperationProblem(403, "اتخاذ القرار لموظف مالية مخوّل فقط.");
         if (request == Guid.Empty)
             throw new OperationProblem(400, "مرجع العملية مطلوب لمنع التكرار.");
         School(a, school);
@@ -149,7 +158,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
             offset,
             limit,
             canManage = await SqlPermissionGate.AllowsAsync(c, null, a, "finance.manage", ct),
-            canApprove = await SqlPermissionGate.AllowsAsync(c, null, a, "finance.approve", ct)
+            canApprove = await CanApprove(c, null, a, ct)
         };
     }
     public async Task<object> ListAccounts(AccountSession a, Guid school, Guid? student, string? search, int offset, int limit, CancellationToken ct)
@@ -192,7 +201,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         var paid = charges.Sum(x => Money(x, "paid"));
         var overdue = installments.Where(x => (string)x["storedStatus"]! != "cancelled" && (DateOnly)x["dueDate"]! < scope.Today).Sum(x => Money(x, "balance"));
         var canManage = await SqlPermissionGate.AllowsAsync(c, t, a, "finance.manage", ct);
-        var canApprove = await SqlPermissionGate.AllowsAsync(c, t, a, "finance.approve", ct);
+        var canApprove = await CanApprove(c, t, a, ct);
         await t.CommitAsync(ct);
         return new
         {
@@ -351,13 +360,26 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, school, "finance.read", ct);
-        var rows = await Rows(c, null, "SELECT r.ApprovalRequestId AS id,r.ChargeId AS chargeId,r.PaymentId AS paymentId,r.RequestType AS type,r.Amount AS amount,r.Reason AS reason,r.Status AS status,r.RequestedByUserId AS requestedBy,r.CreatedAtUtc AS createdAt,r.DecisionNote AS decisionNote,r.DecidedAtUtc AS decidedAt,r.RowVersion AS revision,c.StudentFeeAccountId AS accountId,c.CurrencyCode AS currency,s.StudentNumber AS studentNumber,CONCAT(p.GivenName,N' ',p.FamilyName) AS studentName,u.Username AS requester,COUNT(*) OVER() AS total FROM finance.ApprovalRequest r JOIN finance.Charge c ON c.SchoolId=r.SchoolId AND c.ChargeId=r.ChargeId JOIN finance.StudentFeeAccount a ON a.SchoolId=c.SchoolId AND a.StudentFeeAccountId=c.StudentFeeAccountId JOIN people.StudentProfile s ON s.SchoolId=a.SchoolId AND s.StudentId=a.StudentId JOIN people.Person p ON p.PersonId=s.PersonId JOIN security.UserAccount u ON u.UserId=r.RequestedByUserId WHERE r.SchoolId=@s ORDER BY CASE WHEN r.Status='pending' THEN 0 ELSE 1 END,r.CreatedAtUtc DESC,r.ApprovalRequestId OFFSET @o ROWS FETCH NEXT @l ROWS ONLY;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@o", SqlDbType.Int, offset), ("@l", SqlDbType.Int, limit));
+        var rows = await Rows(c, null, $"""
+            SELECT r.ApprovalRequestId AS id,r.ChargeId AS chargeId,r.PaymentId AS paymentId,r.RequestType AS type,
+                r.Amount AS amount,r.Reason AS reason,r.Status AS status,r.RequestedByUserId AS requestedBy,
+                CONVERT(bit,CASE WHEN {OwnRequest} THEN 1 ELSE 0 END) AS isOwnRequest,
+                r.CreatedAtUtc AS createdAt,r.DecisionNote AS decisionNote,r.DecidedAtUtc AS decidedAt,r.RowVersion AS revision,
+                c.StudentFeeAccountId AS accountId,c.CurrencyCode AS currency,s.StudentNumber AS studentNumber,
+                CONCAT(p.GivenName,N' ',p.FamilyName) AS studentName,u.Username AS requester,COUNT(*) OVER() AS total
+            FROM finance.ApprovalRequest r JOIN finance.Charge c ON c.SchoolId=r.SchoolId AND c.ChargeId=r.ChargeId
+            JOIN finance.StudentFeeAccount a ON a.SchoolId=c.SchoolId AND a.StudentFeeAccountId=c.StudentFeeAccountId
+            JOIN people.StudentProfile s ON s.SchoolId=a.SchoolId AND s.StudentId=a.StudentId
+            JOIN people.Person p ON p.PersonId=s.PersonId JOIN security.UserAccount u ON u.UserId=r.RequestedByUserId
+            WHERE r.SchoolId=@s ORDER BY CASE WHEN r.Status='pending' THEN 0 ELSE 1 END,r.CreatedAtUtc DESC,r.ApprovalRequestId
+            OFFSET @o ROWS FETCH NEXT @l ROWS ONLY;
+            """, ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@o", SqlDbType.Int, offset), ("@l", SqlDbType.Int, limit));
         return new
         {
             records = rows,
             offset,
             limit,
-            canApprove = await SqlPermissionGate.AllowsAsync(c, null, a, "finance.approve", ct)
+            canApprove = await CanApprove(c, null, a, ct)
         };
     }
     public Task<Guid> Request(AccountSession a, Guid school, Guid chargeId, ApprovalInput x, CancellationToken ct) => Write(a, school, "finance.manage", "finance.approval.requested", x.RequestId, new
@@ -396,7 +418,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         else if (amount > Money(ch, "balance"))
             throw new OperationProblem(409, "الخصم يتجاوز الرصيد غير المسدد الحالي.");
     }
-    public Task<Guid> Decide(AccountSession a, Guid school, Guid request, DecisionInput x, CancellationToken ct) => Write(a, school, "finance.approve", "finance.approval.decided", x.RequestId, new
+    public Task<Guid> Decide(AccountSession a, Guid school, Guid request, DecisionInput x, CancellationToken ct) => Write(a, school, ApprovalPermission, "finance.approval.decided", x.RequestId, new
     {
         request,
         input = x
@@ -405,11 +427,16 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         Text(x.Note, 1000, "ملاحظة القرار");
         if (x.Decision is not ("approved" or "rejected"))
             throw new OperationProblem(400, "القرار غير صالح.");
-        var rows = await Rows(c, t, "SELECT ApprovalRequestId AS id,ChargeId AS chargeId,PaymentId AS paymentId,RequestType AS type,Amount AS amount,Reason AS reason,Status AS status,RequestedByUserId AS maker,RowVersion AS revision FROM finance.ApprovalRequest WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s AND ApprovalRequestId=@id;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, request));
+        var rows = await Rows(c, t, $"""
+            SELECT r.ChargeId AS chargeId,r.PaymentId AS paymentId,r.RequestType AS type,r.Amount AS amount,
+                r.Reason AS reason,r.Status AS status,r.RowVersion AS revision,
+                CONVERT(bit,CASE WHEN {OwnRequest} THEN 1 ELSE 0 END) AS isOwnRequest
+            FROM finance.ApprovalRequest r WITH(UPDLOCK,HOLDLOCK) WHERE r.SchoolId=@s AND r.ApprovalRequestId=@id;
+            """, ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@id", SqlDbType.UniqueIdentifier, request));
         if (rows.Count == 0)
             throw new OperationProblem(404, "الطلب غير متاح.");
         var row = rows[0];
-        if ((Guid)row["maker"]! == a.Id)
+        if ((bool)row["isOwnRequest"]!)
             throw new OperationProblem(403, "لا يجوز اعتماد أو رفض طلب أعددته بنفسك.");
         Revision((string)row["revision"]!, x.Revision);
         if ((string)row["status"]! != "pending")
@@ -429,7 +456,9 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         {
             if (type == "refund")
             {
-                await using var cmd = Command(c, t, "EXEC finance.PostApprovedRefund @SchoolId=@s,@RequestId=@id,@ActorUserId=@u;", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, request), ("@u", SqlDbType.UniqueIdentifier, a.Id));
+                await using var cmd = Command(c, t, "EXEC finance.PostApprovedRefund @SchoolId=@s,@RequestId=@id,@ActorUserId=@u,@ActorGrantId=@grant,@SchoolDate=@date;",
+                    ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, request), ("@u", SqlDbType.UniqueIdentifier, a.Id),
+                    ("@grant", SqlDbType.UniqueIdentifier, a.GrantId), ("@date", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)));
                 await cmd.ExecuteNonQueryAsync(ct);
             }
             else

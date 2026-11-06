@@ -9,5 +9,16 @@ const search=host.querySelector('[data-hm-search]');search.value='ليان';sear
 confirmed=false;host.querySelector('[data-hm-approve]').click();await tick();assert.equal(calls.length,0);confirmed=true;fail=true;host.querySelector('[data-hm-note]').value='ملاحظة محفوظة';host.querySelector('[data-hm-approve]').click();await tick();assert.equal(calls.length,1);assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body.books.map(x=>[x.id,x.revision]))),[['b1',7]],'Only complete ready books are approved with exact revisions');assert.equal(host.querySelector('[data-hm-note]').value,'ملاحظة محفوظة');assert(!host.querySelector('[data-hm-approve]').disabled);assert(host.textContent.includes('فشل الحفظ'));
 fail=false;host.querySelector('[data-hm-approve]').click();await tick();assert(host.textContent.includes('تم اعتماد 1 كشوف'));assert(host.querySelector('[data-hm-approve]').disabled);assert(host.textContent.includes('مربي الصف: مربي الصف'));
 const ret=host.querySelector('[data-hm-return="b2"]');ret.click();await tick();assert(host.textContent.includes('اكتب سبب إعادة الكشف'));host.querySelector('[data-hm-note]').value='أكمل علامة الشهر الأول';ret.click();await tick();assert.equal(calls.at(-1).body.bookId,'b2');assert.equal(calls.at(-1).body.note,'أكمل علامة الشهر الأول');assert.equal(calls.at(-1).body.revision,3);
+const descriptiveHost=w.document.createElement('div');
+w.document.body.append(descriptiveHost);
+w.AwnHttp.data=async()=>({termId:'t1',terms:[{id:'t1',name:'الأول'}],rows:[{
+  ...rows()[0], assessmentMode:'descriptive', mapped:false, homeroomReviewedAt:null,
+  descriptiveMarks:JSON.stringify([{name:'<script>القراءة</script>',level:'متقن'}]),
+}]});
+await w.AwnHomeroomMarks.mount(descriptiveHost,{id:'h1',role:'teacher'});
+assert(descriptiveHost.textContent.includes('التقييم الوصفي'));
+assert(descriptiveHost.textContent.includes('<script>القراءة</script>: متقن'));
+assert.equal(descriptiveHost.querySelectorAll('script').length,0);
+assert(!descriptiveHost.querySelector('[data-hm-approve]').disabled);
 console.log('PASS term mark UI: explicit columns and zero/missing states, final emphasis, scoped batch revision, incomplete exclusion, cancellation, failed-save preservation, notification feedback and return note');w.close();})().catch(e=>{console.error(e);process.exitCode=1;});
 

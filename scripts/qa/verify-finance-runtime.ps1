@@ -5,12 +5,21 @@ $state=Get-Content (Join-Path (Get-AwnReportRoot) 'artifacts/academic-qa-context
 $x=Get-Content (Join-Path (Get-AwnReportRoot) 'artifacts/finance-sql-fixture.json') -Raw|ConvertFrom-Json
 if($state.Database -notmatch '^Awn_AcademicQA_\d{8}_\d{6}_[a-f0-9]{6}$'){throw 'Runtime tests require owned QA database'}
 $c=New-Object System.Data.SqlClient.SqlConnection("Server=localhost;Database=$($state.Database);Integrated Security=True;Encrypt=True;TrustServerCertificate=True")
-function Cmd([string]$sql,$transaction){$cmd=$c.CreateCommand();$cmd.CommandText=$sql;$cmd.Transaction=$transaction;$cmd.CommandTimeout=30;foreach($key in @('school','payment','charge','maker','checker')){[void]$cmd.Parameters.AddWithValue('@'+$key,[guid]$x.$key)};[void]$cmd.Parameters.AddWithValue('@id',[guid]::NewGuid());return $cmd}
+function Cmd([string]$sql,$transaction){
+ $cmd=$c.CreateCommand();$cmd.CommandText=$sql;$cmd.Transaction=$transaction;$cmd.CommandTimeout=30
+ foreach($key in @('school','payment','charge','maker','checker','checkerGrant','principal','principalGrant')){[void]$cmd.Parameters.AddWithValue('@'+$key,[guid]$x.$key)}
+ $cmd.Parameters.Add('@schoolDate',[System.Data.SqlDbType]::Date).Value=[datetime]::ParseExact($x.schoolDate,'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+ [void]$cmd.Parameters.AddWithValue('@id',[guid]::NewGuid())
+ return $cmd
+}
 $cases=@(
  @{name='Legacy refund command denied';expected=229;status='approved';body="EXEC finance.ReversePayment @school,@payment,@maker,1,N'QA',N'RUNTIME-QA';"},
  @{name='Direct reversal insert denied';expected=229;status='approved';body="INSERT finance.PaymentReversal(PaymentReversalId,SchoolId,PaymentId,Amount,Reason,ApprovedByUserId)VALUES(@id,@school,@payment,1,N'QA',@checker);"},
- @{name='Pending request cannot post refund';expected=52104;status='pending';body='EXEC finance.PostApprovedRefund @school,@id,@checker;'},
- @{name='Approved refund executes through ownership chain';expected=0;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@checker;'},
+ @{name='Pending request cannot post refund';expected=52104;status='pending';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@checkerGrant,@schoolDate;'},
+ @{name='Principal cannot post a refund';expected=52103;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@principal,@principalGrant,@schoolDate;'},
+ @{name='Checker must use their finance grant';expected=52103;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@principalGrant,@schoolDate;'},
+ @{name='Another account for the same person cannot post refund';expected=52104;status='approved';owner=$true;body='UPDATE security.UserAccount SET PersonId=(SELECT PersonId FROM security.UserAccount WHERE UserId=@maker) WHERE UserId=@checker; EXEC finance.PostApprovedRefund @school,@id,@checker,@checkerGrant,@schoolDate;'},
+ @{name='Approved refund executes through ownership chain';expected=0;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@checkerGrant,@schoolDate;'},
  @{name='Approved history cannot change';expected=52101;status='approved';owner=$true;body="UPDATE finance.ApprovalRequest SET Reason=N'changed' WHERE ApprovalRequestId=@id;"},
  @{name='Decision requires a non-null note';expected=547;status='pending';owner=$true;body="UPDATE finance.ApprovalRequest SET Status='approved',DecidedByUserId=@checker,DecidedAtUtc=SYSUTCDATETIME(),DecisionNote=NULL WHERE ApprovalRequestId=@id;"}
 )

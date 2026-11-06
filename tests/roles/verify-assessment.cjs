@@ -443,8 +443,8 @@ function client() {
   await act(teacher, examId, "release", 409);
   let grading = await teacher.data(p + "/attempts/" + attempt);
   eq(
-    grading.questions.filter((q) => q.type !== "text").map((q) => q.score),
-    [2, 3, 2],
+    Object.fromEntries(grading.questions.filter((q) => q.type !== "text").map((q) => [q.type, q.score])),
+    { single_choice: 2, multiple_choice: 3, numeric: 2 },
     "Automatic choice and numeric scores",
   );
   eq(grading.questions.find((q) => q.type === "text").score, null, "Essay requires manual grade");

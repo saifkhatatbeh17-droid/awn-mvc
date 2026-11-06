@@ -69,6 +69,7 @@ function client() {
   const school = flow.school,
     prefix = "/api/finance/" + school,
     finance = client(),
+    reviewer = client(),
     principal = client(),
     parent = client(),
     hr = client(),
@@ -81,6 +82,20 @@ function client() {
   await hr.login(fixture.users.hr_officer.username);
   await admin.login("awn.admin");
   await stranger.login("parent");
+  const reviewerUsername = "role.qa.finance-reviewer." + uuid().slice(0, 8);
+  const reviewerId = (await expect(await admin.send("/api/admin/users", {
+    name: "Finance QA Reviewer",
+    username: reviewerUsername,
+    role: "finance_officer",
+    scope: "school:" + school,
+  }), 201, "Create independent finance reviewer")).data.user.id;
+  await reviewer.login(reviewerUsername);
+  const reviewerGrant = (await reviewer.data("/api/auth/contexts")).records.find(
+    (r) => r.role === "finance_officer" && r.schoolId === school,
+  ).grantId;
+  const principalGrant = (await principal.data("/api/auth/contexts")).records.find(
+    (r) => r.role === "principal" && r.schoolId === school,
+  ).grantId;
   const hc = await hr.data("/api/auth/contexts");
   await expect(
     await hr.send("/api/auth/contexts", { grantId: hc.records.find((r) => r.role === "hr_officer").grantId }),
@@ -316,11 +331,11 @@ function client() {
       )
     ).data.id;
   }
-  async function decision(id, decision = "approved", actor = principal, requestId = uuid()) {
+  async function decision(id, decision = "approved", actor = reviewer, requestId = uuid()) {
     const r = (await actor.data(prefix + "/approvals")).records.find((r) => r.id === id);
     assert(r);
     checks++;
-    const body = { requestId, revision: r.revision, decision, note: "QA principal decision" };
+    const body = { requestId, revision: r.revision, decision, note: "QA independent finance decision" };
     return { body, response: await actor.send(prefix + "/approvals/" + id + "/decision", body) };
   }
   const discount = await ask("discount", 50);
@@ -330,6 +345,11 @@ function client() {
     "Pending discount has no effect",
   );
   const pending = (await finance.data(prefix + "/approvals")).records.find((r) => r.id === discount);
+  eq(pending.isOwnRequest, true, "Maker sees their own pending request");
+  const reviewerQueue = await reviewer.data(prefix + "/approvals");
+  eq(reviewerQueue.canApprove, true, "Independent finance reviewer can decide");
+  eq(reviewerQueue.records.find((r) => r.id === discount).isOwnRequest, false, "Reviewer sees a request prepared by another employee");
+  eq((await principal.data(prefix + "/approvals")).canApprove, false, "Principal no longer owns financial decisions");
   await expect(
     await finance.send(prefix + "/approvals/" + discount + "/decision", {
       requestId: uuid(),
@@ -338,22 +358,26 @@ function client() {
       note: "Forbidden self approval",
     }),
     403,
-    "Finance cannot approve",
+    "Finance preparer cannot approve their own request",
   );
+  await expect((await decision(discount, "approved", principal)).response, 403, "Principal cannot approve another user's financial request");
+  await expect(await reviewer.send(`/api/finance/${state.OtherSchoolId}/approvals/${discount}/decision`, {
+    requestId: uuid(), revision: pending.revision, decision: "approved", note: "Cross-school decision",
+  }), 404, "Independent reviewer cannot decide outside their school");
   const approved = await decision(discount);
-  await expect(approved.response, 200, "Principal approves discount");
+  await expect(approved.response, 200, "Independent finance reviewer approves discount");
   eq(
     (await parent.data(prefix + "/accounts/" + account)).totals,
     { gross: 1000, net: 950, discount: 50, paid: 800, balance: 150, overdue: 0 },
     "Approved discount reflected to parent",
   );
   await expect(
-    await principal.send(prefix + "/approvals/" + discount + "/decision", approved.body),
+    await reviewer.send(prefix + "/approvals/" + discount + "/decision", approved.body),
     200,
     "Repeat decision safe",
   );
   await expect(
-    await principal.send(prefix + "/approvals/" + discount + "/decision", {
+    await reviewer.send(prefix + "/approvals/" + discount + "/decision", {
       ...approved.body,
       requestId: uuid(),
     }),
@@ -363,7 +387,7 @@ function client() {
   const refund = await ask("refund", 100, pay);
   eq((await finance.data(prefix + "/accounts/" + account)).totals.paid, 800, "Pending refund has no effect");
   const refunded = await decision(refund);
-  await expect(refunded.response, 200, "Principal approves refund");
+  await expect(refunded.response, 200, "Independent finance reviewer approves refund");
   statement = await parent.data(prefix + "/accounts/" + account);
   eq(statement.totals.paid, 700, "Refund deducted from net paid");
   eq(statement.totals.balance, 250, "Refund reopens receivable");
@@ -374,7 +398,7 @@ function client() {
   );
   eq(statement.refunds.length, 1, "One immutable reversal");
   await expect(
-    await principal.send(prefix + "/approvals/" + refund + "/decision", refunded.body),
+    await reviewer.send(prefix + "/approvals/" + refund + "/decision", refunded.body),
     200,
     "Refund retry does not append twice",
   );
@@ -468,7 +492,11 @@ function client() {
     404,
     "Revoked receipt right immediately enforced",
   );
-  fs.writeFileSync(path.join(awnReportRoot, "artifacts/finance-sql-fixture.json"),JSON.stringify({school,payment:pay,charge,maker:fixture.users.finance_officer.id,checker:(await principal.data("/api/auth/me")).user.id}));
+  fs.writeFileSync(path.join(awnReportRoot, "artifacts/finance-sql-fixture.json"), JSON.stringify({
+    school, payment: pay, charge, maker: fixture.users.finance_officer.id,
+    checker: reviewerId, checkerGrant: reviewerGrant, schoolDate: statement.today,
+    principal: (await principal.data("/api/auth/me")).user.id, principalGrant,
+  }));
   const result = {
     verifiedAt: new Date().toISOString(),
     database: state.Database,

@@ -415,7 +415,7 @@ if (require.main === module)
         df.elements.reason.value = "QA UI principal approval";
         df.dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
         await until(
-          () => fin.querySelector("[data-fin-message]")?.textContent.includes("بانتظار اعتماد المدير"),
+          () => fin.querySelector("[data-fin-message]")?.textContent.includes("بانتظار اعتماد موظف مالية آخر"),
           "Financial request prepared in UI",
         );
       } else {

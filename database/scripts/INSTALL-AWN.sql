@@ -4718,14 +4718,12 @@ SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
 
 ALTER TABLE assessment.Exam ADD ExamKind varchar(20) NOT NULL CONSTRAINT DF_Exam_Kind DEFAULT ''quiz'';
-ALTER TABLE assessment.GradeItem ADD SourceExamId uniqueidentifier NULL;
-';
+ALTER TABLE assessment.GradeItem ADD SourceExamId uniqueidentifier NULL;';
  EXEC sys.sp_executesql N'
 ALTER TABLE assessment.Exam ADD CONSTRAINT CK_Exam_Kind CHECK(ExamKind IN(''quiz'',''month1'',''month2'',''final_exam''));
 ALTER TABLE assessment.GradeItem ADD CONSTRAINT FK_GradeItem_SourceExam FOREIGN KEY(SchoolId,SourceExamId) REFERENCES assessment.Exam(SchoolId,ExamId);
-
-';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(42,N''042_teacher_grade_sheet.sql'',0x57b539987be0b806715b758465ad1c561152fa922775cf048dc81e0e40fbf0a8,''executed'');';
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(42,N''042_teacher_grade_sheet.sql'',0x03f45829bcd4261647b9d9365bba7b23e6a8882373c6c2baa63064c947943be5,''executed'');';
  -- BEGIN 043_teacher_communication.sql
  EXEC sys.sp_executesql N'SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
@@ -4755,8 +4753,7 @@ DENY UPDATE,DELETE ON learning.TeacherVisitReceipt TO awn_backend;
  -- BEGIN 044_cover_recorded_absence.sql
  EXEC sys.sp_executesql N'SET XACT_ABORT ON;
 
-ALTER TABLE attendance.CoverAssignment ALTER COLUMN LeaveRequestId uniqueidentifier NULL;
-';
+ALTER TABLE attendance.CoverAssignment ALTER COLUMN LeaveRequestId uniqueidentifier NULL;';
  EXEC sys.sp_executesql N'
 CREATE OR ALTER TRIGGER attendance.TR_CoverAssignment_RecordedAbsence
 ON attendance.CoverAssignment AFTER INSERT, UPDATE AS
@@ -4776,12 +4773,10 @@ BEGIN
                    WHERE ea.SchoolId=ca.SchoolId AND ea.EmployeeId=a.EmployeeId AND ea.WorkDate=ca.CoverDate
                      AND ea.ShiftCode=N''default'' AND ea.StatusCode=''absent''))
     ) THROW 52201,''Coverage requires a recorded absence for the original teacher.'',1;
-END;
-';
+END;';
  EXEC sys.sp_executesql N'
-
-';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(44,N''044_cover_recorded_absence.sql'',0xf7b87a553617abe7012bf808ef73555295aa27701ae90e24beacf86bb14b3950,''executed'');';
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(44,N''044_cover_recorded_absence.sql'',0x86ef22eb2b3a0e277dfa724abd5472cbc1b449c35ed91c6399d4246f4dc118bd,''executed'');';
  -- BEGIN 045_department_export_ownership.sql
  EXEC sys.sp_executesql N'SET XACT_ABORT ON;
 SET NOCOUNT ON;
@@ -4794,7 +4789,7 @@ JOIN security.Role r ON r.RoleId = rp.RoleId
 JOIN security.Permission p ON p.PermissionId = rp.PermissionId
 WHERE r.Code = ''principal'' AND p.Code = ''integrations.read'';
 ';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(45,N''045_department_export_ownership.sql'',0xbbc27cb7cba5f2cc8b9bb601823276a3b5cf7d6e98d55e787c15d0ec3bd41389,''executed'');';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(45,N''045_department_export_ownership.sql'',0xbf4503e0ca58a9e0314b146a343d2dfc93f940e04494f6433b52e6a20ab8b0d7,''executed'');';
  -- BEGIN 046_principal_teaching_load.sql
  EXEC sys.sp_executesql N'SET XACT_ABORT ON;
 SET NOCOUNT ON;
@@ -4808,7 +4803,7 @@ SELECT r.RoleId,p.PermissionId FROM security.Role r CROSS JOIN security.Permissi
 WHERE r.Code=''principal'' AND p.Code=''teaching.manage''
 AND NOT EXISTS(SELECT 1 FROM security.RolePermission x WHERE x.RoleId=r.RoleId AND x.PermissionId=p.PermissionId);
 ';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(46,N''046_principal_teaching_load.sql'',0x00ee68a64261f7de58fd17b4a58f995dba26562d44de6f8fed2af8ed371184fe,''executed'');';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(46,N''046_principal_teaching_load.sql'',0x66e3010b0275e241046f60a8a9611a63b1c452152fb235fd4eea0a67381d02d4,''executed'');';
  -- BEGIN 047_principal_employment_boundary.sql
  EXEC sys.sp_executesql N'SET XACT_ABORT ON;
 SET NOCOUNT ON;
@@ -4820,7 +4815,7 @@ JOIN security.Permission p ON p.PermissionId=rp.PermissionId
 WHERE r.Code=''principal''
 AND p.Code IN(''contracts.read'',''contracts.manage'',''payroll.read'',''payroll.manage'');
 ';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(47,N''047_principal_employment_boundary.sql'',0xfdd83d20ad518f02aad580e2c8c2436d544403f5de177abd0f8fb6b8ca712e4c,''executed'');';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(47,N''047_principal_employment_boundary.sql'',0x84956eb5400df7de49242ee18d15ed558baa0a146fbee3a3d05000746d20474e,''executed'');';
  -- BEGIN 048_school_workload_configuration.sql
  EXEC sys.sp_executesql N'SET XACT_ABORT ON;
 
@@ -4849,7 +4844,7 @@ CREATE TABLE academic.TeacherWeeklyCapacity(
 );
 
 ';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(48,N''048_school_workload_configuration.sql'',0xa15b66b84ee8eb2f133956590004989fcd8c4549dfd70fb5f4d135aec6366af0,''executed'');';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(48,N''048_school_workload_configuration.sql'',0x8e1baf836d035d2a0dcd14817cbc8c161d60acd32f4efcd36716304028f39948,''executed'');';
  -- BEGIN 049_principal_leave_hr_review.sql
  EXEC sys.sp_executesql N'SET XACT_ABORT ON;
 
@@ -4862,7 +4857,117 @@ FROM attendance.LeaveRequest l JOIN people.EmployeeProfile e ON e.EmployeeId=l.E
 WHERE EXISTS(SELECT 1 FROM security.UserAccount u JOIN security.UserRole ur ON ur.UserId=u.UserId JOIN security.Role r ON r.RoleId=ur.RoleId WHERE u.PersonId=e.PersonId AND ur.SchoolId=l.SchoolId AND r.Code=''''principal'''');'');
 
 ';
- EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(49,N''049_principal_leave_hr_review.sql'',0x0d87968a8421e86ec00374de4d7188a8f310f57c6940196a430f270ad7404db6,''executed'');';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(49,N''049_principal_leave_hr_review.sql'',0x57de0161fe5e6c66b27a2cb6c0d89b7f912fbad2cde905473300709e670b64ae,''executed'');';
+ -- BEGIN 050_finance_independent_review.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+DELETE rp
+FROM security.RolePermission rp
+JOIN security.Role r ON r.RoleId=rp.RoleId
+JOIN security.Permission p ON p.PermissionId=rp.PermissionId
+WHERE r.Code=''principal'' AND p.Code=''finance.approve'';
+
+INSERT security.RolePermission(RoleId,PermissionId)
+SELECT r.RoleId,p.PermissionId FROM security.Role r CROSS JOIN security.Permission p
+WHERE r.Code=''finance_officer'' AND p.Code=''finance.approve''
+  AND NOT EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=r.RoleId AND rp.PermissionId=p.PermissionId);
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER PROCEDURE finance.PostApprovedRefund
+    @SchoolId uniqueidentifier,@RequestId uniqueidentifier,@ActorUserId uniqueidentifier,
+    @ActorGrantId uniqueidentifier,@SchoolDate date
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @now datetime2(3)=SYSUTCDATETIME();
+    DECLARE @payment uniqueidentifier,@amount decimal(19,4),@reason nvarchar(1000),@original decimal(19,4),@reversed decimal(19,4);
+
+    IF @@TRANCOUNT=0 THROW 52102,''Refund requires the approval transaction.'',1;
+
+    IF NOT EXISTS(
+        SELECT 1 FROM security.UserRole ur
+        JOIN security.Role r ON r.RoleId=ur.RoleId AND r.Code=''finance_officer''
+        JOIN security.UserAccount u ON u.UserId=ur.UserId
+        JOIN security.Permission p ON p.Code=''finance.approve''
+        WHERE ur.UserId=@ActorUserId AND ur.SchoolId=@SchoolId AND ur.Status=''active''
+          AND ur.UserRoleId=@ActorGrantId
+          AND ur.ValidFrom<=@now AND (ur.ValidTo IS NULL OR ur.ValidTo>@now)
+          AND u.Status=''active'' AND (u.LockedUntilUtc IS NULL OR u.LockedUntilUtc<=@now)
+          AND EXISTS(SELECT 1 FROM security.SchoolMembership m WHERE m.UserId=ur.UserId AND m.SchoolId=ur.SchoolId
+                AND m.MemberType=r.Code AND m.Status=''active'' AND m.ValidFrom<=@SchoolDate AND (m.ValidTo IS NULL OR m.ValidTo>=@SchoolDate))
+          AND (EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=ur.RoleId AND rp.PermissionId=p.PermissionId)
+            OR EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId
+                AND ps.Effect=''allow'' AND ps.ValidFrom<=@now AND (ps.ValidTo IS NULL OR ps.ValidTo>@now)))
+          AND NOT EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId
+                AND ps.Effect=''deny'' AND ps.ValidFrom<=@now AND (ps.ValidTo IS NULL OR ps.ValidTo>@now))
+    ) THROW 52103,''Independent finance approval permission required.'',1;
+
+    SELECT @payment=r.PaymentId,@amount=r.Amount,@reason=r.Reason
+    FROM finance.ApprovalRequest r WITH(UPDLOCK,HOLDLOCK)
+    JOIN security.UserAccount maker ON maker.UserId=r.RequestedByUserId
+    JOIN security.UserAccount reviewer ON reviewer.UserId=r.DecidedByUserId
+    WHERE r.SchoolId=@SchoolId AND r.ApprovalRequestId=@RequestId AND r.RequestType=''refund'' AND r.Status=''approved''
+      AND r.DecidedByUserId=@ActorUserId AND r.RequestedByUserId<>@ActorUserId
+      AND (maker.PersonId IS NULL OR reviewer.PersonId IS NULL OR maker.PersonId<>reviewer.PersonId);
+
+    IF @payment IS NULL THROW 52104,''Approved refund request required.'',1;
+    IF EXISTS(SELECT 1 FROM finance.PaymentReversal WHERE PaymentReversalId=@RequestId) RETURN;
+    SELECT @original=Amount FROM finance.Payment WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@SchoolId AND PaymentId=@payment;
+    SELECT @reversed=COALESCE(SUM(Amount),0) FROM finance.PaymentReversal WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@SchoolId AND PaymentId=@payment;
+    IF @original IS NULL OR @reversed+@amount>@original THROW 52105,''Refund exceeds remaining paid amount.'',1;
+    INSERT finance.PaymentReversal(PaymentReversalId,SchoolId,PaymentId,Amount,Reason,ExternalReference,ApprovedByUserId)
+    VALUES(@RequestId,@SchoolId,@payment,@amount,@reason,CONCAT(N''APPROVAL-'',CONVERT(nvarchar(36),@RequestId)),@ActorUserId);
+    UPDATE finance.Payment SET Status=CASE WHEN @reversed+@amount=@original THEN ''refunded'' ELSE ''partially_refunded'' END WHERE SchoolId=@SchoolId AND PaymentId=@payment;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(50,N''050_finance_independent_review.sql'',0xab9912e3edb3b5ad603c478cb160de2048d4405ef47eef17710c1d5fd55ab5e1,''executed'');';
+ -- BEGIN 051_descriptive_homeroom_review.sql
+ EXEC sys.sp_executesql N'CREATE OR ALTER TRIGGER assessment.TR_HomeroomGradeReview_Scope
+ON assessment.HomeroomGradeReview AFTER INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1 FROM inserted r
+        JOIN assessment.Gradebook b ON b.SchoolId=r.SchoolId AND b.GradebookId=r.GradebookId
+        JOIN academic.TeachingAssignment ta ON ta.SchoolId=b.SchoolId AND ta.TeachingAssignmentId=b.TeachingAssignmentId
+        JOIN academic.HomeroomAssignment h ON h.HomeroomAssignmentId=r.HomeroomAssignmentId
+        JOIN people.EmployeeProfile e ON e.EmployeeId=h.EmployeeId
+        JOIN security.UserAccount u ON u.UserId=r.ReviewedByUserId
+        WHERE b.Status<>''submitted'' OR b.Revision<>r.SubmissionRevision OR h.Status<>''active''
+           OR h.SchoolId<>r.SchoolId OR h.ClassSectionId<>ta.ClassSectionId OR h.SchoolYearId<>ta.SchoolYearId
+           OR e.PersonId<>u.PersonId OR e.EmploymentStatus NOT IN(''active'',''on_leave'')
+           OR security.HasSchoolPermission(r.ReviewedByUserId,r.SchoolId,''homeroom.read'')=0
+    ) THROW 52821,''Approval requires the current homeroom teacher and submitted gradebook revision.'',1;
+
+    IF EXISTS (
+        SELECT 1 FROM inserted r
+        JOIN assessment.Gradebook b ON b.SchoolId=r.SchoolId AND b.GradebookId=r.GradebookId
+        JOIN assessment.GradingPolicy p ON p.SchoolId=b.SchoolId AND p.GradingPolicyId=b.GradingPolicyId
+        WHERE (p.AssessmentMode<>''descriptive'' AND (
+            SELECT COUNT(*) FROM assessment.GradingComponent co
+            WHERE co.SchoolId=b.SchoolId AND co.GradingPolicyId=b.GradingPolicyId
+              AND co.RegistrySlot IN(''month1'',''month2'',''participation'')
+        )<>3)
+        OR NOT EXISTS (
+            SELECT 1 FROM assessment.GradebookEnrollment ro
+            WHERE ro.SchoolId=b.SchoolId AND ro.GradebookId=b.GradebookId
+        )
+        OR EXISTS (
+            SELECT 1 FROM assessment.GradebookEnrollment ro
+            JOIN assessment.GradingComponent co ON co.SchoolId=b.SchoolId AND co.GradingPolicyId=b.GradingPolicyId
+            LEFT JOIN assessment.GradeItem g ON g.SchoolId=ro.SchoolId AND g.GradebookId=ro.GradebookId
+                AND g.EnrollmentId=ro.EnrollmentId AND g.GradingComponentId=co.GradingComponentId
+            WHERE ro.SchoolId=b.SchoolId AND ro.GradebookId=b.GradebookId
+              AND (co.IsRequired=1 OR co.MaximumScore IS NOT NULL)
+              AND (g.GradeItemId IS NULL OR (co.MaximumScore IS NOT NULL AND g.Score IS NULL)
+                   OR (co.MaximumScore IS NULL AND g.DescriptiveLevel IS NULL))
+        )
+    ) THROW 52825,''Homeroom review requires all required marks and monthly classifications for numeric grading.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(51,N''051_descriptive_homeroom_review.sql'',0xc3472c4b085dead87c328a4ac5cdb816b8e0777ef3b78f66f551a72c13a31297,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY
