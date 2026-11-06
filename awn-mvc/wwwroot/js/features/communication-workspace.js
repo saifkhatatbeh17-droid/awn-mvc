@@ -801,9 +801,8 @@
   // =========================================================================
   // 3. Mount Messages & Notifications (المحادثات الداخلية والإشعارات والملاحظات)
   // =========================================================================
-  async function mountMessages(host, { school, role, mode }) {
+  async function mountMessages(host, { school }) {
     if (!host) return;
-    const principal = role === "principal";
     const icon = name => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
     const commBase = `/api/communication/${school}`;
     const notifBase = `/api/integrations/${school}`;
@@ -825,7 +824,7 @@
     let selectionRequest = 0;
     let sending = false;
     const errors = new Set();
-    const canReplace = () => !sending && (!principal || !window.AwnUnsavedDrafts || window.AwnUnsavedDrafts.confirmLeave(host));
+    const canReplace = () => !sending && (!window.AwnUnsavedDrafts || window.AwnUnsavedDrafts.confirmLeave(host));
 
     async function loadPart(key, url, field = "records") {
       try {
@@ -845,7 +844,7 @@
           loadPart("recipients", `${commBase}/recipients`, "recipients"),
           loadPart("notifications", `${notifBase}/notifications`)
         ]);
-        if (principal && !conversations.some(cv => String(cv.id) === String(selectedConvId))) selectedConvId = null;
+        if (!conversations.some(cv => String(cv.id) === String(selectedConvId))) selectedConvId = null;
         if (!selectedConvId && conversations.length > 0) {
           selectedConvId = conversations[0].id;
         }
@@ -869,47 +868,25 @@
     }
 
     function render() {
-      const titleText = mode === "feedback" ? "الملاحظات والرسائل التربوية" : "مركز التواصل والمحادثات والإشعارات";
-      const subtitleText = mode === "feedback"
-        ? "إرسال ومتابعة الملاحظات التربوية والاستفسارات المباشرة مع الكادر التعليمي والإداري."
-        : "التراسل الداخلي المباشر بين أطراف العملية التعليمية ومتابعة الإشعارات الفورية.";
-
       const unreadCount = notifications.filter(n => !n.readAt).length;
       const conversation = conversations.find(cv => String(cv.id) === String(selectedConvId));
-      const composeButton = `<button type="button" class="awn-btn awn-btn--primary" data-toggle-new-conv aria-controls="msg-compose" aria-expanded="false">${principal ? icon("edit_square") + " رسالة جديدة" : "+ رسالة / ملاحظة جديدة"}</button>`;
+      const composeButton = `<button type="button" class="awn-btn awn-btn--primary" data-toggle-new-conv aria-controls="msg-compose" aria-expanded="false">${icon("edit_square")} رسالة جديدة</button>`;
       const sectionButtons = ["conversations", "notifications"].map(tab => {
         const active = tab === activeTab;
         const isInbox = tab === "conversations";
         const count = errors.has(tab) ? "—" : isInbox ? conversations.length : unreadCount;
-        return `<button type="button" class="awn-btn awn-btn--${active ? "primary" : "secondary"}" data-msg-tab="${tab}" aria-pressed="${active}">${principal ? icon(isInbox ? "forum" : "notifications") : ""}
+        return `<button type="button" class="awn-btn awn-btn--${active ? "primary" : "secondary"}" data-msg-tab="${tab}" aria-pressed="${active}">${icon(isInbox ? "forum" : "notifications")}
           ${isInbox ? "المحادثات" : "الإشعارات"} <span class="msg-count">${count}</span>
           ${!isInbox && unreadCount ? '<small class="msg-unread-label">غير مقروء</small>' : ""}</button>`;
       }).join("");
 
       host.innerHTML = `
-        <div class="comm-workspace ${principal ? "principal-messages" : ""}">
-          ${principal ? `<div class="msg-toolbar"><div class="msg-switch" role="group" aria-label="عرض المراسلات">${sectionButtons}</div>${composeButton}</div>` : `
-          <div class="comm-card">
-            <div class="comm-header-row">
-              <div class="comm-title-col">
-                <h2 class="comm-title">${esc(titleText)}</h2>
-                <p class="comm-subtitle">${esc(subtitleText)}</p>
-              </div>
-              <div class="comm-actions-row">
-                <button type="button" class="awn-btn ${activeTab === "conversations" ? "awn-btn--primary" : "awn-btn--secondary"}" data-msg-tab="conversations" aria-pressed="${activeTab === "conversations" ? "true" : "false"}">
-                  المحادثات (<span class="comm-ltr-time">${conversations.length}</span>)
-                </button>
-                <button type="button" class="awn-btn ${activeTab === "notifications" ? "awn-btn--primary" : "awn-btn--secondary"}" data-msg-tab="notifications" aria-pressed="${activeTab === "notifications" ? "true" : "false"}">
-                  الإشعارات ${unreadCount > 0 ? `(<span class="comm-ltr-time">${unreadCount}</span> غير مقروء)` : `(<span class="comm-ltr-time">${notifications.length}</span>)`}
-                </button>
-                ${composeButton}
-              </div>
-            </div>
-          </div>`}
+        <div class="comm-workspace messages-workspace">
+          <div class="msg-toolbar"><div class="msg-switch" role="group" aria-label="عرض المراسلات">${sectionButtons}</div>${composeButton}</div>
 
           <section id="msg-compose" aria-labelledby="msg-compose-title" class="comm-card comm-create-section is-hidden" data-new-conv-card>
-            <h3 id="msg-compose-title">${principal ? "كتابة رسالة جديدة" : "بدء محادثة أو إرسال ملاحظة جديدة"}</h3>
-            ${principal && errors.has("recipients") ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل المستلمين.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : ""}
+            <h3 id="msg-compose-title">كتابة رسالة جديدة</h3>
+            ${errors.has("recipients") ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل المستلمين.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : ""}
             <form class="comm-form" data-form-new-conv>
               <div class="comm-form-grid">
                 <div class="comm-field">
@@ -936,14 +913,11 @@
             </form>
           </section>
 
-          ${principal && errors.has(activeTab) ? '<section class="comm-card msg-empty"><p role="alert">تعذّر تحميل هذا القسم.</p><button type="button" data-msg-retry>إعادة المحاولة</button></section>' : principal && activeTab === "conversations" && !conversations.length ? `
+          ${errors.has(activeTab) ? '<section class="comm-card msg-empty"><p role="alert">تعذّر تحميل هذا القسم.</p><button type="button" data-msg-retry>إعادة المحاولة</button></section>' : activeTab === "conversations" && !conversations.length ? `
             <section class="comm-card msg-empty"><span class="msg-empty-icon">${icon("forum")}</span><h3>لا توجد محادثات بعد</h3><p class="comm-subtitle">اختر «رسالة جديدة» لبدء التواصل مع أحد أعضاء المدرسة.</p></section>` : activeTab === "conversations" ? `
             <div class="comm-chat-layout">
               <div class="comm-card">
                 <h3>قائمة المحادثات</h3>
-                ${conversations.length === 0 ? `
-                  <p class="comm-subtitle">لا توجد محادثات سابقة. اضغط على "+ رسالة / ملاحظة جديدة" للبدء.</p>
-                ` : `
                   <div class="conv-list">
                     ${conversations.map(cv => {
                       const active = String(cv.id) === String(selectedConvId);
@@ -956,15 +930,14 @@
                       `;
                     }).join("")}
                   </div>
-                `}
               </div>
 
               <div class="comm-card chat-box">
                 ${!selectedConvId ? `
                   <p class="comm-subtitle">اختر محادثة من القائمة لعرض الرسائل والرد عليها.</p>
                 ` : `
-                  <h3 tabindex="-1" data-msg-thread-title>${principal ? esc(conversation?.subject || "المحادثة") : "سجل الرسائل"}</h3>
-                  ${principal && messageError ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل الرسائل.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : `
+                  <h3 tabindex="-1" data-msg-thread-title>${esc(conversation?.subject || "المحادثة")}</h3>
+                  ${messageError ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل الرسائل.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : `
                   <div class="chat-messages-container">
                     ${messages.length === 0 ? `<p class="comm-subtitle">لا توجد رسائل في هذه المحادثة بعد.</p>` : messages.map(m => `
                       <div class="chat-bubble ${m.isMine ? "chat-bubble--mine" : "chat-bubble--theirs"}">
@@ -1029,16 +1002,13 @@
       function setCompose(open) {
         newConvCard.classList.toggle("is-hidden", !open);
         toggleNewBtn.setAttribute("aria-expanded", String(open));
-        if (principal) (open ? newConvForm.elements.recipientUserId : toggleNewBtn).focus();
+        (open ? newConvForm.elements.recipientUserId : toggleNewBtn).focus();
       }
       function closeCompose() {
         if (!canReplace()) return;
-        if (principal) {
-          newConvForm.reset();
-          const status = newConvForm.querySelector("[data-new-conv-status]");
-          status.textContent = "";
-          window.AwnUnsavedDrafts?.markClean(newConvForm);
-        }
+        newConvForm.reset();
+        newConvForm.querySelector("[data-new-conv-status]").textContent = "";
+        window.AwnUnsavedDrafts?.markClean(newConvForm);
         setCompose(false);
       }
 
@@ -1059,7 +1029,7 @@
           e.preventDefault();
           if (sending) return;
           const reply = host.querySelector("[data-form-reply]");
-          if (principal && reply && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(reply)) return;
+          if (reply && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(reply)) return;
           const st = newConvForm.querySelector("[data-new-conv-status]");
           const submitBtn = newConvForm.querySelector("[data-submit-btn]");
           if (submitBtn) {
@@ -1084,7 +1054,7 @@
             selectedConvId = res?.id || selectedConvId;
             activeTab = "conversations";
             await loadAll();
-            if (principal) host.querySelector("[data-msg-thread-title]")?.focus();
+            host.querySelector("[data-msg-thread-title]")?.focus();
           } catch (err) {
             st.textContent = "تعذر إرسال الرسالة: " + err.message;
             st.dataset.kind = "error";
@@ -1104,12 +1074,12 @@
           const id = btn.dataset.selectConv;
           const request = ++selectionRequest;
           const result = await AwnHttp.data(`${commBase}/conversations/${id}/messages?limit=50`).catch(() => null);
-          if (request !== selectionRequest || sending || (principal && window.AwnUnsavedDrafts?.hasDirty(host))) return;
+          if (request !== selectionRequest || sending || (window.AwnUnsavedDrafts?.hasDirty(host))) return;
           selectedConvId = id;
           messageError = !result;
           messages = result?.records || [];
           render();
-          if (principal && activeTab === "conversations") {
+          if (activeTab === "conversations") {
             const focus = window.matchMedia?.("(max-width: 740px)").matches
               ? host.querySelector("[data-msg-thread-title]") : host.querySelector('[data-select-conv][aria-pressed="true"]');
             focus?.focus();
@@ -1124,7 +1094,7 @@
           if (sending) return;
           const body = String(new FormData(replyForm).get("body") || "").trim();
           if (!body) return;
-          if (principal && window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(newConvForm)) return;
+          if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(newConvForm)) return;
           sending = true;
           ++selectionRequest;
           const replyBtn = replyForm.querySelector("[data-reply-btn]");
@@ -1162,7 +1132,7 @@
             await AwnHttp.post(`${notifBase}/notifications/${id}/read`, {});
             window.dispatchEvent(new Event('awn:notifications-updated'));
             await loadAll();
-            if (principal) host.querySelector('[data-msg-tab="notifications"]')?.focus({preventScroll:true});
+            host.querySelector('[data-msg-tab="notifications"]')?.focus({preventScroll:true});
           } catch (err) {
             showFeedback(host, "تعذّر تحديث الإشعار: " + err.message, "error");
             btn.disabled = false;

@@ -15,7 +15,7 @@ import "./learning-workspace.js";
 import "./assessment-workspace.js";
 import "./finance-workspace.js?v=principal-finance-review";
 import "./behavior-workspace.js?v=operations-20261102";
-import "./communication-workspace.js?v=principal-messages";
+import "./communication-workspace.js?v=shared-messages";
 import "./payroll-workspace.js?v=operations-20261102";
 import "./transport-workspace.js?v=operations-20261102";
 import "./session-contexts.js?v=operations-20261101";
@@ -463,7 +463,7 @@ async function renderContent(id) {
     if (role === "supervisor") return renderSupervisorReports();
   }
   if (id === "view-communication" || id === "view-feedback")
-    return `<div data-messages-host data-msg-mode="${id === "view-feedback" ? "feedback" : "communication"}"></div>`;
+    return `<div data-messages-host></div>`;
   if(role==="teacher"&&id==="view-supervision")return '<div data-tc-supervision></div>';
   if (id === "view-teacher-profile" || (role === "principal" && id === "view-my-profile")) return '<div data-ep-host></div>';
 
@@ -622,7 +622,7 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     const appointmentsHost=target.querySelector("[data-appointments-host]");
     if(appointmentsHost)await AwnCommunication.mountAppointments(appointmentsHost,{school:user.schoolId,role,student:role==="parent"?selectedChild:null});
     const messagesHost=target.querySelector("[data-messages-host]");
-    if(messagesHost)await AwnCommunication.mountMessages(messagesHost,{school:user.schoolId,role,mode:messagesHost.dataset.msgMode});
+    if(messagesHost)await AwnCommunication.mountMessages(messagesHost,{school:user.schoolId});
     const homeroomHost=target.querySelector("[data-homeroom-host]");
     if(homeroomHost)await AwnHomeroom.mount(homeroomHost,{role});
     const behaviorHost=target.querySelector("[data-behavior-host]");

@@ -647,42 +647,42 @@ textarea.comm-control {
   font-variant-numeric: tabular-nums;
 }
 
-.principal-messages { gap: 1rem; }
-.principal-messages .msg-toolbar, .principal-messages .msg-switch {
+.messages-workspace { gap: 1rem; }
+.messages-workspace .msg-toolbar, .messages-workspace .msg-switch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .45rem;
 }
-.principal-messages .msg-toolbar { justify-content: space-between; gap: .75rem; }
-.principal-messages .msg-switch { padding: .3rem; border: 1px solid #e7dce2; border-radius: .9rem; background: #f8f2f5; }
-.sql-role-dashboard .principal-messages [data-msg-tab] { min-height: 44px; border-color: transparent; }
-.principal-messages .msg-toolbar .material-symbols-outlined { font-size: 1.15rem; }
-.principal-messages .msg-count { padding: .05rem .45rem; border-radius: 1rem; background: #f1e4eb; color: #662342; font-size: .8rem; }
-.principal-messages .msg-unread-label { font-size: .72rem; }
-.principal-messages .msg-empty { display: grid; justify-items: center; gap: .45rem; padding: clamp(1.25rem,5vw,3rem); text-align: center; }
-.principal-messages :is(.msg-empty,.comm-card) h3 { margin: 0 0 .5rem; }
-.principal-messages .msg-empty-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: .85rem; color: #772347; background: #f3e5ed; }
-.sql-role-dashboard .principal-messages [data-form-new-conv] { display: grid; grid-template-columns: minmax(0,1fr); gap: .85rem; }
-.principal-messages .comm-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
-.principal-messages .comm-field { min-width: 0; }
-.principal-messages .comm-control { min-width: 0; }
-.principal-messages textarea.comm-control { min-height: 8rem; }
-.principal-messages .comm-chat-layout { grid-template-columns: minmax(0,1fr) minmax(0,1.8fr); }
-.principal-messages .comm-chat-layout > .comm-card { min-width: 0; }
-.principal-messages .conv-list { max-height: 29rem; overflow-y: auto; padding: .25rem; }
-.sql-role-dashboard .principal-messages .conv-item { display: grid; grid-template-columns: minmax(0,1fr); justify-items: start; gap: .15rem; text-align: start; min-width: 0; }
-.principal-messages :is(.conv-subject,.chat-bubble-body,.notif-body) { overflow-wrap: anywhere; }
-.principal-messages .conv-preview { max-width: 100%; }
-.principal-messages .chat-messages-container { min-height: 8rem; }
-.sql-role-dashboard .principal-messages .chat-reply-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
-.principal-messages .notif-item { gap: .75rem; }
+.messages-workspace .msg-toolbar { justify-content: space-between; gap: .75rem; }
+.messages-workspace .msg-switch { padding: .3rem; border: 1px solid #e7dce2; border-radius: .9rem; background: #f8f2f5; }
+.comm-workspace.messages-workspace [data-msg-tab] { min-height: 44px; border-color: transparent; }
+.messages-workspace .msg-toolbar .material-symbols-outlined { font-size: 1.15rem; }
+.messages-workspace .msg-count { padding: .05rem .45rem; border-radius: 1rem; background: #f1e4eb; color: #662342; font-size: .8rem; }
+.messages-workspace .msg-unread-label { font-size: .72rem; }
+.messages-workspace .msg-empty { display: grid; justify-items: center; gap: .45rem; padding: clamp(1.25rem,5vw,3rem); text-align: center; }
+.messages-workspace :is(.msg-empty,.comm-card) h3 { margin: 0 0 .5rem; }
+.messages-workspace .msg-empty-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: .85rem; color: #772347; background: #f3e5ed; }
+.comm-workspace.messages-workspace [data-form-new-conv] { display: grid; grid-template-columns: minmax(0,1fr); gap: .85rem; }
+.messages-workspace .comm-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.messages-workspace .comm-field { min-width: 0; }
+.messages-workspace .comm-control { min-width: 0; }
+.messages-workspace textarea.comm-control { min-height: 8rem; }
+.messages-workspace .comm-chat-layout { grid-template-columns: minmax(0,1fr) minmax(0,1.8fr); }
+.messages-workspace .comm-chat-layout > .comm-card { min-width: 0; }
+.messages-workspace .conv-list { max-height: 29rem; overflow-y: auto; padding: .25rem; }
+.comm-workspace.messages-workspace .conv-item { display: grid; grid-template-columns: minmax(0,1fr); justify-items: start; gap: .15rem; text-align: start; min-width: 0; }
+.messages-workspace :is(.conv-subject,.chat-bubble-body,.notif-body) { overflow-wrap: anywhere; }
+.messages-workspace .conv-preview { max-width: 100%; }
+.messages-workspace .chat-messages-container { min-height: 8rem; }
+.comm-workspace.messages-workspace .chat-reply-form { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+.messages-workspace .notif-item { gap: .75rem; }
 @media (max-width: 740px) {
-  .principal-messages .comm-chat-layout { grid-template-columns: minmax(0,1fr); }
-  .principal-messages .conv-list { max-height: 13rem; }
+  .messages-workspace .comm-chat-layout { grid-template-columns: minmax(0,1fr); }
+  .messages-workspace .conv-list { max-height: 13rem; }
 }
 @media (max-width: 530px) {
-  .principal-messages .comm-form-grid, .sql-role-dashboard .principal-messages .chat-reply-form { grid-template-columns: minmax(0,1fr); }
+  .messages-workspace .comm-form-grid, .comm-workspace.messages-workspace .chat-reply-form { grid-template-columns: minmax(0,1fr); }
 }
 
 /* Responsive & Reduced Motion */
