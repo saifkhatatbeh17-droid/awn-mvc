@@ -1,3 +1,4 @@
+import "./teacher-communication.js";
 import "./teacher-leave.js";
 import "./teacher-employment-profile.js";
 import "./teacher-grade-sheet.js";
@@ -69,6 +70,9 @@ if(["principal","supervisor"].includes(role)){
 if(["principal","teacher"].includes(role) && !descriptors.has("view-appointments")){
  descriptors.set("view-appointments",{id:"view-appointments",label:"الساعات المكتبية والمواعيد",icon:"event_available"});
 }
+if(role==="teacher"){
+  for(const [id,label] of [["view-circulars","التعاميم والفعاليات"],["view-appointments","لقاءات أولياء الأمور"],["view-supervision","تقييمي الإشرافي"]])if(descriptors.has(id))descriptors.set(id,{...descriptors.get(id),label});
+}
 let view = "",
   generation = 0,
   children = [],
@@ -98,6 +102,8 @@ for (const [id, item] of descriptors) {
     element.hidden = true;
     main.querySelector("[data-sql-panels]").append(element);
   }
+  const existingNav=document.querySelector(`[data-app-sidebar] [data-path="${id}"] .awn-nav-label`);
+  if(existingNav)existingNav.textContent=item.label;
   panel(id).classList.add(role + "-view");
   panel(id).tabIndex = -1;
   panel(id).setAttribute("aria-label", item.label);
@@ -379,6 +385,7 @@ async function renderContent(id) {
   }
   if (id === "view-communication" || id === "view-feedback")
     return `<div data-messages-host data-msg-mode="${id === "view-feedback" ? "feedback" : "communication"}"></div>`;
+  if(role==="teacher"&&id==="view-supervision")return '<div data-tc-supervision></div>';
   if (id === "view-teacher-profile") return '<div data-ep-host></div>';
 
   const operation =
@@ -429,7 +436,7 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
   if (role === "teacher" && id === "view-leave-balances") { id = "view-leave-requests"; updateHash = true; }
   if (role === "teacher" && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
   if (role === "teacher" && ["view-cover-assignments", "view-teaching"].includes(id)) { id = scheduleId; updateHash = true; }
-  const guards = [window.AwnGradeSheet, window.AwnGrading, window.AwnLearning, window.AwnAssessment,
+  const guards = [window.AwnTeacherCommunication, window.AwnGradeSheet, window.AwnGrading, window.AwnLearning, window.AwnAssessment,
     window.AwnSchoolWorkflows, window.AwnFinance, window.AwnUnsavedDrafts].filter(Boolean);
   if (view && guards.some(guard => typeof guard.canLeave === "function" && !guard.canLeave())) {
     if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
@@ -493,6 +500,10 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     if(assessmentHost)await AwnAssessment.mount(assessmentHost,{school:user.schoolId,role});
     const financeHost=target.querySelector("[data-fin-host]");
     if(financeHost)await AwnFinance.mount(financeHost,{school:user.schoolId,student:role==="parent"?selectedChild:null,parent:role==="parent",approvals:role==="principal"});
+    const summaryHost=target.querySelector("[data-tc-summary]");
+    if(summaryHost)await AwnTeacherCommunication.mountSummary(summaryHost,{school:user.schoolId});
+    const supervisionHost=target.querySelector("[data-tc-supervision]");
+    if(supervisionHost)await AwnTeacherCommunication.mountSupervision(supervisionHost,{school:user.schoolId});
     const circularsHost=target.querySelector("[data-circulars-host]");
     if(circularsHost)await AwnCommunication.mountCirculars(circularsHost,{school:user.schoolId,role});
     const appointmentsHost=target.querySelector("[data-appointments-host]");

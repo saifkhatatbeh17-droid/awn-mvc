@@ -106,7 +106,7 @@ public sealed partial class SupervisionService(SqlAccountStore accounts)
         await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
         var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
         var records = new List<object>();
-        await using (var cmd = Command(c, null, "SELECT v.SupervisoryVisitId AS id,r.Title AS rubricTitle,r.VersionNo AS rubricVersion,CONCAT(p.GivenName,N' ',p.FamilyName) AS teacherName,v.ScheduledAtUtc AS scheduledAt,v.DurationMinutes AS durationMinutes,v.Status AS status " + sql + " ORDER BY v.ScheduledAtUtc DESC,v.SupervisoryVisitId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
+        await using (var cmd = Command(c, null, "SELECT v.SupervisoryVisitId AS id,r.Title AS rubricTitle,r.VersionNo AS rubricVersion,CONCAT(p.GivenName,N' ',p.FamilyName) AS teacherName,v.ScheduledAtUtc AS scheduledAt,v.DurationMinutes AS durationMinutes,v.Status AS status,CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM learning.TeacherVisitReceipt receipt WHERE receipt.SchoolId=v.SchoolId AND receipt.SupervisoryVisitId=v.SupervisoryVisitId AND receipt.UserId=@u) THEN 1 ELSE 0 END) AS isRead " + sql + " ORDER BY v.ScheduledAtUtc DESC,v.SupervisoryVisitId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
                 records.Add(Row(r));
@@ -130,6 +130,7 @@ public sealed partial class SupervisionService(SqlAccountStore accounts)
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
                 ratings.Add(Row(r));
+        if(a.Role=="teacher" && (string)visit["status"]! != "completed") {ratings.Clear();visit["recommendations"]=null;}
         return new
         {
             visit,
@@ -191,6 +192,7 @@ public sealed partial class SupervisionService(SqlAccountStore accounts)
         await using (var self = Command(c, t, "SELECT COUNT(*) FROM people.EmployeeProfile e JOIN security.UserAccount u ON u.PersonId=e.PersonId WHERE e.EmployeeId=@e AND u.UserId=@u;", ("@e", SqlDbType.UniqueIdentifier, old["employeeId"]), ("@u", SqlDbType.UniqueIdentifier, a.Id)))
             if (Convert.ToInt32(await self.ExecuteScalarAsync(ct)) > 0)
                 throw new OperationProblem(403, "لا يمكنك تعديل تقييمك الشخصي.");
+        if(x.Action=="complete"&&(DateTime)old["scheduledAt"]!>DateTime.UtcNow)throw new OperationProblem(409,"لم يحن موعد الزيارة بعد؛ لا يمكن إكمال تقييمها مسبقًا.");
         if (x.Action == "correct")
         {
             if (status != "completed")

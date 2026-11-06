@@ -99,6 +99,8 @@ public sealed class CommunicationController(CommunicationService service, ILogge
     public Task<IActionResult> CreateSlot(Guid school, SlotInput input, CancellationToken cancellation) =>
         Execute(a => service.CreateSlot(a, school, input, cancellation), 201);
 
+    [HttpGet("appointments")] public Task<IActionResult> MeetingHistory(Guid school,CancellationToken cancellation) => Execute(a=>service.MeetingHistory(a,school,cancellation));
+
     [HttpPost("appointments")]
     public Task<IActionResult> BookAppointment(Guid school, AppointmentInput input, CancellationToken cancellation) =>
         Execute(a => service.BookAppointment(a, school, input, cancellation), 201);

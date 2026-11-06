@@ -22,7 +22,7 @@ public sealed record CircularInput(
     [Required, StringLength(300)] string Title,
     [Required, StringLength(10000)] string Body,
     [Required] DateOnly ExpiresOn,
-    List<CircularAudienceInput>? Audiences
+    List<CircularAudienceInput>? Audiences, string EventKind = "notice", DateTimeOffset? EventStartsAt = null, DateTimeOffset? EventEndsAt = null, string? EventLocation = null
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -42,7 +42,7 @@ public sealed record AppointmentInput(
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AppointmentDecisionInput(
     [Required, StringLength(20)] string Action, // booked, completed, cancelled, no_show
-    [StringLength(1000)] string? Note
+    [StringLength(1000)] string? Note, string? Revision = null, Guid? ProposedSlotId = null
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -58,7 +58,7 @@ public sealed record MessageInput(
     Guid? AttachmentFileId
 );
 
-public sealed class CommunicationService(SqlAccountStore accounts)
+public sealed partial class CommunicationService(SqlAccountStore accounts)
 {
     private static Guid School(AccountSession a, Guid? requested) => OperationalSchool(a, requested);
     private static async Task<List<Dictionary<string, object?>>> QueryRows(
@@ -156,7 +156,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
         var count = await QueryRows(c, null, $"SELECT COUNT(*) AS n FROM learning.Circular c {filter};", ct, ps.ToArray());
 
         var sql =
-            "SELECT c.CircularId AS id, c.Title AS title, c.Body AS body, c.Status AS status, c.VersionNo AS version, " +
+            "SELECT c.CircularId AS id, c.Title AS title, c.Body AS body,c.EventKind AS eventKind,c.EventStartsAtUtc AS eventStartsAt,c.EventEndsAtUtc AS eventEndsAt,c.EventLocation AS eventLocation, c.Status AS status, c.VersionNo AS version, " +
             "c.PublishedAtUtc AS publishedAt, c.ExpiresOn AS expiresOn, c.CreatedAtUtc AS createdAt, " +
             "u.Username AS createdBy, " +
             "CASE WHEN EXISTS (SELECT 1 FROM learning.CircularAcknowledgement ack WHERE ack.SchoolId = c.SchoolId AND ack.CircularId = c.CircularId AND ack.UserId = @u) THEN 1 ELSE 0 END AS isAcknowledged, " +
@@ -191,7 +191,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
 
         var list = await QueryRows(
             c, null,
-            "SELECT c.CircularId AS id, c.Title AS title, c.Body AS body, c.Status AS status, c.VersionNo AS version, " +
+            "SELECT c.CircularId AS id, c.Title AS title, c.Body AS body,c.EventKind AS eventKind,c.EventStartsAtUtc AS eventStartsAt,c.EventEndsAtUtc AS eventEndsAt,c.EventLocation AS eventLocation, c.Status AS status, c.VersionNo AS version, " +
             "c.PublishedAtUtc AS publishedAt, c.ExpiresOn AS expiresOn, c.CreatedAtUtc AS createdAt, " +
             "c.RowVersion AS revision, u.Username AS createdBy, " +
             "CASE WHEN EXISTS (SELECT 1 FROM learning.CircularAcknowledgement ack WHERE ack.SchoolId = c.SchoolId AND ack.CircularId = c.CircularId AND ack.UserId = @u) THEN 1 ELSE 0 END AS isAcknowledged, " +
@@ -239,6 +239,8 @@ public sealed class CommunicationService(SqlAccountStore accounts)
 
     public async Task<object> SaveCircular(AccountSession a, Guid school, CircularInput x, CancellationToken ct)
     {
+        if(x.EventKind is not ("notice" or "meeting" or "parent_meeting" or "initiative") || x.EventLocation?.Length>250 || x.EventKind!="notice" && (x.EventStartsAt is null || x.EventEndsAt is null || x.EventEndsAt<=x.EventStartsAt || string.IsNullOrWhiteSpace(x.EventLocation)))
+            throw new OperationProblem(400,"حدد نوع الفعالية وموعد بدايتها ونهايتها ومكانها.");
         var schoolId = School(a, school);
         Text(x.Title, 300, "عنوان التعميم");
         Text(x.Body, 10000, "نص التعميم");
@@ -266,6 +268,10 @@ public sealed class CommunicationService(SqlAccountStore accounts)
             throw new OperationProblem(400, "تاريخ انتهاء التعميم يجب ألا يكون في الماضي.");
         }
 
+        if(x.EventKind!="notice"){
+            var localEnd=TimeZoneInfo.ConvertTimeFromUtc(x.EventEndsAt!.Value.UtcDateTime,TimeZoneInfo.FindSystemTimeZoneById(await SchoolZone(c,t,schoolId,ct)));
+            if(DateOnly.FromDateTime(localEnd)>x.ExpiresOn)throw new OperationProblem(400,"يجب ألا تنتهي صلاحية التعميم قبل يوم انتهاء الفعالية.");
+        }
         Guid circularId;
         if (x.Id.HasValue && x.Id.Value != Guid.Empty)
         {
@@ -337,6 +343,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
         }
 
         await Audit(c, t, a, schoolId, scope.Org, "circular.saved", "learning.Circular", circularId, new { x.Title, x.ExpiresOn }, ct);
+        await ExecCommand(c,t,"UPDATE learning.Circular SET EventKind=@kind,EventStartsAtUtc=@start,EventEndsAtUtc=@end,EventLocation=@location WHERE SchoolId=@s AND CircularId=@id;",ct,("@s",SqlDbType.UniqueIdentifier,schoolId),("@id",SqlDbType.UniqueIdentifier,circularId),("@kind",SqlDbType.VarChar,x.EventKind),("@start",SqlDbType.DateTime2,x.EventKind=="notice"?null:x.EventStartsAt?.UtcDateTime),("@end",SqlDbType.DateTime2,x.EventKind=="notice"?null:x.EventEndsAt?.UtcDateTime),("@location",SqlDbType.NVarChar,x.EventKind=="notice"?null:x.EventLocation?.Trim()));
         await t.CommitAsync(ct);
 
         return new { id = circularId };
@@ -451,7 +458,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
             "CONCAT(p.GivenName, N' ', p.FamilyName) AS employeeName, " +
             "CASE WHEN @isParent = 0 OR gUa.UserId = @u THEN apt.AppointmentId ELSE NULL END AS appointmentId, " +
             "CASE WHEN @isParent = 0 OR gUa.UserId = @u THEN apt.Status ELSE NULL END AS appointmentStatus, " +
-            "CASE WHEN @isParent = 0 OR gUa.UserId = @u THEN apt.Reason ELSE NULL END AS appointmentReason, " +
+            "CASE WHEN @isParent = 0 OR gUa.UserId = @u THEN apt.Reason ELSE NULL END AS appointmentReason, CASE WHEN @isParent=0 OR gUa.UserId=@u THEN apt.Revision END AS appointmentRevision, CASE WHEN @isParent=0 OR gUa.UserId=@u THEN apt.DecisionNote END AS decisionNote, " +
             "CASE WHEN @isParent = 0 OR gUa.UserId = @u THEN CONCAT(stP.GivenName, N' ', stP.FamilyName) ELSE NULL END AS studentName, " +
             "CASE WHEN @isParent = 0 OR gUa.UserId = @u THEN CONCAT(gP.GivenName, N' ', gP.FamilyName) ELSE NULL END AS guardianName " +
             "FROM operations.OfficeHourSlot s " +
@@ -489,6 +496,10 @@ public sealed class CommunicationService(SqlAccountStore accounts)
             ps.Add(("@empId", SqlDbType.UniqueIdentifier, employeeId.Value));
         }
 
+        if(a.Role=="parent"){
+            sql+=" AND EXISTS(SELECT 1 FROM academic.TeachingAssignment ta JOIN people.StudentEnrollment se ON se.SchoolId=ta.SchoolId AND se.ClassSectionId=ta.ClassSectionId AND se.SchoolYearId=ta.SchoolYearId JOIN people.StudentGuardian sg ON sg.SchoolId=se.SchoolId AND sg.StudentId=se.StudentId JOIN people.GuardianProfile gp ON gp.GuardianId=sg.GuardianId JOIN security.UserAccount pu ON pu.PersonId=gp.PersonId WHERE ta.SchoolId=s.SchoolId AND ta.EmployeeId=s.EmployeeId AND ta.Status='active' AND se.Status='active' AND sg.Status='active' AND @eligibilityDate BETWEEN se.StartDate AND COALESCE(se.EndDate,'99991231') AND @eligibilityDate BETWEEN sg.ValidFrom AND COALESCE(sg.ValidTo,'99991231') AND pu.UserId=@u)";
+            ps.Add(("@eligibilityDate",SqlDbType.Date,scope.Today.ToDateTime(TimeOnly.MinValue)));
+        }
         sql += " ORDER BY s.StartsAtUtc ASC;";
 
         var records = await QueryRows(c, null, sql, ct, ps.ToArray());
@@ -539,13 +550,13 @@ public sealed class CommunicationService(SqlAccountStore accounts)
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId));
 
-        return new { records, students, employees };
+        return new { records, students, employees,timeZone=await SchoolZone(c,null,schoolId,ct) };
     }
 
     public async Task<object> CreateSlot(AccountSession a, Guid school, SlotInput x, CancellationToken ct)
     {
         var schoolId = School(a, school);
-        if (x.EndsAtUtc <= x.StartsAtUtc)
+        if (x.EndsAtUtc <= x.StartsAtUtc || x.StartsAtUtc <= DateTime.UtcNow || (x.EndsAtUtc-x.StartsAtUtc).TotalHours>8)
         {
             throw new OperationProblem(400, "وقت انتهاء الفترة يجب أن يكون بعد وقت بدئها.");
         }
@@ -565,6 +576,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
             empId = await Employee(c, t, a, schoolId, ct);
         }
 
+        await MeetingAvailable(c,t,schoolId,empId,x.StartsAtUtc,x.EndsAtUtc,ct);
         var slotId = Guid.NewGuid();
 
         await ExecCommand(
@@ -622,7 +634,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
         // Lock slot and verify status is 'open'
         var slotList = await QueryRows(
             c, t,
-            "SELECT OfficeHourSlotId, Status, StartsAtUtc FROM operations.OfficeHourSlot WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND OfficeHourSlotId = @slotId;",
+            "SELECT OfficeHourSlotId, Status, StartsAtUtc,EndsAtUtc,EmployeeId FROM operations.OfficeHourSlot WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND OfficeHourSlotId = @slotId;",
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
             ("@slotId", SqlDbType.UniqueIdentifier, x.OfficeHourSlotId));
@@ -633,11 +645,16 @@ public sealed class CommunicationService(SqlAccountStore accounts)
         }
 
         var slotStatus = (string)slotList[0]["Status"]!;
-        if (slotStatus != "open")
+        if (slotStatus != "open" || (DateTime)slotList[0]["StartsAtUtc"]! <= DateTime.UtcNow)
         {
             throw new OperationProblem(409, "هذا الموعد محجوز بالفعل أو ملغى. اختر موعداً آخر.");
         }
 
+        var teacher=(Guid)slotList[0]["EmployeeId"]!;
+        var eligible=await QueryRows(c,t,"SELECT TOP(1) ta.TeachingAssignmentId FROM academic.TeachingAssignment ta JOIN people.StudentEnrollment en ON en.SchoolId=ta.SchoolId AND en.ClassSectionId=ta.ClassSectionId AND en.SchoolYearId=ta.SchoolYearId JOIN core.AcademicTerm term ON term.TermId=ta.TermId WHERE ta.SchoolId=@s AND ta.EmployeeId=@e AND en.StudentId=@student AND en.Status='active' AND ta.Status='active' AND term.Status IN('active','planned') AND @today BETWEEN en.StartDate AND COALESCE(en.EndDate,'99991231');",ct,("@s",SqlDbType.UniqueIdentifier,schoolId),("@e",SqlDbType.UniqueIdentifier,teacher),("@student",SqlDbType.UniqueIdentifier,x.StudentId),("@today",SqlDbType.Date,scope.Today.ToDateTime(TimeOnly.MinValue)));
+        if(eligible.Count==0)throw new OperationProblem(403,"المعلم غير مسند حاليًا لشعبة الطالب المختار.");
+        await MeetingAvailable(c,t,schoolId,teacher,(DateTime)slotList[0]["StartsAtUtc"]!,(DateTime)slotList[0]["EndsAtUtc"]!,ct);
+        await FamilyAvailable(c,t,schoolId,guardianId,x.StudentId,(DateTime)slotList[0]["StartsAtUtc"]!,(DateTime)slotList[0]["EndsAtUtc"]!,null,ct);
         var aptId = Guid.NewGuid();
 
         // Update slot status to closed (booked)
@@ -652,7 +669,7 @@ public sealed class CommunicationService(SqlAccountStore accounts)
         await ExecCommand(
             c, t,
             "INSERT operations.Appointment (AppointmentId, SchoolId, OfficeHourSlotId, GuardianId, StudentId, Reason, Status) " +
-            "VALUES (@id, @s, @slotId, @gId, @stId, @reason, 'booked');",
+            "VALUES (@id, @s, @slotId, @gId, @stId, @reason, 'requested');",
             ct,
             ("@id", SqlDbType.UniqueIdentifier, aptId),
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
@@ -661,75 +678,11 @@ public sealed class CommunicationService(SqlAccountStore accounts)
             ("@stId", SqlDbType.UniqueIdentifier, x.StudentId),
             ("@reason", SqlDbType.NVarChar, x.Reason.Trim()));
 
-        await Audit(c, t, a, schoolId, scope.Org, "appointment.booked", "operations.Appointment", aptId, new { guardianId, x.StudentId, x.OfficeHourSlotId }, ct);
+        await NotifyAppointment(c,t,schoolId,aptId,true,scope.Today,ct);
+        await Audit(c, t, a, schoolId, scope.Org, "appointment.requested", "operations.Appointment", aptId, new { guardianId, x.StudentId, x.OfficeHourSlotId }, ct);
         await t.CommitAsync(ct);
 
-        return new { id = aptId, status = "booked" };
-    }
-
-    public async Task<object> DecideAppointment(AccountSession a, Guid school, Guid appointmentId, AppointmentDecisionInput x, CancellationToken ct)
-    {
-        var schoolId = School(a, school);
-        if (x.Action is not ("booked" or "completed" or "cancelled" or "no_show"))
-        {
-            throw new OperationProblem(400, "الإجراء المطلوب غير صالح.");
-        }
-
-        await using var c = accounts.Connect();
-        await c.OpenAsync(ct);
-        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var scope = await Scope(c, t, a, schoolId, a.Role == "parent" ? "appointments.request" : "appointments.manage", ct);
-
-        var aptList = await QueryRows(
-            c, t,
-            "SELECT apt.AppointmentId, apt.OfficeHourSlotId, apt.Status, s.StartsAtUtc, apt.GuardianId " +
-            "FROM operations.Appointment apt WITH (UPDLOCK, HOLDLOCK) " +
-            "JOIN operations.OfficeHourSlot s ON s.OfficeHourSlotId = apt.OfficeHourSlotId " +
-            "WHERE apt.SchoolId = @s AND apt.AppointmentId = @id;",
-            ct,
-            ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@id", SqlDbType.UniqueIdentifier, appointmentId));
-
-        if (aptList.Count == 0)
-        {
-            throw new OperationProblem(404, "الموعد غير موجود.");
-        }
-
-        var apt = aptList[0];
-        var slotId = (Guid)apt["OfficeHourSlotId"]!;
-
-        if (a.Role == "parent" && x.Action != "cancelled")
-        {
-            throw new OperationProblem(403, "يحق لولي الأمر إلغاء الموعد فقط.");
-        }
-
-        await ExecCommand(
-            c, t,
-            "UPDATE operations.Appointment SET Status = @st WHERE SchoolId = @s AND AppointmentId = @id;",
-            ct,
-            ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@id", SqlDbType.UniqueIdentifier, appointmentId),
-            ("@st", SqlDbType.VarChar, x.Action));
-
-        if (x.Action == "cancelled")
-        {
-            // If appointment is cancelled, release slot back to available if slot is still in future
-            var startsAt = (DateTime)apt["StartsAtUtc"]!;
-            if (startsAt > DateTime.UtcNow)
-            {
-                await ExecCommand(
-                    c, t,
-                    "UPDATE operations.OfficeHourSlot SET Status = 'open' WHERE SchoolId = @s AND OfficeHourSlotId = @slotId AND Status = 'closed';",
-                    ct,
-                    ("@s", SqlDbType.UniqueIdentifier, schoolId),
-                    ("@slotId", SqlDbType.UniqueIdentifier, slotId));
-            }
-        }
-
-        await Audit(c, t, a, schoolId, scope.Org, "appointment.decided", "operations.Appointment", appointmentId, new { action = x.Action, x.Note }, ct);
-        await t.CommitAsync(ct);
-
-        return new { id = appointmentId, status = x.Action };
+        return new { id = aptId, status = "requested" };
     }
 
     // =========================================================================

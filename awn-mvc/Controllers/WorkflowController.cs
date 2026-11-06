@@ -81,6 +81,7 @@ public sealed class WorkflowController(PlanningService plans, LeaveService leave
             limit
         };
     });
+    [HttpPost("visits/{id:guid}/read")] public Task<IActionResult> ReadVisit(Guid id,[FromQuery] Guid? schoolId,CancellationToken cancellation) => Execute(a=>supervision.ReadVisit(a,schoolId,id,cancellation));
     [HttpGet("supervision-scopes")] public Task<IActionResult> Scopes([FromQuery] Guid? schoolId, CancellationToken cancellation) => Execute(a => supervision.ScopesAsync(a, schoolId, cancellation));
     [HttpPost("supervision-scopes")] public Task<IActionResult> CreateScope([FromQuery] Guid? schoolId, SupervisionScopeInput input, CancellationToken cancellation) => Execute(a => supervision.CreateScopeAsync(a, schoolId, input, cancellation), 201);
     [HttpPost("supervision-scopes/{id:guid}/revoke")] public Task<IActionResult> RevokeScope(Guid id, [FromQuery] Guid? schoolId, RevokeScopeInput input, CancellationToken cancellation) => Execute(a => supervision.RevokeScopeAsync(a, schoolId, id, input, cancellation)); [HttpGet("leave-balances")] public Task<IActionResult> Balances([FromQuery] Guid? schoolId, [FromQuery] int offset = 0, [FromQuery] int limit = 100, [FromQuery] bool ownOnly = false, CancellationToken cancellation = default) => Execute(a => leaves.BalancesAsync(a, schoolId, offset, limit, cancellation, ownOnly));

@@ -68,6 +68,7 @@
   // 1. Mount Circulars (التعاميم المدرسية)
   // =========================================================================
   async function mountCirculars(host, { school, role }) {
+    if(role==="teacher")return AwnTeacherCommunication.mountCirculars(host,{school});
     if (!host) return;
     const base = `/api/communication/${school}`;
     host.innerHTML = `
@@ -131,7 +132,7 @@
           ${canManage ? `
             <div class="comm-card comm-create-section is-hidden" data-create-section>
               <h3>صياغة تعميم مدرسي جديد</h3>
-              <form class="comm-form" data-form-create-circular>
+              <form class="comm-form" data-form-create-circular><div class="comm-form-grid"><label>نوع التعميم<select name="eventKind" class="comm-control"><option value="notice">تعميم عام</option><option value="parent_meeting">اجتماع أولياء الأمور</option><option value="meeting">اجتماع مدرسي</option><option value="initiative">مبادرة / فعالية</option></select></label><label>بداية الفعالية — بتوقيت جهازك<input type="datetime-local" name="eventStartsAt" class="comm-control"></label><label>نهاية الفعالية — بتوقيت جهازك<input type="datetime-local" name="eventEndsAt" class="comm-control"></label><label>المكان<input name="eventLocation" maxlength="250" class="comm-control"></label></div>
                 <div class="comm-form-grid">
                   <div class="comm-field">
                     <label for="circular-title-input">عنوان التعميم <span aria-hidden="true">*</span></label>
@@ -231,6 +232,14 @@
         const createSec = host.querySelector("[data-create-section]");
         const cancelBtn = host.querySelector("[data-action-cancel-create]");
         const form = host.querySelector("[data-form-create-circular]");
+        if(form){
+          const kind=form.querySelector('[name="eventKind"]');
+          const fields=['eventStartsAt','eventEndsAt','eventLocation'].map(name=>form.querySelector('[name="'+name+'"]'));
+          const sync=()=>{const event=kind.value!=='notice';for(const field of fields){field.disabled=!event;field.required=event;}};
+          kind.addEventListener('change',sync);sync();
+          form.querySelector('[name="eventEndsAt"]').addEventListener('change',e=>{const expiry=form.querySelector('[name="expiresOn"]');if(e.target.value.slice(0,10)>expiry.value)expiry.value=e.target.value.slice(0,10);});
+        }
+
 
         if (toggleBtn && createSec) {
           toggleBtn.addEventListener("click", () => {
@@ -288,6 +297,10 @@
               title: String(fd.get("title") || "").trim(),
               body: String(fd.get("body") || "").trim(),
               expiresOn: String(fd.get("expiresOn") || defaultExpiryDate()),
+              eventKind: String(fd.get("eventKind")||"notice"),
+              eventStartsAt: fd.get("eventKind")!=="notice"&&fd.get("eventStartsAt")?new Date(fd.get("eventStartsAt")).toISOString():null,
+              eventEndsAt: fd.get("eventKind")!=="notice"&&fd.get("eventEndsAt")?new Date(fd.get("eventEndsAt")).toISOString():null,
+              eventLocation: fd.get("eventKind")!=="notice"?String(fd.get("eventLocation")||""):null,
               audiences: [
                 {
                   audienceType: String(fd.get("audienceType") || "all_school"),
@@ -384,6 +397,7 @@
   // 2. Mount Appointments & Office Hours (الساعات المكتبية والمواعيد)
   // =========================================================================
   async function mountAppointments(host, { school, role, student }) {
+    if(["teacher","parent"].includes(role))return AwnTeacherCommunication.mountMeetings(host,{school,role,student});
     if (!host) return;
     const base = `/api/communication/${school}`;
     host.innerHTML = `
@@ -626,6 +640,7 @@
           btn.setAttribute("aria-busy", "true");
           try {
             await AwnHttp.post(`${base}/appointments/${aptId}/decision`, {
+              revision: slots.find(slot=>slot.appointmentId===aptId)?.appointmentRevision,
               action: decision,
               note: decision === "completed" ? "تم إتمام الموعد" : "تم إلغاء الموعد"
             });
