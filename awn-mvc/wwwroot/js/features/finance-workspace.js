@@ -98,7 +98,7 @@
     s.currency = c;
     const ch = (id) => d.charges.find((x) => x.id === id),
       install = (id) => d.installments.find((x) => x.id === id);
-    return `<div data-fin-statement><div class="sql-page-heading"><div><h3 tabindex="-1">${esc(d.account.studentName)}</h3><p>${esc(d.account.studentNumber)} · ${esc(d.account.yearName)} · ${text(d.account.status)}</p></div><div class="sql-actions fin-no-print">${button("data-fin-back", s.approvals && s.view === "requests" ? "العودة إلى الطلبات" : "الحسابات")}${button("data-fin-print", "طباعة الكشف")}${button("data-fin-export", "تصدير CSV")}${d.canManage ? button("data-fin-new-charge", "إضافة رسم") : ""}</div></div><div class="sql-kpis">${[
+    return `<div data-fin-statement><div class="sql-page-heading"><div><h3 tabindex="-1">${esc(d.account.studentName)}</h3><p>${esc(d.account.studentNumber)} · ${esc(d.account.yearName)} · ${text(d.account.status)}</p>${Number(d.account.siblingsCount) > 0 ? `<p class="sql-muted"><span class="fin-status">👨‍👩‍👧‍👦 له ${d.account.siblingsCount} ${Number(d.account.siblingsCount) === 1 ? 'أخ مسجل' : Number(d.account.siblingsCount) === 2 ? 'أخوان مسجلان' : 'إخوة مسجلين'} بالمدرسة · مؤهل لخصم الأخوة</span></p>` : ''}</div><div class="sql-actions fin-no-print">${button("data-fin-back", s.approvals && s.view === "requests" ? "العودة إلى الطلبات" : "الحسابات")}${button("data-fin-print", "طباعة الكشف")}${button("data-fin-export", "تصدير CSV")}${d.canManage ? button("data-fin-new-charge", "إضافة رسم") : ""}</div></div><div class="sql-kpis">${[
       ["صافي الرسوم", "net"],
       ["الخصومات المعتمدة", "discount"],
       ["صافي المسدد", "paid"],
@@ -283,7 +283,7 @@
     else
       html = form(
         "approval",
-        `<p>${text(data.type)} · ${esc(data.charge.feeName)} · يحتاج اعتماد المدير.</p>${amountField(c, data.max)}<label>سبب الطلب<textarea name="reason" required maxlength="1000"></textarea></label>`,
+        `<p>${text(data.type)} · ${esc(data.charge.feeName)} · يحتاج اعتماد المدير.</p>${Number(d.account.siblingsCount) > 0 && data.type === "discount" ? `<p class="sql-muted">💡 الطالب له إخوة مسجلون بالمدرسة (${d.account.siblingsCount}). مؤهل لخصم الأخوة المقترح (${Number(d.account.siblingsCount) >= 2 ? '15%' : '10%'}).</p><div class="sql-actions fin-no-print"><button type="button" class="awn-btn awn-btn--secondary" data-fin-sibling-rate="${Number(d.account.siblingsCount) >= 2 ? 0.15 : 0.10}">تطبيق نسبة خصم الأخوة (${Number(d.account.siblingsCount) >= 2 ? '15%' : '10%'})</button></div>` : ''}${amountField(c, data.max)}<label>سبب الطلب<textarea name="reason" required maxlength="1000"></textarea></label>`,
         `data-id="${esc(data.charge.id)}" data-type="${data.type}" ${data.payment ? `data-payment="${esc(data.payment.id)}"` : ""}`,
       );
     const node = s.host.querySelector("[data-fin-editor]");
@@ -444,6 +444,20 @@
               : charge.balance,
         });
         s.dirty = false;
+        return;
+      }
+      if (b.dataset.finSiblingRate) {
+        const rate = Number(b.dataset.finSiblingRate);
+        const editorForm = host.querySelector('[data-fin-form="approval"]');
+        if (editorForm) {
+          const amt = editorForm.querySelector('[name=amount]');
+          const reason = editorForm.querySelector('[name=reason]');
+          const maxVal = Number(amt?.max) || 0;
+          const calc = Math.min(maxVal, Math.round(maxVal * rate * 100) / 100);
+          if (amt) amt.value = calc;
+          if (reason) reason.value = `خصم إخوة بنسبة ${Math.round(rate * 100)}% (الأخ رقم ${(Number(s.statement?.account?.siblingsCount) || 1) + 1})`;
+          s.dirty = true;
+        }
         return;
       }
       await act(s, async () => {

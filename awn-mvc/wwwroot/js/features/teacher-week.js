@@ -11,7 +11,7 @@
   const byCell=new Map();
   for(const r of records){const key=r.dayOfWeek+'|'+r.periodId;if(!byCell.has(key))byCell.set(key,[]);byCell.get(key).push(r);}
   const dateLabel=v=>new Intl.DateTimeFormat('ar-JO-u-ca-gregory-nu-latn',{timeZone:'UTC',day:'numeric',month:'long'}).format(new Date(v+'T12:00:00Z'));
-  const cover=r=>`<article class="tw-lesson tw-cover-lesson"><strong>حصة إشغال</strong><dl><div><dt>الصف</dt><dd>${esc(r.gradeName)}</dd></div><div><dt>الشعبة</dt><dd>${esc(r.className)}</dd></div><div><dt>القاعة</dt><dd>${esc(r.roomName||'لم تُحدد')}</dd></div></dl><time datetime="${esc(r.date)}">${esc(dateLabel(r.date))}</time></article>`;
+  const cover=r=>`<article class="tw-lesson tw-cover-lesson"><strong>حصة إشغال${r.originalTeacherName?` · بديل عن ${esc(r.originalTeacherName)}`:''}</strong><dl>${r.subjectName?`<div><dt>المبحث</dt><dd>${esc(r.subjectName)}</dd></div>`:''}<div><dt>الصف</dt><dd>${esc(r.gradeName)}</dd></div><div><dt>الشعبة</dt><dd>${esc(r.className)}</dd></div><div><dt>القاعة</dt><dd>${esc(r.roomName||'لم تُحدد')}</dd></div></dl><time datetime="${esc(r.date)}">${esc(dateLabel(r.date))}</time></article>`;
   const extraCount=day=>covers.filter(r=>r.dayOfWeek===day).length;
   const cell=(day,period)=>{const regular=(byCell.get(day+'|'+period)||[]).map(lesson).join('');const assigned=covers.filter(r=>r.dayOfWeek===day&&r.periodId===period).map(cover).join('');return regular+assigned;};
   const lesson=r=>`<article class="tw-lesson"><span class="tw-label">الشعبة</span><strong>${esc(r.className)}</strong>${subjects.length>1?`<p class="tw-subject-detail">${esc(r.subjectName)}</p>`:''}<dl><div><dt>القاعة</dt><dd>${esc(r.roomName||'لم تُحدد')}</dd></div></dl></article>`;

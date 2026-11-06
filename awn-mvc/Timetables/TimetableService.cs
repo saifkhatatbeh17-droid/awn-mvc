@@ -387,13 +387,18 @@ public sealed partial class TimetableService(SqlAccountStore accounts)
                 while (await r.ReadAsync(ct)) records.Add(Row(r));
             await using (var cmd = Cmd(c, null, """
                 SELECT ca.CoverAssignmentId AS id,ca.CoverDate AS date,l.DayOfWeek AS dayOfWeek,l.PeriodId AS periodId,
-                    p.StartTime AS startTime,p.EndTime AS endTime,g.Name AS gradeName,cl.Name AS className,ro.Name AS roomName
+                    p.StartTime AS startTime,p.EndTime AS endTime,g.Name AS gradeName,cl.Name AS className,ro.Name AS roomName,
+                    COALESCE(NULLIF(origP.PreferredName,N''),CONCAT(origP.GivenName,N' ',origP.FamilyName)) AS originalTeacherName,
+                    su.Name AS subjectName
                 FROM attendance.CoverAssignment ca
                 JOIN people.EmployeeProfile substitute ON substitute.SchoolId=ca.SchoolId AND substitute.EmployeeId=ca.SubstituteEmployeeId
                 JOIN security.UserAccount u ON u.PersonId=substitute.PersonId
                 LEFT JOIN attendance.LeaveRequest leaveRequest ON leaveRequest.SchoolId=ca.SchoolId AND leaveRequest.LeaveRequestId=ca.LeaveRequestId
                 JOIN academic.TimetableLesson l ON l.SchoolId=ca.SchoolId AND l.TimetableLessonId=ca.TimetableLessonId
                 JOIN academic.TeachingAssignment a ON a.SchoolId=l.SchoolId AND a.TeachingAssignmentId=l.TeachingAssignmentId
+                JOIN academic.Subject su ON su.SchoolId=a.SchoolId AND su.SubjectId=a.SubjectId
+                JOIN people.EmployeeProfile orig ON orig.SchoolId=a.SchoolId AND orig.EmployeeId=a.EmployeeId
+                JOIN people.Person origP ON origP.PersonId=orig.PersonId
                 JOIN academic.ClassSection cl ON cl.SchoolId=a.SchoolId AND cl.ClassSectionId=a.ClassSectionId
                 JOIN academic.GradeLevel g ON g.SchoolId=cl.SchoolId AND g.GradeLevelId=cl.GradeLevelId
                 JOIN academic.PeriodDefinition p ON p.SchoolId=l.SchoolId AND p.PeriodId=l.PeriodId
@@ -530,7 +535,7 @@ public sealed partial class TimetableService(SqlAccountStore accounts)
                     className = l["className"],
                     teacherName = hasCover ? cover.Name : l["teacherName"],
                     isCover = hasCover,
-                    originalTeacherName = a.Role == "principal" ? l["teacherName"] : null,
+                    originalTeacherName = (a.Role == "principal" || (a.Role == "teacher" && hasCover)) ? l["teacherName"] : null,
                     employeeId = a.Role == "principal" ? l["employeeId"] : null,
                     subjectId = a.Role == "principal" ? l["subjectId"] : null,
                     classId = a.Role == "principal" ? l["classId"] : null,
