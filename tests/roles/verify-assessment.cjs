@@ -376,7 +376,7 @@ function client() {
       {
         revision: detail.attempt.revision,
         submit: false,
-        answers: [{ examQuestionId: questions[0].questionId, answer: ["A", "B"] }],
+        answers: [{ examQuestionId: questions.find((q) => q.type === "single_choice").questionId, answer: ["A", "B"] }],
       },
       "PUT",
     ),

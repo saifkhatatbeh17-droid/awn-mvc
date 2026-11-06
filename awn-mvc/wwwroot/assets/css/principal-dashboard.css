@@ -159,7 +159,6 @@
 .pd-approval-row :is(h2,h3) { margin:0; font-size:1rem; }
 .pd-approval-row p { margin:6px 0 0; font-size:.8rem; color:var(--pd-muted); }
 .pd-approval-row button { background:var(--pd-wine); color:#fff; border-color:var(--pd-wine); font-weight:700; }
-[data-sql-role="principal"] .gr-workspace > nav button[data-kind="policies"],
 [data-sql-role="principal"] .gr-workspace > nav button[data-kind="results"] { display:none; }
 @media(max-width:600px){ .pd-approval-row { flex-wrap:wrap; gap:12px; } .pd-approval-row > div { flex-basis:100%; } .pd-approval-row button { margin-inline-start:auto; } }
 /* Principal circular and appointment composers share a full-width form grid. */

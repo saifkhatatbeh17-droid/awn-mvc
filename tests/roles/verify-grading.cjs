@@ -132,6 +132,11 @@ function client() {
   const term = options.terms.find((x) => x.yearId === flow.year && x.name === "Role flow term");
   assert(term, "Flow term");
   checks += 3;
+  const homeroom = (await expect(
+    await principal.send("/api/homeroom", { classSectionId: flow.section, employeeId: flow.teacher.id }),
+    200,
+    "Principal assigns a homeroom teacher for the flow class",
+  )).data.id;
   const policy = {
     id: uuid(),
     yearId: flow.year,
@@ -146,15 +151,17 @@ function client() {
     totalMaximum: 100,
     levels: [],
     components: [
-      { code: "WORK", name: "Coursework", maximumScore: 20, weight: 40, required: true },
-      { code: "FINAL", name: "Final", maximumScore: 30, weight: 60, required: true },
+      { code: "WORK", name: "Month 1", maximumScore: 20, weight: 20, required: true, registrySlot: "month1" },
+      { code: "MONTH2", name: "Month 2", maximumScore: 10, weight: 10, required: true, registrySlot: "month2" },
+      { code: "PART", name: "Participation", maximumScore: 10, weight: 10, required: true, registrySlot: "participation" },
+      { code: "FINAL", name: "Final", maximumScore: 30, weight: 60, required: true, registrySlot: "final_exam" },
     ],
     revision: null,
   };
   await expect(
     await setup.send(p + "/policies", {
       ...policy,
-      components: [{ ...policy.components[0], weight: 39 }, policy.components[1]],
+      components: [{ ...policy.components[0], weight: 19 }, ...policy.components.slice(1)],
     }),
     400,
     "Weights must total 100",
@@ -236,6 +243,18 @@ function client() {
   assert(choices.policies.some((x) => x.id === policy.id && x.assignmentId === flow.assignment));
   checks++;
   const book = { id: uuid(), teachingAssignmentId: flow.assignment, policyId: policy.id };
+  async function approveAsHomeroom() {
+    const { item } = await t.data(p + "/books/" + book.id);
+    await expect(
+      await t.send(`/api/homeroom/${homeroom}/grades/approve`, {
+        termId: term.id,
+        books: [{ id: book.id, revision: item.revision }],
+        note: "Verified current marks before supervisor review",
+      }),
+      200,
+      "Homeroom teacher approves the current revision",
+    );
+  }
   await expect(await other.send(p + "/books", book), 404, "Other teacher cannot create book");
   await expect(await t.send(p + "/books", book), 201, "Teacher creates book and captures roster");
   let bd = await t.data(p + "/books/" + book.id);
@@ -244,6 +263,13 @@ function client() {
   const en = bd.roster[0].id,
     a = pd.components.find((x) => x.code === "WORK").id,
     b = pd.components.find((x) => x.code === "FINAL").id;
+  const otherTermMarks = (score) => ["MONTH2", "PART"].map((code) => ({
+    enrollmentId: en,
+    componentId: pd.components.find((component) => component.code === code).id,
+    score,
+    level: null,
+    feedback: null,
+  }));
   await expect(await s.request(p + "/books/" + book.id), 403, "Student cannot read unpublished book");
   await expect(await other.request(p + "/books/" + book.id), 404, "Other teacher cannot read book");
   await expect(
@@ -334,7 +360,7 @@ function client() {
       p + `/books/${book.id}/marks`,
       {
         revision: bd.item.revision,
-        cells: [{ enrollmentId: en, componentId: b, score: 27, level: null, feedback: "Published feedback" }],
+        cells: [{ enrollmentId: en, componentId: b, score: 27, level: null, feedback: "Published feedback" }, ...otherTermMarks(9)],
       },
       "PUT",
     ),
@@ -359,6 +385,8 @@ function client() {
     "Returned edits hidden until resubmission",
   );
   await act(t, "submit");
+  await act(supervisor, "review", 409);
+  await approveAsHomeroom();
   await act(supervisor, "review");
   await act(principal, "approve");
   eq((await s.data(p + "/results")).total, 0, "Approval alone does not announce results");
@@ -368,7 +396,7 @@ function client() {
   eq(results.records[0].score, 90, "Weighted score calculated by SQL");
   const pub = results.records[0].id;
   const view = await s.data(p + `/results/${pub}/${en}`);
-  assert(JSON.parse(view.item.details).components.length === 2);
+  assert(JSON.parse(view.item.details).components.length === 4);
   checks++;
   eq(
     (await parent.data(p + "/results?studentId=" + flow.student.id)).records[0].score,
@@ -440,6 +468,7 @@ function client() {
         cells: [
           { enrollmentId: en, componentId: a, score: 20, level: null, feedback: "Corrected A" },
           { enrollmentId: en, componentId: b, score: 30, level: null, feedback: "Corrected B" },
+          ...otherTermMarks(10),
         ],
       },
       "PUT",
@@ -453,6 +482,8 @@ function client() {
     "Previous sealed publication remains until replacement",
   );
   await act(t, "submit");
+  await act(supervisor, "review", 409);
+  await approveAsHomeroom();
   await act(supervisor, "review");
   await act(principal, "approve");
   await act(principal, "publish");
@@ -468,6 +499,7 @@ function client() {
     409,
     "Cannot issue stale publication certificate",
   );
+  console.log("PASS numeric grades: teacher, homeroom, supervisor, principal, student and guardian; correction and certificate verified");
   // Descriptive policy uses configured levels; it never converts skills to numeric zero.
   pd = await principal.data(p + "/policies/" + policy.id);
   await expect(

@@ -97,7 +97,7 @@
     s.preview = null;
     if (s.role === "principal" && kind === "books") {
       const rows = [...d.records].sort((a,b) => Number(b.status === "reviewed") - Number(a.status === "reviewed"));
-      shell(s, `<div class="pd-approval-list"><p>افتح كشف العلامات لمراجعته، ثم اعتمده من داخل الكشف بعد اكتمال تدقيق المشرف.</p>${rows.map(r => `<article class="pd-approval-row"><div><h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.termName || r.policyTitle || "")}</p></div><span class="pd-status" data-status="${r.status === "reviewed" ? "submitted" : esc(r.status)}">${r.status === "reviewed" ? "بانتظار اعتمادك" : txt(r.status)}</span>${btn("book", r.status === "reviewed" ? "مراجعة واعتماد" : "عرض الكشف", `data-id="${esc(r.id)}"`)}</article>`).join("") || '<p class="pd-empty">لا توجد كشوف علامات متاحة.</p>'}${d.total > 20 ? page(s,d) : ""}</div>`);
+      shell(s, `${notifications}<div class="pd-approval-list"><p>افتح كشف العلامات لمراجعته، ثم اعتمده من داخل الكشف بعد اكتمال تدقيق المشرف.</p>${rows.map(r => `<article class="pd-approval-row"><div><h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.termName || r.policyTitle || "")}</p></div><span class="pd-status" data-status="${r.status === "reviewed" ? "submitted" : esc(r.status)}">${r.status === "reviewed" ? "بانتظار اعتمادك" : txt(r.status)}</span>${btn("book", r.status === "reviewed" ? "مراجعة واعتماد" : "عرض الكشف", `data-id="${esc(r.id)}"`)}</article>`).join("") || '<p class="pd-empty">لا توجد كشوف علامات متاحة.</p>'}${d.total > 20 ? page(s,d) : ""}</div>`);
       return;
     }
     shell(
