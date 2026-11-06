@@ -395,7 +395,7 @@ public sealed class TimetableService(SqlAccountStore accounts)
                 FROM attendance.CoverAssignment ca
                 JOIN people.EmployeeProfile substitute ON substitute.SchoolId=ca.SchoolId AND substitute.EmployeeId=ca.SubstituteEmployeeId
                 JOIN security.UserAccount u ON u.PersonId=substitute.PersonId
-                JOIN attendance.LeaveRequest leaveRequest ON leaveRequest.SchoolId=ca.SchoolId AND leaveRequest.LeaveRequestId=ca.LeaveRequestId
+                LEFT JOIN attendance.LeaveRequest leaveRequest ON leaveRequest.SchoolId=ca.SchoolId AND leaveRequest.LeaveRequestId=ca.LeaveRequestId
                 JOIN academic.TimetableLesson l ON l.SchoolId=ca.SchoolId AND l.TimetableLessonId=ca.TimetableLessonId
                 JOIN academic.TeachingAssignment a ON a.SchoolId=l.SchoolId AND a.TeachingAssignmentId=l.TeachingAssignmentId
                 JOIN academic.ClassSection cl ON cl.SchoolId=a.SchoolId AND cl.ClassSectionId=a.ClassSectionId
@@ -404,7 +404,7 @@ public sealed class TimetableService(SqlAccountStore accounts)
                 JOIN core.AcademicTerm t ON t.SchoolId=l.SchoolId AND t.TermId=l.TermId
                 LEFT JOIN academic.Room ro ON ro.SchoolId=l.SchoolId AND ro.RoomId=l.RoomId
                 WHERE ca.SchoolId=@school AND u.UserId=@actor AND l.TermId=@term AND ca.Status='active'
-                    AND leaveRequest.Status='approved' AND a.Status='active' AND l.Status='active' AND p.Status='active'
+                    AND (ca.LeaveRequestId IS NULL OR leaveRequest.Status='approved') AND a.Status='active' AND l.Status='active' AND p.Status='active'
                     AND l.DayOfWeek IN(7,1,2,3,4) AND ca.CoverDate BETWEEN @weekFrom AND @weekTo
                     AND ca.CoverDate BETWEEN t.StartDate AND t.EndDate
                     AND ca.CoverDate BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,t.EndDate)
@@ -439,12 +439,12 @@ public sealed class TimetableService(SqlAccountStore accounts)
         var to = from.AddDays(days - 1);
         const string select = """
    SELECT l.TimetableLessonId AS id,l.DayOfWeek AS dayOfWeek,l.EffectiveFrom AS effectiveFrom,l.EffectiveTo AS effectiveTo,
-    q.StartTime AS startTime,q.EndTime AS endTime,su.Name AS subjectName,cl.Name AS className,cl.ClassSectionId AS classId,em.EmployeeId AS employeeId,
-    COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS teacherName,ro.Name AS roomName,y.Name AS yearName,t.Name AS termName,t.StartDate AS termStart,t.EndDate AS termEnd
+    q.StartTime AS startTime,q.EndTime AS endTime,su.SubjectId AS subjectId,su.Name AS subjectName,cl.Name AS className,cl.ClassSectionId AS classId,em.EmployeeId AS employeeId,
+    COALESCE(NULLIF(p.PreferredName,N''),CONCAT(p.GivenName,N' ',p.FamilyName)) AS teacherName,ro.Name AS roomName,building.Name AS buildingName,y.Name AS yearName,t.Name AS termName,t.StartDate AS termStart,t.EndDate AS termEnd
    FROM academic.TimetableLesson l JOIN academic.TeachingAssignment a ON a.TeachingAssignmentId=l.TeachingAssignmentId
    JOIN academic.PeriodDefinition q ON q.PeriodId=l.PeriodId JOIN academic.ClassSection cl ON cl.ClassSectionId=a.ClassSectionId
    JOIN academic.Subject su ON su.SubjectId=a.SubjectId JOIN people.EmployeeProfile em ON em.EmployeeId=a.EmployeeId JOIN people.Person p ON p.PersonId=em.PersonId
-   JOIN core.SchoolYear y ON y.SchoolYearId=l.SchoolYearId JOIN core.AcademicTerm t ON t.TermId=l.TermId LEFT JOIN academic.Room ro ON ro.RoomId=l.RoomId
+   JOIN core.SchoolYear y ON y.SchoolYearId=l.SchoolYearId JOIN core.AcademicTerm t ON t.TermId=l.TermId LEFT JOIN academic.Room ro ON ro.RoomId=l.RoomId LEFT JOIN academic.Building building ON building.BuildingId=ro.BuildingId AND building.SchoolId=l.SchoolId
    WHERE l.SchoolId=@school AND l.Status='active' AND a.Status='active' AND l.EffectiveFrom<=@to AND COALESCE(l.EffectiveTo,t.EndDate)>=@from AND t.StartDate<=@to AND t.EndDate>=@from
    """;
         var member = " AND EXISTS(SELECT 1 FROM security.SchoolMembership m WHERE m.UserId=@actor AND m.SchoolId=@school AND m.MemberType=@role AND m.Status='active' AND m.ValidFrom<=@today AND(m.ValidTo IS NULL OR m.ValidTo>=@today))";
@@ -483,6 +483,25 @@ public sealed class TimetableService(SqlAccountStore accounts)
         await using (var cr = await coverQuery.ExecuteReaderAsync(ct))
             while (await cr.ReadAsync(ct))
                 coverage[(cr.GetGuid(0), DateOnly.FromDateTime(cr.GetDateTime(1)))] = (cr.GetGuid(2), cr.GetString(3));
+        var absences = new HashSet<(Guid Employee, DateOnly Date)>();
+        var leaves = new Dictionary<Guid, List<(Guid Id, DateOnly Start, DateOnly End, TimeSpan? From, TimeSpan? To)>>();
+        if (a.Role == "principal")
+        {
+            await using (var query = Cmd(c, null, "SELECT EmployeeId,WorkDate FROM attendance.EmployeeAttendance WHERE SchoolId=@school AND WorkDate BETWEEN @from AND @to AND ShiftCode=N'default' AND StatusCode='absent';", ps))
+            await using (var reader = await query.ExecuteReaderAsync(ct))
+                while (await reader.ReadAsync(ct))
+                    absences.Add((reader.GetGuid(0), DateOnly.FromDateTime(reader.GetDateTime(1))));
+            await using (var query = Cmd(c, null, "SELECT EmployeeId,LeaveRequestId,StartDate,EndDate,StartTimeLocal,EndTimeLocal FROM attendance.LeaveRequest WHERE SchoolId=@school AND Status='approved' AND StartDate<=@to AND EndDate>=@from ORDER BY LeaveRequestId;", ps))
+            await using (var reader = await query.ExecuteReaderAsync(ct))
+                while (await reader.ReadAsync(ct))
+                {
+                    var employee = reader.GetGuid(0);
+                    if (!leaves.TryGetValue(employee, out var entries))
+                        leaves[employee] = entries = [];
+                    entries.Add((reader.GetGuid(1), DateOnly.FromDateTime(reader.GetDateTime(2)), DateOnly.FromDateTime(reader.GetDateTime(3)),
+                        reader.IsDBNull(4) ? null : reader.GetTimeSpan(4), reader.IsDBNull(5) ? null : reader.GetTimeSpan(5)));
+                }
+        }
         var events = new List<object>();
         for (var day = from; day <= to; day = day.AddDays(1))
             foreach (var l in lessons)
@@ -494,6 +513,17 @@ public sealed class TimetableService(SqlAccountStore accounts)
                 var hasCover = coverage.TryGetValue(((Guid)l["id"]!, day), out var cover);
                 if (a.Role == "teacher" && (Guid)l["employeeId"]! != employeeId && (!hasCover || cover.Substitute != employeeId))
                     continue;
+                var originalEmployee = (Guid)l["employeeId"]!;
+                Guid? leaveId = null;
+                if (leaves.TryGetValue(originalEmployee, out var entries))
+                {
+                    var startTime = TimeSpan.Parse((string)l["startTime"]!);
+                    var endTime = TimeSpan.Parse((string)l["endTime"]!);
+                    leaveId = entries.Where(entry => day >= entry.Start && day <= entry.End &&
+                        (entry.From is null || entry.From < endTime && startTime < entry.To))
+                        .Select(entry => (Guid?)entry.Id).FirstOrDefault();
+                }
+                var absent = absences.Contains((originalEmployee, day));
                 events.Add(new
                 {
                     id = l["id"],
@@ -504,7 +534,14 @@ public sealed class TimetableService(SqlAccountStore accounts)
                     className = l["className"],
                     teacherName = hasCover ? cover.Name : l["teacherName"],
                     isCover = hasCover,
+                    originalTeacherName = a.Role == "principal" ? l["teacherName"] : null,
+                    employeeId = a.Role == "principal" ? l["employeeId"] : null,
+                    subjectId = a.Role == "principal" ? l["subjectId"] : null,
+                    classId = a.Role == "principal" ? l["classId"] : null,
+                    absenceStatus = absent ? "absent" : leaveId.HasValue ? "leave" : null,
+                    leaveId,
                     roomName = l["roomName"],
+                    buildingName = l["buildingName"],
                     yearName = l["yearName"],
                     termName = l["termName"]
                 });

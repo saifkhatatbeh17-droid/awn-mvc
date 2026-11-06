@@ -4752,6 +4752,36 @@ GRANT SELECT,INSERT ON learning.TeacherVisitReceipt TO awn_backend;
 DENY UPDATE,DELETE ON learning.TeacherVisitReceipt TO awn_backend;
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(43,N''043_teacher_communication.sql'',0xc6962e920cad51087937331abcfc3228d1ceee7b0a858d01daae6d95fe459a39,''executed'');';
+ -- BEGIN 044_cover_recorded_absence.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+ALTER TABLE attendance.CoverAssignment ALTER COLUMN LeaveRequestId uniqueidentifier NULL;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER attendance.TR_CoverAssignment_RecordedAbsence
+ON attendance.CoverAssignment AFTER INSERT, UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted ca
+        JOIN academic.TimetableLesson l ON l.SchoolId=ca.SchoolId AND l.TimetableLessonId=ca.TimetableLessonId
+        JOIN academic.TeachingAssignment a ON a.SchoolId=l.SchoolId AND a.TeachingAssignmentId=l.TeachingAssignmentId
+        JOIN core.AcademicTerm term ON term.TermId=l.TermId
+        WHERE ca.Status=''active'' AND ca.LeaveRequestId IS NULL
+          AND (a.EmployeeId=ca.SubstituteEmployeeId OR l.Status<>''active'' OR a.Status<>''active''
+               OR ca.CoverDate NOT BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,term.EndDate)
+               OR ca.CoverDate NOT BETWEEN term.StartDate AND term.EndDate
+               OR ((DATEDIFF(day,CONVERT(date,''19000101''),ca.CoverDate)%7+7)%7+1)<>l.DayOfWeek
+               OR NOT EXISTS (SELECT 1 FROM attendance.EmployeeAttendance ea WITH(UPDLOCK,HOLDLOCK)
+                   WHERE ea.SchoolId=ca.SchoolId AND ea.EmployeeId=a.EmployeeId AND ea.WorkDate=ca.CoverDate
+                     AND ea.ShiftCode=N''default'' AND ea.StatusCode=''absent''))
+    ) THROW 52201,''Coverage requires a recorded absence for the original teacher.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(44,N''044_cover_recorded_absence.sql'',0xf7b87a553617abe7012bf808ef73555295aa27701ae90e24beacf86bb14b3950,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

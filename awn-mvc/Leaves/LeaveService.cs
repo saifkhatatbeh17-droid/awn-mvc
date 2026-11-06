@@ -13,7 +13,7 @@ public sealed record LeaveInput([Required] string LeaveType, DateOnly StartDate,
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record LeaveDecisionInput([Required] string Action, [Required] string Revision, [Required, StringLength(1000)] string Note, decimal? DaysUsed = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CoverInput(Guid LeaveId, Guid LessonId, Guid SubstituteId, DateOnly Date, [Required, StringLength(1000)] string Note);
+public sealed record CoverInput(Guid? LeaveId, Guid LessonId, Guid SubstituteId, DateOnly Date, [Required, StringLength(1000)] string Note);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CoverDecisionInput([Required, StringLength(1000)] string Note);
 public sealed partial class LeaveService(SqlAccountStore accounts)
@@ -139,11 +139,11 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
             status = x.Action
         };
     }
-    private static async Task<Dictionary<string, object?>> CoverLesson(SqlConnection c, SqlTransaction? t, Guid school, Guid leave, Guid lesson, DateOnly date, CancellationToken ct)
+    private static async Task<Dictionary<string, object?>> CoverLesson(SqlConnection c, SqlTransaction? t, Guid school, Guid? leave, Guid lesson, DateOnly date, CancellationToken ct)
     {
-        await using var cmd = Command(c, t, "SELECT a.EmployeeId AS employeeId,p.StartTime AS startTime,p.EndTime AS endTime,l.DayOfWeek AS dayOfWeek FROM attendance.LeaveRequest r JOIN academic.TeachingAssignment a ON a.EmployeeId=r.EmployeeId AND a.SchoolId=r.SchoolId JOIN academic.TimetableLesson l ON l.TeachingAssignmentId=a.TeachingAssignmentId JOIN academic.PeriodDefinition p ON p.PeriodId=l.PeriodId JOIN core.AcademicTerm term ON term.TermId=l.TermId WHERE r.SchoolId=@s AND r.LeaveRequestId=@r AND r.Status='approved' AND l.TimetableLessonId=@l AND l.Status='active' AND a.Status='active' AND @d BETWEEN r.StartDate AND r.EndDate AND @d BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,term.EndDate) AND @d BETWEEN term.StartDate AND term.EndDate AND l.DayOfWeek=@day AND(r.StartTimeLocal IS NULL OR(r.StartTimeLocal<p.EndTime AND p.StartTime<r.EndTimeLocal));", ("@s", SqlDbType.UniqueIdentifier, school), ("@r", SqlDbType.UniqueIdentifier, leave), ("@l", SqlDbType.UniqueIdentifier, lesson), ("@d", SqlDbType.Date, date.ToDateTime(TimeOnly.MinValue)), ("@day", SqlDbType.TinyInt, ((int)date.DayOfWeek + 6) % 7 + 1));
+        await using var cmd = Command(c, t, "SELECT a.EmployeeId AS employeeId,p.StartTime AS startTime,p.EndTime AS endTime,l.DayOfWeek AS dayOfWeek FROM academic.TeachingAssignment a JOIN academic.TimetableLesson l ON l.TeachingAssignmentId=a.TeachingAssignmentId JOIN academic.PeriodDefinition p ON p.PeriodId=l.PeriodId JOIN core.AcademicTerm term ON term.TermId=l.TermId WHERE a.SchoolId=@s AND l.TimetableLessonId=@l AND l.Status='active' AND a.Status='active' AND @d BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,term.EndDate) AND @d BETWEEN term.StartDate AND term.EndDate AND l.DayOfWeek=@day AND ((@r IS NULL AND EXISTS(SELECT 1 FROM attendance.EmployeeAttendance ea WHERE ea.SchoolId=a.SchoolId AND ea.EmployeeId=a.EmployeeId AND ea.WorkDate=@d AND ea.ShiftCode=N'default' AND ea.StatusCode='absent')) OR EXISTS(SELECT 1 FROM attendance.LeaveRequest r WHERE r.SchoolId=a.SchoolId AND r.EmployeeId=a.EmployeeId AND r.LeaveRequestId=@r AND r.Status='approved' AND @d BETWEEN r.StartDate AND r.EndDate AND(r.StartTimeLocal IS NULL OR(r.StartTimeLocal<p.EndTime AND p.StartTime<r.EndTimeLocal))));", ("@s", SqlDbType.UniqueIdentifier, school), ("@r", SqlDbType.UniqueIdentifier, leave), ("@l", SqlDbType.UniqueIdentifier, lesson), ("@d", SqlDbType.Date, date.ToDateTime(TimeOnly.MinValue)), ("@day", SqlDbType.TinyInt, ((int)date.DayOfWeek + 6) % 7 + 1));
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? Row(reader) : throw new OperationProblem(409, "الحصة لا تقع ضمن إجازة الموظف المعتمدة في هذا التاريخ والوقت.");
+        return await reader.ReadAsync(ct) ? Row(reader) : throw new OperationProblem(409, "لا يوجد غياب مسجل أو إجازة معتمدة تغطي هذه الحصة.");
     }
     private static async Task<List<object>> Candidates(SqlConnection c, SqlTransaction? t, Guid school, Dictionary<string, object?> lesson, DateOnly date, CancellationToken ct)
     {
@@ -151,7 +151,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@e", SqlDbType.UniqueIdentifier, lesson["employeeId"]), ("@d", SqlDbType.Date, date.ToDateTime(TimeOnly.MinValue)), ("@day", SqlDbType.TinyInt, lesson["dayOfWeek"]), ("@start", SqlDbType.Time, TimeOnly.Parse((string)lesson["startTime"]!).ToTimeSpan()), ("@end", SqlDbType.Time, TimeOnly.Parse((string)lesson["endTime"]!).ToTimeSpan()) };
         const string query = """
    SELECT e.EmployeeId AS id,CONCAT(p.GivenName,N' ',p.FamilyName) AS name,
-   CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM attendance.LeaveRequest r WHERE r.SchoolId=@s AND r.EmployeeId=e.EmployeeId AND r.Status='approved' AND @d BETWEEN r.StartDate AND r.EndDate AND(r.StartTimeLocal IS NULL OR(r.StartTimeLocal<@end AND @start<r.EndTimeLocal))) THEN 1 ELSE 0 END) AS onLeave,
+   CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM attendance.LeaveRequest r WHERE r.SchoolId=@s AND r.EmployeeId=e.EmployeeId AND r.Status='approved' AND @d BETWEEN r.StartDate AND r.EndDate AND(r.StartTimeLocal IS NULL OR(r.StartTimeLocal<@end AND @start<r.EndTimeLocal))) OR EXISTS(SELECT 1 FROM attendance.EmployeeAttendance ea WHERE ea.SchoolId=@s AND ea.EmployeeId=e.EmployeeId AND ea.WorkDate=@d AND ea.ShiftCode=N'default' AND ea.StatusCode='absent') THEN 1 ELSE 0 END) AS onLeave,
    CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM academic.TimetableLesson l JOIN academic.TeachingAssignment a ON a.TeachingAssignmentId=l.TeachingAssignmentId JOIN academic.PeriodDefinition pd ON pd.PeriodId=l.PeriodId WHERE l.SchoolId=@s AND a.EmployeeId=e.EmployeeId AND l.Status='active' AND a.Status='active' AND l.DayOfWeek=@day AND @d BETWEEN l.EffectiveFrom AND COALESCE(l.EffectiveTo,'99991231') AND pd.StartTime<@end AND @start<pd.EndTime) THEN 1 ELSE 0 END) AS hasLesson,
    CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM attendance.CoverAssignment ca JOIN academic.TimetableLesson l ON l.TimetableLessonId=ca.TimetableLessonId JOIN academic.PeriodDefinition pd ON pd.PeriodId=l.PeriodId WHERE ca.SchoolId=@s AND ca.SubstituteEmployeeId=e.EmployeeId AND ca.CoverDate=@d AND ca.Status='active' AND pd.StartTime<@end AND @start<pd.EndTime) THEN 1 ELSE 0 END) AS hasCover
    FROM people.EmployeeProfile e JOIN people.Person p ON p.PersonId=e.PersonId WHERE e.SchoolId=@s AND e.EmploymentStatus='active' AND e.EmployeeId<>@e
@@ -164,7 +164,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
             records.Add(Row(r));
         return records;
     }
-    public async Task<object> CandidatesAsync(AccountSession a, Guid? requested, Guid leave, Guid lesson, DateOnly date, CancellationToken ct)
+    public async Task<object> CandidatesAsync(AccountSession a, Guid? requested, Guid? leave, Guid lesson, DateOnly date, CancellationToken ct)
     {
         var school = School(a, requested);
         await using var c = accounts.Connect();
@@ -217,7 +217,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         if (candidate is null)
             throw new OperationProblem(400, "المعلم البديل غير متاح.");
         if ((bool)candidate["onLeave"]!)
-            throw new OperationProblem(409, "للمعلم البديل إجازة معتمدة متعارضة.");
+            throw new OperationProblem(409, "المعلم البديل غائب أو لديه إجازة متعارضة.");
         if ((bool)candidate["hasLesson"]!)
             throw new OperationProblem(409, "للمعلم البديل حصة متعارضة.");
         if ((bool)candidate["hasCover"]!)
@@ -225,6 +225,23 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         var id = Guid.NewGuid();
         await using (var cmd = Command(c, t, "INSERT attendance.CoverAssignment(CoverAssignmentId,SchoolId,LeaveRequestId,TimetableLessonId,SubstituteEmployeeId,CoverDate,Reason,AssignedByUserId) VALUES(@id,@s,@leave,@lesson,@sub,@d,@note,@u);", ("@id", SqlDbType.UniqueIdentifier, id), ("@s", SqlDbType.UniqueIdentifier, school), ("@leave", SqlDbType.UniqueIdentifier, x.LeaveId), ("@lesson", SqlDbType.UniqueIdentifier, x.LessonId), ("@sub", SqlDbType.UniqueIdentifier, x.SubstituteId), ("@d", SqlDbType.Date, x.Date.ToDateTime(TimeOnly.MinValue)), ("@note", SqlDbType.NVarChar, x.Note.Trim()), ("@u", SqlDbType.UniqueIdentifier, a.Id)))
             await cmd.ExecuteNonQueryAsync(ct);
+        await using (var notice = Command(c, t, """
+            INSERT learning.Notification(SchoolId,RecipientUserId,Title,Body)
+            SELECT DISTINCT ca.SchoolId,u.UserId,N'تكليف حصة إشغال',
+                CONCAT(su.Name,N' · ',cl.Name,N' · ',CONVERT(nvarchar(10),ca.CoverDate,23),N' · ',CONVERT(nvarchar(5),p.StartTime,108),N'–',CONVERT(nvarchar(5),p.EndTime,108),N'. راجع جدولك الدراسي.')
+            FROM attendance.CoverAssignment ca
+            JOIN academic.TimetableLesson l ON l.TimetableLessonId=ca.TimetableLessonId
+            JOIN academic.TeachingAssignment a ON a.TeachingAssignmentId=l.TeachingAssignmentId
+            JOIN academic.Subject su ON su.SubjectId=a.SubjectId
+            JOIN academic.ClassSection cl ON cl.ClassSectionId=a.ClassSectionId
+            JOIN academic.PeriodDefinition p ON p.PeriodId=l.PeriodId
+            JOIN people.EmployeeProfile e ON e.SchoolId=ca.SchoolId AND e.EmployeeId=ca.SubstituteEmployeeId
+            JOIN security.UserAccount u ON u.PersonId=e.PersonId AND u.Status='active'
+            WHERE ca.SchoolId=@s AND ca.CoverAssignmentId=@id
+              AND EXISTS(SELECT 1 FROM security.SchoolMembership m WHERE m.SchoolId=ca.SchoolId AND m.UserId=u.UserId
+                AND m.MemberType='teacher' AND m.Status='active' AND @today BETWEEN m.ValidFrom AND COALESCE(m.ValidTo,'99991231'));
+            """, ("@id", SqlDbType.UniqueIdentifier, id), ("@s", SqlDbType.UniqueIdentifier, school), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue))))
+            await notice.ExecuteNonQueryAsync(ct);
         await Audit(c, t, a, school, scope.Org, "cover.create", "attendance.CoverAssignment", id, new
         {
             x.LeaveId,

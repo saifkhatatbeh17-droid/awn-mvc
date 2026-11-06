@@ -1,3 +1,4 @@
+import "./principal-schedule.js";
 import "./principal-home.js";
 import "./teacher-communication.js";
 import "./teacher-leave.js";

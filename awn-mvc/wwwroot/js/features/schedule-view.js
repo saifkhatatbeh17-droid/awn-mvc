@@ -4,6 +4,10 @@
  const target=()=>admin?document.querySelector('[data-admin-calendar]'):own;
  const teacherWeek=()=>!admin&&own?.dataset.ownTimetable==='teacher'&&window.AwnTeacherWeek;
  async function render(){const host=target();if(!host||busy)return;busy=true;host.setAttribute('aria-busy','true');
+  if(!admin&&host.dataset.ownTimetable==="principal"){
+   try{await AwnPrincipalSchedule.render(host);}finally{busy=false;host.removeAttribute("aria-busy");if(pending){pending=false;render();}}
+   return;
+  }
   const weekly=teacherWeek();const preserved=weekly&&host.querySelector('.tw-heading');
   const focused=document.activeElement;
   const focusSelector=preserved&&host.contains(focused)?focused.matches('[name="termId"]')?'[name="termId"]':focused.matches('[type="submit"]')?'[type="submit"]':null:null;
