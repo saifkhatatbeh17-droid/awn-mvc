@@ -152,6 +152,7 @@ async function show(id) {
   }
   if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document)) return;
   activeModuleId = id;
+  $("#admin-main").classList.toggle("ops-academic-active", id === "academic");
   document
     .querySelectorAll("[data-ops-navigation] button")
     .forEach((b) => b.setAttribute("aria-current", b.dataset.view === id ? "page" : "false"));
@@ -243,7 +244,7 @@ async function boot() {
     $("[data-ops-title]").textContent = "أقسام إدارة المدرسة";
     $("[data-ops-active-role]").textContent = "الدور الحالي: " + label;
     $("[data-ops-description]").textContent =
-      `${data.school || "اختر مدرسة لإدارة أقسامها"} — تهيئة المدرسة، القبول والتسجيل، المالية والرواتب، والموارد البشرية.`;
+      data.schools.find((school) => school.id === data.schoolId)?.name || "اختر المدرسة لعرض سجلاتها وخدماتها.";
     const schoolSelect = $("[data-ops-school]");
     schoolSelect.innerHTML = data.schools
       .map((s) => `<option value="${esc(s.id)}" ${s.id === data.schoolId ? "selected" : ""}>${esc(s.name)}</option>`)
@@ -399,7 +400,9 @@ $("[data-ops-school]").addEventListener("change", (event) => {
     return;
   }
   blockers.forEach((module) => module?.commitLeave?.());
-  location.assign("/admin-operations.html?schoolId=" + encodeURIComponent(event.target.value));
+  const destination = new URL(location.href);
+  destination.searchParams.set("schoolId", event.target.value);
+  location.assign(destination.pathname + destination.search);
 });
 
 document.addEventListener("click", async (e) => {
