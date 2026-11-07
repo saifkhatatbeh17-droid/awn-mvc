@@ -27,7 +27,7 @@ public static class AccountRules
     public const string Scheme = "AspNetCore.Identity.V3";
     public static string Normalize(string username) => username.Trim().Normalize(NormalizationForm.FormKC).ToUpperInvariant();
     public static string Stamp(string hash) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hash)));
-    public static bool IsOperationsRole(string role) => role is "school_admin" or "hr_officer" or "admissions_officer" or "finance_officer" or "payroll_officer" or "receptionist" or "service_staff" or "clinic_staff" or "transport_officer";
+    public static bool IsOperationsRole(string role) => false;
     public static bool TrySchoolToday(string zone, out DateOnly today)
     {
         try
@@ -40,8 +40,7 @@ public static class AccountRules
     }
     public static string? UiRole(string sqlRole) => sqlRole switch
     {
-        "platform_owner" or "admin" => sqlRole,
-        "principal" or "supervisor" or "teacher" or "student" or "parent" or "school_admin" or "organization_owner" or "finance_officer" or "hr_officer" or "payroll_officer" or "admissions_officer" or "receptionist" or "service_staff" or "clinic_staff" or "transport_officer" => sqlRole,
+        "admin" or "principal" or "supervisor" or "teacher" or "student" or "parent" => sqlRole,
         _ => null
     };
 }

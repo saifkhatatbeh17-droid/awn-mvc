@@ -57,7 +57,7 @@ public sealed class WorkflowController(PlanningService plans, LeaveService leave
         var school = School(a, schoolId);
         await using var c = accounts.Connect();
         await c.OpenAsync(cancellation);
-        var scope = await Scope(c, null, a, school, kind == "employees" && a.Role == "hr_officer" ? "leave.balances.manage" : kind == "employees" ? "supervision.manage" : "plans.read", cancellation);
+        var scope = await Scope(c, null, a, school, kind == "employees" ? "supervision.manage" : "plans.read", cancellation);
         if (kind is not ("employees" or "assignments"))
             throw new OperationProblem(400, "نوع المرجع غير صالح.");
         var own = a.Role == "teacher" ? " AND EXISTS(SELECT 1 FROM security.UserAccount u WHERE u.UserId=@u AND u.PersonId=e.PersonId)" : "";

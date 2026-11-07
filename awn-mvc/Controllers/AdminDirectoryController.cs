@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 
 namespace awn_mvc.Controllers;
 
-[ApiController, Route("api/admin/users"), Authorize(Roles = "admin,platform_owner")]
+[ApiController, Route("api/admin/users"), Authorize(Roles = "admin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminDirectoryController(SqlAccountStore accounts) : ControllerBase
 {
@@ -16,7 +16,7 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
     {
         if (HttpContext.Items[typeof(AccountSession)] is not AccountSession actor)
             return Unauthorized();
-        var global = actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin" or "platform_owner";
+        var global = actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin";
         if (!global && actor.OrganizationId is null)
             return Forbid();
         try

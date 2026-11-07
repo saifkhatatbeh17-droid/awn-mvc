@@ -38,7 +38,7 @@ public sealed class PlanningService(SqlAccountStore accounts)
     }
     private static async Task<(Guid Employee, DateOnly Start, DateOnly End)> Assignment(SqlConnection c, SqlTransaction t, AccountSession a, Guid school, Guid id, CancellationToken ct)
     {
-        await using var cmd = Command(c, t, "SELECT ta.EmployeeId,term.StartDate,term.EndDate FROM academic.TeachingAssignment ta JOIN people.EmployeeProfile em ON em.EmployeeId=ta.EmployeeId JOIN core.AcademicTerm term ON term.TermId=ta.TermId JOIN core.SchoolYear y ON y.SchoolYearId=ta.SchoolYearId WHERE ta.SchoolId=@s AND ta.TeachingAssignmentId=@id AND ta.Status='active' AND em.EmploymentStatus IN('active','on_leave') AND term.Status IN('active','planned') AND y.Status IN('active','planned') AND(@admin=1 OR EXISTS(SELECT 1 FROM security.UserAccount u WHERE u.UserId=@u AND u.PersonId=em.PersonId));", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, id), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@admin", SqlDbType.Bit, a.Role == "school_admin"));
+        await using var cmd = Command(c, t, "SELECT ta.EmployeeId,term.StartDate,term.EndDate FROM academic.TeachingAssignment ta JOIN people.EmployeeProfile em ON em.EmployeeId=ta.EmployeeId JOIN core.AcademicTerm term ON term.TermId=ta.TermId JOIN core.SchoolYear y ON y.SchoolYearId=ta.SchoolYearId WHERE ta.SchoolId=@s AND ta.TeachingAssignmentId=@id AND ta.Status='active' AND em.EmploymentStatus IN('active','on_leave') AND term.Status IN('active','planned') AND y.Status IN('active','planned') AND(@admin=1 OR EXISTS(SELECT 1 FROM security.UserAccount u WHERE u.UserId=@u AND u.PersonId=em.PersonId));", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, id), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@admin", SqlDbType.Bit, a.Role is "principal" or "admin"));
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct))
             throw new OperationProblem(404, "الإسناد غير متاح لإنشاء أو تحرير الخطة.");
@@ -47,7 +47,7 @@ public sealed class PlanningService(SqlAccountStore accounts)
     public async Task<object> ListAsync(AccountSession a, Guid? requested, string? type, int offset, int limit, CancellationToken ct)
     {
         Paging(offset, limit);
-        if (a.Role is not ("teacher" or "supervisor" or "principal" or "school_admin"))
+        if (a.Role is not ("teacher" or "supervisor" or "principal" or "admin"))
             throw new OperationProblem(403, "لا تملك صلاحية الخطط.");
         if (type is not null && type is not ("daily" or "term"))
             throw new OperationProblem(400, "نوع الخطة غير صالح.");
@@ -58,7 +58,7 @@ public sealed class PlanningService(SqlAccountStore accounts)
         var own = a.Role == "teacher" ? " AND EXISTS(SELECT 1 FROM security.UserAccount u WHERE u.UserId=@u AND u.PersonId=em.PersonId)" : " AND p.Status<>'draft'";
         if (a.Role == "supervisor")
             own += " AND security.CanSupervise(@u,@s,ta.EmployeeId,ta.SubjectId,@today)=1";
-        var sql = "FROM learning.[Plan] p JOIN academic.TeachingAssignment ta ON ta.TeachingAssignmentId=p.TeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId JOIN people.EmployeeProfile em ON em.EmployeeId=ta.EmployeeId JOIN people.Person pe ON pe.PersonId=em.PersonId WHERE p.SchoolId=@s AND(@type IS NULL OR p.PlanType=@type)" + (a.Role == "school_admin" ? "" : own);
+        var sql = "FROM learning.[Plan] p JOIN academic.TeachingAssignment ta ON ta.TeachingAssignmentId=p.TeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId JOIN people.EmployeeProfile em ON em.EmployeeId=ta.EmployeeId JOIN people.Person pe ON pe.PersonId=em.PersonId WHERE p.SchoolId=@s AND(@type IS NULL OR p.PlanType=@type)" + (a.Role is "principal" or "admin" ? "" : own);
         var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@type", SqlDbType.VarChar, type), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
         await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
         var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
@@ -84,7 +84,7 @@ public sealed class PlanningService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, school, "plans.read", ct);
         var row = await Find(c, null, a, school, id, scope.Today, ct);
-        if (a.Role is not ("school_admin" or "teacher") && (string)row["status"]! == "draft")
+        if (a.Role is not ("teacher" or "principal" or "admin") && (string)row["status"]! == "draft")
             throw new OperationProblem(404, "الخطة غير متاحة.");
         var versions = new List<object>();
         await using (var cmd = Command(c, null, "SELECT VersionNo AS version,PayloadJson AS content,CreatedAtUtc AS createdAt FROM learning.PlanVersion WHERE SchoolId=@s AND PlanId=@id ORDER BY VersionNo DESC;", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, id)))
@@ -124,7 +124,7 @@ public sealed class PlanningService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, school, "plans.manage", ct);
-        if (a.Role is not ("teacher" or "school_admin"))
+        if (a.Role is not ("teacher" or "principal" or "admin"))
             throw new OperationProblem(403, "تحرير الخطة غير مسموح لهذا الدور.");
         var assignment = await Assignment(c, t, a, school, x.AssignmentId, ct);
         if (x.PlanType == "daily" && (x.Content.LessonDate is not DateOnly date || date < assignment.Start || date > assignment.End) || x.PlanType == "term" && x.Content.LessonDate is not null)
@@ -209,14 +209,14 @@ public sealed class PlanningService(SqlAccountStore accounts)
         if (dual && x.Action == "submit" && status == "returned") throw new OperationProblem(409, "احفظ نسخة معدّلة قبل إعادة الإرسال للاعتماد.");
         if (review)
         {
-            if (a.Role is not ("principal" or "supervisor" or "school_admin") || status != "submitted" || (Guid)old["authorId"]! == a.Id)
+            if (a.Role is not ("principal" or "supervisor" or "admin") || status != "submitted" || (Guid)old["authorId"]! == a.Id)
                 throw new OperationProblem(409, "لا يمكن اعتماد هذه الخطة أو مراجعة عملك بنفسك.");
             await using var cmd = Command(c, t, "INSERT learning.PlanReview(SchoolId,PlanVersionId,ReviewerUserId,Decision,Comments) OUTPUT INSERTED.PlanReviewId VALUES(@s,@v,@u,@decision,@note);", ("@s", SqlDbType.UniqueIdentifier, school), ("@v", SqlDbType.UniqueIdentifier, old["versionId"]), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@decision", SqlDbType.VarChar, x.Action), ("@note", SqlDbType.NVarChar, x.Note.Trim()));
             reviewId = (Guid)(await cmd.ExecuteScalarAsync(ct))!;
         }
         else
         {
-            if (a.Role is not ("teacher" or "school_admin"))
+            if (a.Role is not ("teacher" or "principal" or "admin"))
                 throw new OperationProblem(403, "لا تملك صلاحية الإجراء.");
             await Assignment(c, t, a, school, (Guid)old["assignmentId"]!, ct);
             if (x.Action == "submit" && status is not ("draft" or "returned") || x.Action == "archive" && status is not ("draft" or "returned" or "approved"))

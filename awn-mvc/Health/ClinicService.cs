@@ -304,7 +304,7 @@ public sealed class ClinicService(SqlAccountStore accounts)
         }
 
         // Medical Confidentiality Filter: Only clinic_staff can view restricted medical encounter details
-        var isClinician = a.Role == "clinic_staff";
+        var isClinician = a.Role is "principal" or "admin";
 
         var sql =
             "SELECT ce.ClinicEncounterId AS id, ce.StudentId AS studentId, " +

@@ -50,7 +50,7 @@ public sealed partial class GradingService(SqlAccountStore accounts, IDataProtec
         await cmd.ExecuteNonQueryAsync(ct);
     }
     private static (string, SqlDbType, object?)[] Ps(AccountSession a, Guid school, DateOnly today, Guid? id = null) => [("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@today", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)), ("@id", SqlDbType.UniqueIdentifier, id)];
-    private static string PolicyPermission(AccountSession a) => a.Role switch { "school_admin" => "grading.policies.prepare", "principal" => "grading.policies.approve", _ => throw new OperationProblem(403, "سياسات العلامات لمسؤول إعداد المدرسة والمدير.") };
+    private static string PolicyPermission(AccountSession a) => a.Role switch { "principal" or "admin" => "grading.policies.approve", _ => throw new OperationProblem(403, "سياسات العلامات للمدير ومسؤول النظام.") };
     private static string BookPermission(AccountSession a) => a.Role switch { "teacher" => "grades.enter", "supervisor" => "grades.review", "principal" => "grades.publish", _ => throw new OperationProblem(403, "سجل العلامات غير متاح لهذا الدور.") };
     private const string Owner = "EXISTS(SELECT 1 FROM people.EmployeeProfile em JOIN security.UserAccount u ON u.PersonId=em.PersonId WHERE em.EmployeeId=ta.EmployeeId AND em.SchoolId=ta.SchoolId AND u.UserId=@u)";
     private static string BookAccess(AccountSession a) => a.Role switch { "teacher" => Owner, "supervisor" => "b.Status NOT IN('draft','returned') AND security.CanSupervise(@u,@s,ta.EmployeeId,ta.SubjectId,@today)=1", "principal" => "1=1", _ => "1=0" };
@@ -159,7 +159,7 @@ public sealed partial class GradingService(SqlAccountStore accounts, IDataProtec
     }
     public async Task<object> SavePolicy(AccountSession a, Guid school, PolicyInput x, bool update, CancellationToken ct)
     {
-        if (a.Role != "school_admin")
+        if (a.Role is not ("principal" or "admin"))
             throw new OperationProblem(403, "إعداد السياسة لمسؤول إعداد المدرسة فقط.");
         School(a, school);
         Validate(x);
@@ -215,7 +215,7 @@ public sealed partial class GradingService(SqlAccountStore accounts, IDataProtec
         var review = (string)p["reviewStatus"]!;
         var next = (a.Role, x.Action, status, review) switch
         {
-            ("school_admin", "submit", "draft", "draft" or "returned") => "submitted",
+            ("principal" or "admin", "submit", "draft", "draft" or "returned") => "submitted",
             ("principal", "approve", "draft", "submitted") => "approved",
             ("principal", "return", "draft", "submitted") => "returned",
             ("principal", "retire", "approved", _) => "retired",

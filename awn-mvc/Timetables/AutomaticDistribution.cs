@@ -24,7 +24,7 @@ public sealed partial class TimetableService
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, actor, school, false, false, ct);
-        if (actor.Role is not ("principal" or "school_admin") || !await SqlPermissionGate.AllowsAsync(c,t,actor,"teaching.manage",ct))
+        if (actor.Role is not ("principal" or "admin") || !await SqlPermissionGate.AllowsAsync(c,t,actor,"teaching.manage",ct))
             throw new TimetableProblem(403, "لا تملك صلاحية توزيع إسنادات المعلمين.");
         await using (var gate = Cmd(c,t,"DECLARE @r int;EXEC @r=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000;IF @r<0 THROW 52562,'Coverage busy',1;",("@resource",SqlDbType.NVarChar,"Awn.Cover."+school)))
             await gate.ExecuteNonQueryAsync(ct);

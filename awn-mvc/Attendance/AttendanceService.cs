@@ -67,7 +67,7 @@ public sealed partial class AttendanceService(SqlAccountStore accounts)
     }
     public async Task<object> GetAsync(AccountSession a, Guid? requested, Guid lesson, DateOnly date, CancellationToken ct, bool daily = false)
     {
-        if (a.Role is not ("teacher" or "school_admin" or "principal"))
+        if (a.Role is not ("teacher" or "principal" or "admin"))
             throw new OperationProblem(403, "هذا المسار لكشف حضور الحصة.");
         var school = School(a, requested);
         await using var c = accounts.Connect();
@@ -90,7 +90,7 @@ public sealed partial class AttendanceService(SqlAccountStore accounts)
     }
     public async Task<object> SaveAsync(AccountSession a, Guid? requested, Guid lesson, DateOnly date, AttendanceInput x, CancellationToken ct, bool daily = false)
     {
-        if (a.Role is not ("teacher" or "school_admin"))
+        if (a.Role is not ("teacher" or "principal" or "admin"))
             throw new OperationProblem(403, "لا تملك صلاحية تسجيل الحضور.");
         Text(x.Note, 500, "سبب الحفظ");
         if (x.Action is not ("draft" or "submit") || x.Records is null || x.Records.Count > 1000 || x.Records.Select(r => r.EnrollmentId).Distinct().Count() != x.Records.Count)
@@ -141,7 +141,7 @@ public sealed partial class AttendanceService(SqlAccountStore accounts)
     public async Task<object> DecideAsync(AccountSession a, Guid? requested, Guid lesson, DateOnly date, AttendanceDecision x, CancellationToken ct, bool daily = false)
     {
         Text(x.Note, 500, "سبب القرار");
-        if (a.Role is not ("school_admin" or "principal") || x.Action is not ("lock" or "reopen"))
+        if (a.Role is not ("principal" or "admin") || x.Action is not ("lock" or "reopen"))
             throw new OperationProblem(403, "القرار غير مسموح لهذا الدور.");
         var school = School(a, requested);
         await using var c = accounts.Connect();
@@ -168,7 +168,7 @@ public sealed partial class AttendanceService(SqlAccountStore accounts)
     public async Task<object> HistoryAsync(AccountSession a, Guid? requested, Guid? student, DateOnly? from, DateOnly? to, int offset, int limit, CancellationToken ct)
     {
         Paging(offset, limit);
-        if (a.Role is not ("parent" or "principal" or "school_admin" or "teacher"))
+        if (a.Role is not ("parent" or "principal" or "admin" or "teacher"))
             throw new OperationProblem(403, "لا تملك صلاحية سجل الحضور.");
         var school = School(a, requested);
         await using var c = accounts.Connect();

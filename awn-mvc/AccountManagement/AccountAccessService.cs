@@ -60,7 +60,7 @@ public sealed class AccountAccessService(SqlAccountStore accounts, MemoryTicketS
     {
         RequireRoot(a);
         Text(input.Note, 500, "سبب إسناد الدور");
-        if (!new[] { "principal", "supervisor", "teacher", "student", "parent", "school_admin", "finance_officer", "hr_officer", "payroll_officer", "admissions_officer", "receptionist", "service_staff", "clinic_staff", "transport_officer" }.Contains(input.Role))
+        if (!new[] { "principal", "supervisor", "teacher", "student", "parent" }.Contains(input.Role))
             throw new OperationProblem(400, "الدور غير متاح في هذه المرحلة.");
         await using var c = accounts.Connect();
         await c.OpenAsync(cancellation);

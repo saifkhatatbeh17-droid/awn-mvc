@@ -19,7 +19,7 @@ public sealed partial class AttendanceService
         var scope = await Scope(c, null, a, school, "attendance.read", ct);
         var date = requestedDate ?? scope.Today;
         var own = a.Role == "teacher" ? " AND EXISTS(SELECT 1 FROM academic.TeachingAssignment ta JOIN core.AcademicTerm term ON term.TermId=ta.TermId JOIN people.EmployeeProfile em ON em.EmployeeId=ta.EmployeeId JOIN security.UserAccount u ON u.PersonId=em.PersonId WHERE ta.ClassSectionId=cl.ClassSectionId AND ta.Status='active' AND u.UserId=@u AND @d BETWEEN term.StartDate AND term.EndDate)" : "";
-        if (a.Role is not ("teacher" or "school_admin" or "principal"))
+        if (a.Role is not ("teacher" or "principal" or "admin"))
             throw new OperationProblem(403, "لا تملك صلاحية كشف الشعب.");
         var records = new List<object>();
         await using var cmd = Command(c, null, "SELECT cl.ClassSectionId AS id,CONCAT(cl.Name,N' / ',y.Name) AS name FROM academic.ClassSection cl JOIN core.SchoolYear y ON y.SchoolYearId=cl.SchoolYearId WHERE cl.SchoolId=@s AND cl.Status<>'archived' AND @d BETWEEN y.StartDate AND y.EndDate" + own + " ORDER BY cl.Name,cl.ClassSectionId;", ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@d", SqlDbType.Date, date.ToDateTime(TimeOnly.MinValue)));

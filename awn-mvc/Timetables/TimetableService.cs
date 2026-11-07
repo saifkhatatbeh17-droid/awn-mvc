@@ -45,7 +45,7 @@ public sealed partial class TimetableService(SqlAccountStore accounts)
         return row;
     }
     private static string Stamp(Dictionary<string, object?> row, ScheduleDefinition d) => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(d.Keys.Select(k => row[k]).ToArray()))));
-    private static bool Global(AccountSession a) => a.OrganizationId is null && a.SchoolId is null && a.SqlRole is "school_admin" or "platform_owner";
+    private static bool Global(AccountSession a) => a.OrganizationId is null && a.SchoolId is null && a.SqlRole is "admin";
     private static async Task<(Guid Org, DateOnly Today)> Scope(SqlConnection c, SqlTransaction? t, AccountSession a, Guid school, bool write, bool self, CancellationToken ct)
     {
         if (!self && !await SqlPermissionGate.AllowsAsync(c, t, a, write ? "school.manage" : "academic.read", ct))
@@ -421,7 +421,7 @@ public sealed partial class TimetableService(SqlAccountStore accounts)
     {
         if (days is < 1 or > 31 || offset < 0 || limit is < 1 or > 200)
             throw new TimetableProblem(400, "اختر مدة من يوم إلى 31 يومًا وحدود عرض صحيحة.");
-        var admin = a.Role == "school_admin";
+        var admin = a.Role is "admin" or "principal";
         var school = admin ? requestedSchool ?? a.SchoolId : a.SchoolId;
         if (school is null)
             throw new TimetableProblem(400, "اختر مدرسة متاحة.");
@@ -432,7 +432,7 @@ public sealed partial class TimetableService(SqlAccountStore accounts)
         var scope = await Scope(c, null, a, school.Value, false, !admin, ct);
         if (a.Role is "principal" or "supervisor" && !await SqlPermissionGate.AllowsAsync(c, null, a, "school.read", ct) || a.Role == "teacher" && !await SqlPermissionGate.AllowsAsync(c, null, a, "students.read", ct) || a.Role == "parent" && !await SqlPermissionGate.AllowsAsync(c, null, a, "attendance.read", ct))
             throw new TimetableProblem(403, "لا تملك صلاحية عرض الجدول.");
-        if (a.Role is not ("school_admin" or "principal" or "supervisor" or "teacher" or "student" or "parent"))
+        if (a.Role is not ("admin" or "principal" or "supervisor" or "teacher" or "student" or "parent"))
             throw new TimetableProblem(403, "الدور لا يسمح بعرض الجدول.");
         var from = requestedFrom ?? scope.Today;
         if (from.Year < 1900 || from > new DateOnly(9999, 11, 30))
@@ -454,7 +454,7 @@ public sealed partial class TimetableService(SqlAccountStore accounts)
             "teacher" => " AND (EXISTS(SELECT 1 FROM security.UserAccount u WHERE u.UserId=@actor AND u.PersonId=em.PersonId AND u.Status='active') OR EXISTS(SELECT 1 FROM attendance.CoverAssignment ca JOIN people.EmployeeProfile ce ON ce.EmployeeId=ca.SubstituteEmployeeId JOIN security.UserAccount cu ON cu.PersonId=ce.PersonId WHERE ca.TimetableLessonId=l.TimetableLessonId AND ca.SchoolId=@school AND ca.Status='active' AND ca.CoverDate BETWEEN @from AND @to AND cu.UserId=@actor AND cu.Status='active'))" + member,
             "student" => " AND EXISTS(SELECT 1 FROM people.StudentEnrollment e JOIN people.StudentProfile s ON s.StudentId=e.StudentId JOIN security.UserAccount u ON u.PersonId=s.PersonId WHERE e.SchoolId=@school AND e.ClassSectionId=cl.ClassSectionId AND e.Status<>'cancelled' AND e.StartDate<=@to AND COALESCE(e.EndDate,'99991231')>=@from AND u.UserId=@actor AND u.Status='active')" + member,
             "parent" => " AND EXISTS(SELECT 1 FROM people.StudentEnrollment e JOIN people.StudentGuardian sg ON sg.StudentId=e.StudentId AND sg.SchoolId=e.SchoolId JOIN people.GuardianProfile gp ON gp.GuardianId=sg.GuardianId JOIN security.UserAccount u ON u.PersonId=gp.PersonId WHERE e.SchoolId=@school AND e.ClassSectionId=cl.ClassSectionId AND e.Status<>'cancelled' AND e.StartDate<=@to AND COALESCE(e.EndDate,'99991231')>=@from AND(@child IS NULL OR e.StudentId=@child) AND sg.Status='active' AND sg.CanViewAttendance=1 AND sg.ValidFrom<=@today AND(sg.ValidTo IS NULL OR sg.ValidTo>=@today) AND u.UserId=@actor AND u.Status='active')" + member,
-            _ => a.Role == "school_admin" ? "" : member
+            _ => a.Role is "admin" ? "" : member
         };
         var ps = new (string, SqlDbType, object?)[] { ("@school", SqlDbType.UniqueIdentifier, school), ("@actor", SqlDbType.UniqueIdentifier, a.Id), ("@role", SqlDbType.VarChar, a.Role), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@from", SqlDbType.Date, from.ToDateTime(TimeOnly.MinValue)), ("@to", SqlDbType.Date, to.ToDateTime(TimeOnly.MinValue)), ("@child", SqlDbType.UniqueIdentifier, child) };
         await using var cmd = Cmd(c, null, select + roleFilter + " ORDER BY q.StartTime,l.TimetableLessonId;", ps);

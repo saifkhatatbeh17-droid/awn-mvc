@@ -58,7 +58,7 @@ FROM finance.Installment i OUTER APPLY(SELECT SUM(p.Amount-COALESCE(rv.total,0))
     }
     private static decimal Money(Dictionary<string, object?> row, string key) => Convert.ToDecimal(row[key]);
     private static async Task<bool> CanApprove(SqlConnection c, SqlTransaction? t, AccountSession actor, CancellationToken ct) =>
-        actor.SqlRole == "finance_officer" && await SqlPermissionGate.AllowsAsync(c, t, actor, ApprovalPermission, ct);
+        actor.SqlRole is "principal" or "admin" && await SqlPermissionGate.AllowsAsync(c, t, actor, ApprovalPermission, ct);
     private static void Currency(string code)
     {
         if (code is not ("JOD" or "USD" or "EUR"))
@@ -105,8 +105,8 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }
     private async Task<Guid> Write<T>(AccountSession a, Guid school, string permission, string operation, Guid request, T payload, Func<SqlConnection, SqlTransaction, Guid, DateOnly, Task<Guid>> action, CancellationToken ct)
     {
-        if (permission == ApprovalPermission && a.SqlRole != "finance_officer")
-            throw new OperationProblem(403, "اتخاذ القرار لموظف مالية مخوّل فقط.");
+        if (permission == ApprovalPermission && a.SqlRole is not ("principal" or "admin"))
+            throw new OperationProblem(403, "اتخاذ القرار للمدير أو مسؤول المالية المعتمد فقط.");
         if (request == Guid.Empty)
             throw new OperationProblem(400, "مرجع العملية مطلوب لمنع التكرار.");
         School(a, school);

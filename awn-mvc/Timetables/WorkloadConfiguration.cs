@@ -18,7 +18,7 @@ public sealed partial class TimetableService
   await using var c=accounts.Connect();await c.OpenAsync(ct);
   await using var t=(SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable,ct);
   var scope=await Scope(c,t,actor,school,false,false,ct);
-  if(actor.Role is not("principal" or "school_admin")||!await SqlPermissionGate.AllowsAsync(c,t,actor,"teaching.manage",ct))throw new TimetableProblem(403,"إعداد الأنصبة من صلاحية إدارة التعليم في المدرسة.");
+  if(actor.Role is not("principal" or "admin")||!await SqlPermissionGate.AllowsAsync(c,t,actor,"teaching.manage",ct))throw new TimetableProblem(403,"إعداد الأنصبة من صلاحية إدارة التعليم في المدرسة.");
   async Task<List<Dictionary<string,object?>>> Read(string sql,params(string,SqlDbType,object?)[] extra){await using var q=Cmd(c,t,sql,new(string,SqlDbType,object?)[]{("@s",SqlDbType.UniqueIdentifier,school),("@t",SqlDbType.UniqueIdentifier,termId)}.Concat(extra).ToArray());var result=new List<Dictionary<string,object?>>();await using var r=await q.ExecuteReaderAsync(ct);while(await r.ReadAsync(ct))result.Add(Row(r));return result;}
   var terms=await Read("SELECT TermId FROM core.AcademicTerm WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s AND TermId=@t AND Status IN('active','planned');");
   if(terms.Count!=1)throw new TimetableProblem(404,"الفصل الدراسي غير متاح.");

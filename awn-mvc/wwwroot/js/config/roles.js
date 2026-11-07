@@ -13,21 +13,15 @@
     student: { label: 'الطالب', permissions: ['assignments:read','assignments:complete','results:read'], navigation: [item('view-dashboard','ملخص الأداء','dashboard'),item('view-schedule','الجدول الدراسي','calendar_month',{group:'مساحتي الدراسية'}),item('view-assignments','الواجبات والمهام','assignment'),item('view-grades','العلامات والنتائج','grade'),item('view-resources','المكتبة الرقمية','local_library'),item('view-circulars','التعاميم المدرسية','campaign'),...common] },
     parent: { label: 'ولي الأمر', permissions: ['children:read','attendance:read','results:read','notifications:read'], navigation: [item('view-dashboard','نظرة عامة','dashboard'),item('view-children','الأبناء المسجلين','groups',{group:'متابعة الأبناء'}),item('view-fees','الرسوم والأقساط','payments'),item('view-transport','النقل المدرسي','directions_bus'),item('view-appointments','مواعيد المعلمين','event_available'),item('view-attendance','الغياب والسلوك','how_to_reg'),item('view-grades','الشهادات والعلامات','grade'),item('view-communication','التواصل مع المدرسة','forum'),item('view-calendar','التقويم المدرسي','event_note'),item('view-circulars','التعاميم المدرسية','campaign'),...common] },
   };
-  if(document.querySelector('meta[name="awn-demo-mode"]')?.content !== 'true') {
-    const operational={platform_owner:'إدارة المنصة',organization_owner:'مالك المؤسسة التعليمية',school_admin:'مسؤول إعداد المدرسة',finance_officer:'المالية',hr_officer:'الموارد البشرية',payroll_officer:'الرواتب',admissions_officer:'القبول والتسجيل',receptionist:'الاستقبال',service_staff:'الخدمات العامة',clinic_staff:'العيادة',transport_officer:'النقل المدرسي'};
-    for(const [key,label] of Object.entries(operational))definitions[key]={label,permissions:[],navigation:[]};
-    definitions.admin.label='إدارة النظام التقنية';
-    definitions.admin.navigation=definitions.admin.navigation.filter(item=>['overview','users','activity','system'].includes(item.id)).map(item=>item.id==='activity'?{...item,group:'الأمان والتدقيق'}:item);
-  }
-  const operations=Object.freeze(['school_admin','hr_officer','admissions_officer','finance_officer','payroll_officer','receptionist','service_staff','clinic_staff','transport_officer'].filter(role=>definitions[role]));
+  const operations = Object.freeze([]);
   for (const [key, role] of Object.entries(definitions)) {
-    role.page = operations.includes(key) ? "operations-dashboard.html" : `${key}-dashboard.html`;
+    role.page = `${key}-dashboard.html`;
     role.permissions = Object.freeze([...role.permissions, 'feedback:create']);
     role.navigation = Object.freeze(role.navigation.map((entry) => Object.freeze({ ...entry })));
     Object.freeze(role);
   }
   const roles = Object.freeze(definitions);
-  const pageRole = () => location.pathname.split('/').pop()==='operations-dashboard.html' ? 'operations' : Object.keys(roles).find((role) => roles[role].page === location.pathname.split('/').pop()) || null;
+  const pageRole = () => Object.keys(roles).find((role) => roles[role].page === location.pathname.split('/').pop()) || null;
   function can(permission, role = window.AwnSession?.current()?.role) { return Boolean(roles[role]?.permissions.includes(permission)); }
   function requirePermission(permission) { if (!can(permission)) throw new Error('FORBIDDEN'); }
   window.AwnRoles = Object.freeze({ definitions: roles, operations, pageRole, can, requirePermission, dashboards: Object.freeze(Object.fromEntries(Object.entries(roles).map(([key, role]) => [key, role.page]))) });

@@ -138,7 +138,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             ("@lim", SqlDbType.Int, limit)
         };
 
-        if (a.Role is "admin" or "principal" or "school_admin")
+        if (a.Role is "admin" or "principal")
         {
             filter = "WHERE c.SchoolId = @s ";
             if (!string.IsNullOrWhiteSpace(status))
@@ -185,7 +185,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, schoolId, "circulars.read", ct);
 
-        var extraPredicate = a.Role is "admin" or "principal" or "school_admin"
+        var extraPredicate = a.Role is "admin" or "principal"
             ? ""
             : "AND c.Status = 'published' AND (c.ExpiresOn IS NULL OR c.ExpiresOn >= @today) " + NonManagerCircularAudiencePredicate;
 
@@ -396,7 +396,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, schoolId, "circulars.read", ct);
 
-        var extraPredicate = a.Role is "admin" or "principal" or "school_admin"
+        var extraPredicate = a.Role is "admin" or "principal"
             ? ""
             : NonManagerCircularAudiencePredicate;
 
@@ -567,7 +567,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         var scope = await Scope(c, t, a, schoolId, "appointments.manage", ct);
 
         Guid empId;
-        if (x.EmployeeId.HasValue && x.EmployeeId.Value != Guid.Empty && (a.Role is "admin" or "principal" or "school_admin"))
+        if (x.EmployeeId.HasValue && x.EmployeeId.Value != Guid.Empty && (a.Role is "admin" or "principal"))
         {
             empId = x.EmployeeId.Value;
         }

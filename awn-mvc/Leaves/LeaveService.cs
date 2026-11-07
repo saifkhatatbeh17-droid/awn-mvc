@@ -65,7 +65,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
             if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0)
                 throw new OperationProblem(409, "يوجد طلب إجازة أو مغادرة متداخل لهذا الموظف.");
         var id = Guid.NewGuid();
-        await using (var cmd = Command(c, t, "INSERT attendance.LeaveRequest(LeaveRequestId,SchoolId,EmployeeId,LeaveTypeCode,StartDate,EndDate,StartTimeLocal,EndTimeLocal,Reason,AttachmentFileObjectId,ReviewRoleCode) VALUES(@id,@s,@e,@type,@from,@to,@start,@end,@reason,@file,@reviewRole);", ps.Concat(new (string, SqlDbType, object?)[] { ("@id", SqlDbType.UniqueIdentifier, id), ("@type", SqlDbType.VarChar, x.LeaveType), ("@reviewRole", SqlDbType.VarChar, a.Role == "principal" ? "hr_officer" : "principal"), ("@reason", SqlDbType.NVarChar, x.Reason.Trim()), ("@file", SqlDbType.UniqueIdentifier, x.FileId) }).ToArray()))
+        await using (var cmd = Command(c, t, "INSERT attendance.LeaveRequest(LeaveRequestId,SchoolId,EmployeeId,LeaveTypeCode,StartDate,EndDate,StartTimeLocal,EndTimeLocal,Reason,AttachmentFileObjectId,ReviewRoleCode) VALUES(@id,@s,@e,@type,@from,@to,@start,@end,@reason,@file,@reviewRole);", ps.Concat(new (string, SqlDbType, object?)[] { ("@id", SqlDbType.UniqueIdentifier, id), ("@type", SqlDbType.VarChar, x.LeaveType), ("@reviewRole", SqlDbType.VarChar, a.Role == "principal" ? "admin" : "principal"), ("@reason", SqlDbType.NVarChar, x.Reason.Trim()), ("@file", SqlDbType.UniqueIdentifier, x.FileId) }).ToArray()))
             await cmd.ExecuteNonQueryAsync(ct);
         await NotifyLeave(c,t,a,school,id,scope.Today,"submitted",ct);
         await Audit(c, t, a, school, scope.Org, "leave.create", "attendance.LeaveRequest", id, new
@@ -106,10 +106,10 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         }
         else
         {
-            if ((string)old["reviewRole"]! == "hr_officer" && a.Role != "hr_officer")
-                throw new OperationProblem(403, "طلب المدير يراجع من الموارد البشرية فقط.");
-            if (a.Role is not ("principal" or "hr_officer"))
-                throw new OperationProblem(403, "القرار من صلاحية إدارة المدرسة.");
+            if ((string)old["reviewRole"]! is "admin" && a.Role != "admin")
+                throw new OperationProblem(403, "طلب المدير يراجع من إدارة النظام فقط.");
+            if (a.Role is not ("principal" or "admin"))
+                throw new OperationProblem(403, "القرار من صلاحية إدارة المدرسة أو النظام.");
             await using var self = Command(c, t, "SELECT COUNT(*) FROM people.EmployeeProfile e JOIN security.UserAccount u ON u.PersonId=e.PersonId WHERE e.EmployeeId=@e AND u.UserId=@u;", ("@e", SqlDbType.UniqueIdentifier, old["employeeId"]), ("@u", SqlDbType.UniqueIdentifier, a.Id));
             if (Convert.ToInt32(await self.ExecuteScalarAsync(ct)) > 0)
                 throw new OperationProblem(403, "لا يمكنك اتخاذ قرار في طلبك الشخصي.");

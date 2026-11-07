@@ -17,7 +17,7 @@ public sealed class AccountProblem(int status, string message) : Exception(messa
 
 public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHasher<Account> hasher, IConfiguration configuration, MemoryTicketStore tickets)
 {
-    public static bool CanManage(AccountSession actor) => actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin" or "platform_owner";
+    public static bool CanManage(AccountSession actor) => actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin";
     private static void RequireManager(AccountSession actor)
     {
         if (!CanManage(actor))
@@ -44,7 +44,7 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
 
     private static async Task<(Guid? Organization, Guid? School)> ScopeAsync(SqlConnection connection, SqlTransaction transaction, string scope, string role, CancellationToken cancellation)
     {
-        if (!new[] { "admin", "principal", "supervisor", "teacher", "student", "parent", "school_admin", "finance_officer", "hr_officer", "payroll_officer", "admissions_officer", "receptionist", "service_staff", "clinic_staff", "transport_officer", "organization_owner" }.Contains(role))
+        if (!new[] { "admin", "principal", "supervisor", "teacher", "student", "parent" }.Contains(role))
             throw new AccountProblem(400, "الدور غير مدعوم.");
         if (scope == "global")
         {

@@ -12,9 +12,7 @@ import "./openemis-exchange.js";
 
 await AwnSession.ready;
 if (
-  !(AwnSession.current()?.role === "platform_owner"
-    ? AwnSession.requireRole("platform_owner")
-    : AwnSession.requireRole("admin"))
+  !AwnSession.requireRole("admin")
 )
   throw new Error("ADMIN_ROLE_REQUIRED");
 const session = AwnSession.current();
@@ -222,7 +220,7 @@ function renderSummary() {
   const missing = users.filter(
     (user) =>
       isMissingOrganization(user.organization) &&
-      (!connectedMode || !["admin", "platform_owner"].includes(user.role)),
+      (!connectedMode || user.role !== "admin"),
   ).length;
   document.querySelector('[data-stat="total"]').textContent = users.length;
   document.querySelector('[data-stat="active"]').textContent = active;
@@ -538,7 +536,7 @@ async function openUserDialog(user) {
       const syncRoleScope = () => {
         const role = form.elements.namedItem("role").value;
         const prefix =
-          role === "admin" ? "global" : role === "organization_owner" ? "org:" : role ? "school:" : null;
+          role === "admin" ? "global" : role ? "school:" : null;
         for (const option of scope.options)
           option.disabled =
             !prefix || !(prefix === "global" ? option.value === "global" : option.value.startsWith(prefix));
@@ -781,7 +779,7 @@ if (!AWN_CONFIG.demoMode) {
   const options = Object.entries(AwnRoles.definitions);
   for (const select of document.querySelectorAll('[name="role"],[data-role-filter]')) {
     for (const [key, role] of options) {
-      if (select.name === "role" && key === "platform_owner") continue;
+      
       if (![...select.options].some((o) => o.value === key)) select.add(new Option(role.label, key));
     }
   }

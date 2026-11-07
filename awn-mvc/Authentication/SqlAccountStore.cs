@@ -110,8 +110,8 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
               AND (o.OrganizationId IS NULL OR o.Status='active') AND (s.SchoolId IS NULL OR s.Status='active')
               AND (@grant IS NULL OR ur.UserRoleId=@grant)
               AND (ur.SchoolId IS NULL OR EXISTS(SELECT 1 FROM security.SchoolMembership m WHERE m.UserId=ur.UserId AND m.SchoolId=ur.SchoolId AND m.MemberType=r.Code AND m.Status='active'))
-              AND r.Code IN ('platform_owner','admin','principal','supervisor','teacher','student','parent','school_admin','organization_owner','finance_officer','hr_officer','payroll_officer','admissions_officer','receptionist','service_staff','clinic_staff','transport_officer')
-            ORDER BY CASE r.Code WHEN 'platform_owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'principal' THEN 2
+              AND r.Code IN ('admin','principal','supervisor','teacher','student','parent')
+            ORDER BY CASE r.Code WHEN 'admin' THEN 1 WHEN 'principal' THEN 2
                      WHEN 'supervisor' THEN 3 WHEN 'teacher' THEN 4 WHEN 'student' THEN 5 ELSE 6 END,ur.UserRoleId;
             """, connection, transaction);
         command.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = account.Id;

@@ -32,7 +32,7 @@ public sealed class PeopleService(SqlAccountStore accounts, MemoryTicketStore ti
     private static ProfileDefinition Definition(string kind) => kind switch
     {
         "students" => new("people.StudentProfile", "StudentId", "StudentNumber", "Status", ["student"], ["active", "inactive", "withdrawn", "graduated", "archived"]),
-        "employees" => new("people.EmployeeProfile", "EmployeeId", "EmployeeNumber", "EmploymentStatus", ["admin", "principal", "supervisor", "teacher", "school_admin", "finance_officer", "hr_officer", "payroll_officer", "admissions_officer", "receptionist", "service_staff", "clinic_staff", "transport_officer"], ["active", "on_leave", "terminated", "archived"]),
+        "employees" => new("people.EmployeeProfile", "EmployeeId", "EmployeeNumber", "EmploymentStatus", ["admin", "principal", "supervisor", "teacher"], ["active", "on_leave", "terminated", "archived"]),
         "guardians" => new("people.GuardianProfile", "GuardianId", null, null, ["parent"], []),
         _ => throw new PeopleProblem(404, "نوع الملف غير معروف.")
     };

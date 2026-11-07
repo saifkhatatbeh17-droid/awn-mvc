@@ -33,7 +33,7 @@
   async function mount(host, { school, role, initialTab, student, canIncidents }) {
     if (!host) return;
     const base = `/api/behavior/${school}`;
-    const canManageBehavior = Boolean(role && ["principal", "school_admin", "teacher"].includes(role));
+    const canManageBehavior = Boolean(role && ["principal", "admin", "teacher"].includes(role));
     const canReadIncidents = (canIncidents !== undefined ? Boolean(canIncidents) : true) &&
       Boolean(role && ["principal", "supervisor"].includes(role));
     const canManageIncidents = canReadIncidents && Boolean(role && role === "principal");

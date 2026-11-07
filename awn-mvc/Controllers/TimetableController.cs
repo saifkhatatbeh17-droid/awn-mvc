@@ -27,19 +27,19 @@ public sealed class TimetableController(TimetableService service, ILogger<Timeta
         catch (SqlException e) when (e.Number == 547 || e.Number is >= 51000 and <= 52999) { return Conflict(new { success = false, message = "يتعارض الإجراء مع حصص أو سجلات مرتبطة. لم تُحفظ العملية." }); }
         catch (SqlException e) { logger.LogError(e, "Timetable SQL operation failed"); return StatusCode(503, new { success = false, message = "تعذر تأكيد العملية. حدّث القائمة قبل المحاولة مجددًا." }); }
     }
-    [HttpGet("{school:guid}/{kind}"), Authorize(Roles = "school_admin")]
+    [HttpGet("{school:guid}/{kind}"), Authorize(Roles = "principal,admin")]
     public Task<IActionResult> List(Guid school, string kind, [FromQuery] int offset = 0, [FromQuery] int limit = 100, CancellationToken cancellation = default) => Execute(a => service.ListAsync(a, school, kind, offset, limit, cancellation));
-    [HttpGet("{school:guid}/options/{kind}"), Authorize(Roles = "school_admin")]
+    [HttpGet("{school:guid}/options/{kind}"), Authorize(Roles = "principal,admin")]
     public Task<IActionResult> Options(Guid school, string kind, [FromQuery] string? search = null, [FromQuery] int offset = 0, [FromQuery] int limit = 100, CancellationToken cancellation = default) => Execute(a => service.OptionsAsync(a, school, kind, search, offset, limit, cancellation));
-    [HttpPost("{school:guid}/{kind}"), Authorize(Roles = "school_admin")]
+    [HttpPost("{school:guid}/{kind}"), Authorize(Roles = "principal,admin")]
     public Task<IActionResult> Create(Guid school, string kind, ScheduleInput input, CancellationToken cancellation) => Execute(async a => new { id = await service.SaveAsync(a, school, kind, null, input, cancellation) }, 201);
-    [HttpPatch("{school:guid}/{kind}/{id:guid}"), Authorize(Roles = "school_admin")]
+    [HttpPatch("{school:guid}/{kind}/{id:guid}"), Authorize(Roles = "principal,admin")]
     public Task<IActionResult> Update(Guid school, string kind, Guid id, ScheduleInput input, CancellationToken cancellation) => Execute(async a => new { id = await service.SaveAsync(a, school, kind, id, input, cancellation) });
-    [HttpPost("{school:guid}/auto-distribute"), Authorize(Roles = "principal,school_admin")]
+    [HttpPost("{school:guid}/auto-distribute"), Authorize(Roles = "principal,admin")]
     public Task<IActionResult> AutoDistribute(Guid school, AutoDistributionInput input, CancellationToken cancellation) => Execute(a => service.DistributeAsync(a, school, input, cancellation));
-    [HttpGet("{school:guid}/workload"), Authorize(Roles="principal,school_admin")]
+    [HttpGet("{school:guid}/workload"), Authorize(Roles="principal,admin")]
     public Task<IActionResult> Workload(Guid school,[FromQuery] Guid termId,CancellationToken cancellation)=>Execute(a=>service.WorkloadAsync(a,school,termId,null,cancellation));
-    [HttpPost("{school:guid}/workload"), Authorize(Roles="principal,school_admin")]
+    [HttpPost("{school:guid}/workload"), Authorize(Roles="principal,admin")]
     public Task<IActionResult> SaveWorkload(Guid school,WorkloadConfigurationInput input,CancellationToken cancellation)=>Execute(a=>service.WorkloadAsync(a,school,input.TermId,input,cancellation));
     [HttpGet("calendar")]
     public Task<IActionResult> Calendar([FromQuery] Guid? schoolId = null, [FromQuery] DateOnly? from = null, [FromQuery] int days = 7, [FromQuery] Guid? childId = null, [FromQuery] int offset = 0, [FromQuery] int limit = 100, CancellationToken cancellation = default) => Execute(a => service.CalendarAsync(a, schoolId, from, days, childId, offset, limit, cancellation));

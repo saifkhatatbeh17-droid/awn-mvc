@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 namespace awn_mvc.Controllers;
 
-[ApiController, Route("api/admin/access"), Authorize(Roles = "admin,platform_owner"), AutoValidateAntiforgeryToken]
+[ApiController, Route("api/admin/access"), Authorize(Roles = "admin"), AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccountAccessController(AccountAccessService service, ILogger<AccountAccessController> logger) : ControllerBase
 {

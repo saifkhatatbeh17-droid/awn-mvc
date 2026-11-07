@@ -21,7 +21,7 @@ const root=path.resolve('awn-mvc/wwwroot');
     const dom=new JSDOM(source,{url:`http://localhost/${role}-dashboard.html`,runScripts:'dangerously',virtualConsole:vc,pretendToBeVisual:true,beforeParse(w){
       w.Headers=Headers;w.tailwind={};w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
       w.localStorage.setItem('awn_session',JSON.stringify({username:role,role,name:'حساب الاختبار'}));
-      w.fetch=async url=>({ok:true,status:200,json:async()=>JSON.parse(fs.readFileSync(path.join(root,new URL(url,'http://localhost/').pathname),'utf8'))});
+      w.fetch=async url=>{if(String(url).includes('/api/auth/me'))return {ok:true,status:200,json:async()=>({user:{username:role,role,name:'حساب الاختبار',isActive:true}})};return {ok:true,status:200,json:async()=>JSON.parse(fs.readFileSync(path.join(root,new URL(url,'http://localhost/').pathname),'utf8'))};};
       w.scrollTo=()=>{};
     }});
     await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(role+': load timeout')),5000);dom.window.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});});

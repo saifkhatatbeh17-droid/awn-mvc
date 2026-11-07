@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 
 namespace awn_mvc.Controllers;
 
-[ApiController, Route("api/admin/audit"), Authorize(Roles = "admin,platform_owner")]
+[ApiController, Route("api/admin/audit"), Authorize(Roles = "admin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminAuditController(SqlAccountStore accounts) : ControllerBase
 {

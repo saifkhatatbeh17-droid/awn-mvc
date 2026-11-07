@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 
 namespace awn_mvc.Controllers;
 
-[ApiController, Route("api/admin/users"), Authorize(Roles = "admin,platform_owner"), AutoValidateAntiforgeryToken]
+[ApiController, Route("api/admin/users"), Authorize(Roles = "admin"), AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminAccountWriteController(AdminAccountManagement management, SqlAccountStore accounts) : ControllerBase
 {
