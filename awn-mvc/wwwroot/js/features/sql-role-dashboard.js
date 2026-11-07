@@ -17,7 +17,6 @@ import "./finance-workspace.js?v=principal-finance-review";
 import "./behavior-workspace.js?v=operations-20261102";
 import "./communication-workspace.js?v=shared-messages";
 import "./payroll-workspace.js?v=operations-20261102";
-import "./transport-workspace.js?v=operations-20261102";
 import "./session-contexts.js?v=operations-20261101";
 import "./term-plan.js";
 import "./school-workflows.js?v=principal-leave-review";
@@ -1234,7 +1233,6 @@ async function renderContent(id) {
   if((role==="parent"&&id==="view-fees")||(role==="principal"&&id==="view-finance"))return '<div data-fin-host></div>';
   if (id === "view-circulars") return '<div data-circulars-host></div>';
   if (id === "view-appointments") return '<div data-appointments-host></div>';
-  if (id === "view-transport") return '<div data-transport-host></div>';
   if ((role === "teacher" && id === "view-students") || (role === "principal" && id === "view-homeroom")) return '<div data-homeroom-host></div>';
   if (id === "view-incidents")
     return `<div data-behavior-host data-initial-tab="${id === "view-incidents" ? "incidents" : "ledger"}"></div>`;
@@ -1413,8 +1411,6 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     if(homeroomHost)await AwnHomeroom.mount(homeroomHost,{role});
     const behaviorHost=target.querySelector("[data-behavior-host]");
     if(behaviorHost)await AwnBehavior.mount(behaviorHost,{school:user.schoolId,role,initialTab:behaviorHost.dataset.initialTab||"ledger",student:role==="parent"?selectedChild:null});
-    const transportHost=target.querySelector("[data-transport-host]");
-    if(transportHost)await AwnTransport.mountTransport(transportHost,{school:user.schoolId,role});
     const employmentHost=target.querySelector("[data-ep-host]");
     if(employmentHost)await AwnEmploymentProfile.mount(employmentHost,{school:user.schoolId,name:user.name,leaveRoute:(role==="principal"||role==="supervisor")?"view-my-leaves":"view-leave-requests"});
     const payslipsHost=target.querySelector("[data-payslips-host]");

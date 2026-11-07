@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="assets/css/behavior-workspace.css?v=operations-20261102">
 <link rel="stylesheet" href="assets/css/communication-workspace.css?v=shared-messages">
 <link rel="stylesheet" href="assets/css/payroll-workspace.css?v=operations-20261102">
-<link rel="stylesheet" href="assets/css/transport-workspace.css?v=operations-20261102">
-<link rel="stylesheet" href="assets/css/integrations-workspace.css?v=operations-20261102">
+
+
 <a class="awn-sidebar-skip" href="#dashboard-main">انتقل إلى المحتوى</a>
 <div id="sidebar-overlay" class="hidden" data-awn-sidebar-backdrop></div>
 <aside id="sidebar" class="awn-sidebar dashboard-shell__sidebar" data-app-sidebar></aside>
@@ -24,7 +24,7 @@
   <div data-sql-panels>
    <section id="view-dashboard" data-sql-panel hidden></section>
    @if(Model.Role=="parent"){
-    <section id="view-children" data-sql-panel hidden><div data-connected-links="parent"></div></section>
+    <section id="view-children" data-sql-panel hidden></section>
    }
    <section id="@scheduleId" data-sql-panel hidden><div class="sql-card sql-calendar" data-own-timetable="@Model.Role" aria-live="polite"></div></section>
   </div>

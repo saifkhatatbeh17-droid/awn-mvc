@@ -26,15 +26,17 @@
     <script src="js/config/roles.js" asp-append-version="true"></script>
     <script src="js/utils/shared.js"></script>
     <script src="js/services/http-client.js"></script>
-    <script src="js/services/demo-store.js"></script>
+    @if (Runtime.DemoMode) { <script src="js/services/demo-store.js"></script> }
     <script src="js/services/session.js"></script>
     <script src="js/components/ui.js"></script>
     <script src="js/components/brand.js"></script>
     <script src="js/components/app-shell.js"></script>
+    @if (Runtime.DemoMode) {
     <link rel="stylesheet" href="assets/css/assignments.css">
     <link rel="stylesheet" href="assets/css/gradebook.css">
     <link rel="stylesheet" href="assets/css/school-administration.css">
     <link rel="stylesheet" href="assets/css/openemis-exchange.css">
+    }
 
 }
 
@@ -692,9 +694,11 @@
       @if (!Runtime.DemoMode) { <label class="admin-field"><span>نطاق الحساب</span><select name="scope" required></select></label><input type="hidden" name="revision"><input type="hidden" name="grantId"> }
       <div class="admin-dialog__actions"><button class="admin-secondary-button" type="button" data-dialog-close>إلغاء</button><button class="admin-primary-button" type="submit" data-save-user>حفظ المستخدم</button></div>
     </form></dialog>
+    @if (Runtime.DemoMode) {
     <script src="js/core/bootstrap.js"></script>
     <script src="js/services/family-directory.js"></script>
     <script src="js/services/grading-policy-service.js"></script>
     <script src="js/services/gradebook-service.js"></script>
     <script src="js/features/gradebook.js"></script>
     <script src="js/features/grading-policies.js"></script>
+    }
