@@ -21,7 +21,7 @@ internal sealed record StoredEnrollment(Guid Id, Guid Student, Guid Year, Guid C
 
 public sealed class EnrollmentService(SqlAccountStore accounts)
 {
-    private static bool Global(AccountSession a) => a.OrganizationId is null && a.SchoolId is null && a.SqlRole is "admin" or "platform_owner";
+    private static bool Global(AccountSession a) => a.OrganizationId is null && a.SchoolId is null && a.SqlRole is "admin";
     private static SqlCommand Command(SqlConnection c, SqlTransaction? t, string sql, params (string Key, SqlDbType Type, object? Value)[] parameters)
     {
         var cmd = new SqlCommand(sql, c, t);

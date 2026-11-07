@@ -27,11 +27,6 @@
     principal: "مدير المدرسة",
     supervisor: "مشرف تربوي",
     teacher: "معلم",
-    school_admin: "إدارة مدرسية",
-    receptionist: "الاستقبال والتسجيل",
-    hr_officer: "الموارد البشرية",
-    transport_officer: "مسؤول النقل",
-    clinic_nurse: "العيادة المدرسية",
     parent: "ولي أمر",
     student: "طالب",
     admin: "مدير النظام"
@@ -103,7 +98,7 @@
         const res = await AwnHttp.data(url);
         circulars = res?.records || [];
         total = res?.total ?? circulars.length;
-        if (audienceRoles === null && ["admin", "school_admin", "principal", "vice_principal"].includes(role)) {
+        if (audienceRoles === null && ["admin", "principal"].includes(role)) {
           audienceRoles = (await AwnHttp.data(`${base}/circulars/audience-options`))?.roles || [];
         }
       } catch (err) {
@@ -126,7 +121,7 @@
     }
 
     function render() {
-      const canManage = ["admin", "school_admin", "principal", "vice_principal"].includes(role);
+      const canManage = ["admin", "principal"].includes(role);
       host.innerHTML = `
         <div class="comm-workspace ${principal ? "principal-circulars" : ""}">
           <div class="comm-card ${principal ? "pc-hero" : ""}">
@@ -506,8 +501,8 @@
     }
 
     function render() {
-      const isTeacherOrStaff = ["admin", "teacher", "school_admin", "principal", "vice_principal"].includes(role);
-      const isPrincipalOrAdmin = ["admin", "school_admin", "principal"].includes(role);
+      const isTeacherOrStaff = ["admin", "teacher", "principal"].includes(role);
+      const isPrincipalOrAdmin = ["admin", "principal"].includes(role);
       const isGuardian = ["parent", "guardian"].includes(role);
 
       host.innerHTML = `

@@ -207,7 +207,7 @@
       s.detail = detail;
       s.files = p.content.fileIds || [];
       const editable =
-        ["teacher", "school_admin"].includes(s.role) && ["draft", "returned"].includes(p.status);
+        ["teacher"].includes(s.role) && ["draft", "returned"].includes(p.status);
       let html = `<p>${esc(p.title)} · ${text(p.status)} · النسخة ${p.version}</p>${button("back", "العودة للقائمة")}`;
       if (p.planType === "term") html = `<div class="term-detail-heading"><div><span class="term-kicker">الخطة الفصلية</span><h2>${esc(p.title)}</h2><p><span class="term-status">${text(p.status)}</span><span>النسخة ${p.version}</span></p></div><div class="sql-actions"><button type="button" data-wf-action="back" class="term-back-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>العودة للخطط</span></button><button type="button" data-wf-action="print-term-plan" class="term-print-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V3h12v5M6 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 11h2"/></svg><span>طباعة النموذج الرسمي</span></button></div></div>`;
       if (editable) html += await planForm(s, p);
@@ -216,8 +216,8 @@
       else
         html += `<h3>الأهداف</h3><p class="wf-pre">${esc(p.content.objectives)}</p><h3>الأنشطة</h3><p class="wf-pre">${esc(p.content.activities)}</p><h3>التقييم</h3><p class="wf-pre">${esc(p.content.assessment)}</p><div data-wf-files>${files(s, false)}</div>`;
       if (p.planType === "term" && editable) html += `<details class="term-extra"><summary>خيارات إضافية</summary><form data-wf-form="plan-decision"><input type="hidden" name="note" value="أرشفة الخطة الفصلية"><p>تؤدي الأرشفة إلى إخراج الخطة من العمل الجاري.</p><button name="action" value="archive">أرشفة الخطة</button></form></details>`;
-      else html += `<form data-wf-form="plan-decision">${area("note", "ملاحظات الإجراء", "", 3000)}${editable ? '<p>يتطلب اعتماد هذا النموذج موافقة المدير والمشرف التربوي معًا على النسخة نفسها.</p><button name="action" value="submit">إرسال إلى المدير والمشرف التربوي</button>' : ""}${["supervisor", "principal"].includes(s.role) && p.status === "submitted" ? `${detail.reviews.some(r => r.version === p.version && r.reviewerRole === s.role && r.decision === "approved") ? "<p>تم تسجيل موافقتك؛ بانتظار الطرف الآخر.</p>" : '<button name="action" value="approved">اعتماد الخطة</button>'}<button name="action" value="returned">إعادة للتعديل</button>` : ""}${["teacher", "school_admin"].includes(s.role) && ["draft", "returned", "approved"].includes(p.status) ? '<button name="action" value="archive">أرشفة</button>' : ""}</form>`;
-      if (p.status === "approved" && ["teacher", "school_admin"].includes(s.role))
+      else html += `<form data-wf-form="plan-decision">${area("note", "ملاحظات الإجراء", "", 3000)}${editable ? '<p>يتطلب اعتماد هذا النموذج موافقة المدير والمشرف التربوي معًا على النسخة نفسها.</p><button name="action" value="submit">إرسال إلى المدير والمشرف التربوي</button>' : ""}${["supervisor", "principal"].includes(s.role) && p.status === "submitted" ? `${detail.reviews.some(r => r.version === p.version && r.reviewerRole === s.role && r.decision === "approved") ? "<p>تم تسجيل موافقتك؛ بانتظار الطرف الآخر.</p>" : '<button name="action" value="approved">اعتماد الخطة</button>'}<button name="action" value="returned">إعادة للتعديل</button>` : ""}${["teacher"].includes(s.role) && ["draft", "returned", "approved"].includes(p.status) ? '<button name="action" value="archive">أرشفة</button>' : ""}</form>`;
+      if (p.status === "approved" && ["teacher"].includes(s.role))
         html += `<form data-wf-form="progress">${field("completedUnits", "الوحدات المنجزة", "number", detail.progress?.completedUnits ?? 0)}${field("totalUnits", "إجمالي وحدات الخطة", "number", detail.progress?.totalUnits ?? 1)}${field("note", "ملاحظة تقدم التنفيذ", "text", detail.progress?.note || "")}<button>حفظ تقدم التنفيذ</button></form>`;
       else if (detail.progress)
         html += `<p>تقدم التنفيذ: ${detail.progress.completedUnits} / ${detail.progress.totalUnits} وحدة · ${esc(detail.progress.note)}</p>`;
@@ -513,7 +513,7 @@
       detail = `<h3>${esc(user.name)} / ${esc(user.username)}</h3><form data-wf-form="access-basics">${field("name", "اسم العرض", "text", user.name, true, 100)}${field("username", "اسم الدخول", "text", user.username, true, 50)}${field("note", "سبب تعديل بيانات الحساب")}<button>حفظ بيانات الحساب دون تغيير الأدوار</button></form><form data-wf-form="access-grant"><label>الدور الإضافي في المدرسة المختارة<select name="role">${Object.entries(
         AwnRoles.definitions,
       )
-        .filter(([key]) => !["admin", "platform_owner", "organization_owner"].includes(key))
+        .filter(([key]) => !["admin"].includes(key))
         .map(([key, r]) => option(key, r.label, "teacher"))
         .join(
           "",

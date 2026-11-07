@@ -108,7 +108,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         }
         else
         {
-            if ((string)old["reviewRole"]! is "admin" or "hr_officer" && a.Role != "admin")
+            if ((string)old["reviewRole"]! is "admin" && a.Role != "admin")
                 throw new OperationProblem(403, "طلب المدير يراجع من الأدمن فقط.");
             if (a.Role is not ("principal" or "admin"))
                 throw new OperationProblem(403, "القرار من صلاحية إدارة المدرسة أو النظام.");

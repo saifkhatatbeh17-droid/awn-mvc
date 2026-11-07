@@ -144,7 +144,7 @@ public sealed class AccountAccessService(SqlAccountStore accounts, MemoryTicketS
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
         var scope = await Scope(c, t, a, schoolId, "users.manage", cancellation);
         Guid? person;
-        await using (var cmd = Command(c, t, "SELECT PersonId FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE UserId=@u AND RowVersion=@revision AND NOT EXISTS(SELECT 1 FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId WHERE ur.UserId=@u AND ur.Status='active' AND r.Code='platform_owner');", ("@u", SqlDbType.UniqueIdentifier, user), ("@revision", SqlDbType.Timestamp, revision)))
+        await using (var cmd = Command(c, t, "SELECT PersonId FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE UserId=@u AND RowVersion=@revision;", ("@u", SqlDbType.UniqueIdentifier, user), ("@revision", SqlDbType.Timestamp, revision)))
         await using (var r = await cmd.ExecuteReaderAsync(cancellation))
         {
             if (!await r.ReadAsync(cancellation))

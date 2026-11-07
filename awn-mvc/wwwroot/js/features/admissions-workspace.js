@@ -61,7 +61,7 @@
     }
 
     function renderShell() {
-      const canManage = ["admissions_officer", "admin", "principal"].includes(role);
+      const canManage = role === "admin";
 
       host.innerHTML = `
         <div class="adm-workspace">
@@ -296,7 +296,7 @@
         const d = await AwnHttp.data(`${base}/applications/${id}`);
         const app = d.application;
         const decisions = d.decisions || [];
-        const canManage = ["admissions_officer", "admin", "principal"].includes(role);
+        const canManage = role === "admin";
         const canDecide = canManage && !["enrolled", "withdrawn"].includes(app.status);
 
         detailsHost.innerHTML = `
@@ -462,7 +462,7 @@
     }
 
     function render() {
-      const canManage = ["receptionist", "admin", "principal"].includes(role);
+      const canManage = role === "admin";
 
       host.innerHTML = `
         <div class="adm-workspace">

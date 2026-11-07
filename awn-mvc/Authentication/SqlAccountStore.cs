@@ -126,14 +126,9 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
         foreach (var candidate in candidates)
         {
             var session = candidate.Session;
-            if (session.SqlRole is "admin" or "platform_owner")
+            if (session.SqlRole is "admin")
             {
                 if (session.OrganizationId is not null || session.SchoolId is not null)
-                    continue;
-            }
-            else if (session.SqlRole == "organization_owner")
-            {
-                if (session.OrganizationId is null || session.SchoolId is not null)
                     continue;
             }
             else if (session.SchoolId is null || session.OrganizationId is null)

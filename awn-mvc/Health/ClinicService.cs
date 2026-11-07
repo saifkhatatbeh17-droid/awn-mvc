@@ -303,7 +303,7 @@ public sealed class ClinicService(SqlAccountStore accounts)
             ps.Add(("@dt", SqlDbType.Date, date.Value.ToDateTime(TimeOnly.MinValue)));
         }
 
-        // Medical Confidentiality Filter: Only clinic_staff can view restricted medical encounter details
+        // Medical Confidentiality Filter: Restricted medical encounter details require the configured clinical permission
         var isClinician = a.Role is "principal" or "admin";
 
         var sql =

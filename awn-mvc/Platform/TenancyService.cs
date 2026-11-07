@@ -106,8 +106,6 @@ public sealed class TenancyService(SqlAccountStore accounts)
     {
         if (a.Role != "admin")
             throw new OperationProblem(403, "غير مصرح لك بالوصول لإدارة المؤسسات والتراخيص.");
-        if (a.Role == "organization_owner" && !a.OrganizationId.HasValue)
-            throw new OperationProblem(403, "حساب مالك المؤسسة غير مرتبط بمؤسسة فعالة.");
         if (!await SqlPermissionGate.AllowsAsync(c, t, a, requiredPerm, ct))
             throw new OperationProblem(403, "غير مصرح لك بتنفيذ هذا الإجراء في إدارة المنصة والمؤسسات.");
     }
@@ -122,7 +120,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         await EnsureTenancyPermissionAsync(c, null, a, "tenancy.read", ct);
 
-        var orgId = a.Role == "organization_owner" ? a.OrganizationId : null;
+        Guid? orgId = null;
 
         var orgWhere = orgId.HasValue ? "WHERE OrganizationId = @org" : "";
         var schWhere = orgId.HasValue ? "WHERE OrganizationId = @org" : "";
@@ -180,11 +178,6 @@ public sealed class TenancyService(SqlAccountStore accounts)
             ("@off", SqlDbType.Int, Math.Max(0, offset))
         };
 
-        if (a.Role == "organization_owner")
-        {
-            where += "AND o.OrganizationId = @orgId ";
-            ps.Add(("@orgId", SqlDbType.UniqueIdentifier, a.OrganizationId));
-        }
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -259,8 +252,6 @@ public sealed class TenancyService(SqlAccountStore accounts)
         if (x.Id.HasValue)
         {
             orgId = x.Id.Value;
-            if (a.Role == "organization_owner" && a.OrganizationId != orgId)
-                throw new OperationProblem(403, "لا يمكنك تعديل مؤسسة أخرى.");
 
             var rows = await ExecCommand(
                 c, t,
@@ -320,9 +311,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
             ("@off", SqlDbType.Int, Math.Max(0, offset))
         };
 
-        if (a.Role == "organization_owner" && orgId.HasValue && orgId != a.OrganizationId)
-            throw new OperationProblem(403, "لا يمكنك استعراض مدارس مؤسسة أخرى.");
-        var targetOrg = a.Role == "organization_owner" ? a.OrganizationId : orgId;
+        var targetOrg = orgId;
         if (targetOrg.HasValue)
         {
             where += "AND s.OrganizationId = @org ";
@@ -388,7 +377,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
         if (x.Status is not ("active" or "suspended" or "closed"))
             throw new OperationProblem(400, "حالة المدرسة غير صالحة.");
 
-        var orgId = a.Role == "organization_owner" ? a.OrganizationId : (x.OrganizationId ?? a.OrganizationId);
+        var orgId = x.OrganizationId ?? a.OrganizationId;
         if (!orgId.HasValue)
             throw new OperationProblem(400, "المؤسسة التابعة للمدرسة مطلوبة.");
 
@@ -472,9 +461,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         await EnsureTenancyPermissionAsync(c, null, a, "tenancy.read", ct);
 
-        if (a.Role == "organization_owner" && orgId.HasValue && orgId != a.OrganizationId)
-            throw new OperationProblem(403, "لا يمكنك استعراض مدارس مؤسسة أخرى.");
-        var targetOrg = a.Role == "organization_owner" ? a.OrganizationId : orgId;
+        var targetOrg = orgId;
         var where = targetOrg.HasValue ? "WHERE ol.OrganizationId = @org " : "";
 
         var sql =

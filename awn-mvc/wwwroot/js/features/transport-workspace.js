@@ -34,7 +34,7 @@
     async function mountTransport(host, ctx) {
         if (!host) return;
         const school = ctx.school;
-        const canManage = ["transport_officer", "principal"].includes(ctx.role);
+        const canManage = ["admin"].includes(ctx.role);
         let activeTab = "runs"; // runs, routes, enrollments, vehicles
         let runs = [];
         let routes = [];

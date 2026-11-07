@@ -52,14 +52,12 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
                 throw new AccountProblem(400, "اختر مدرسة فعلية لهذا الدور قبل إنشاء الحساب.");
             return (null, null);
         }
-        if (role == "organization_owner" && !scope.StartsWith("org:"))
-            throw new AccountProblem(400, "مالك المؤسسة يحتاج نطاق مؤسسة.");
         if (role == "admin" && scope != "global")
-            throw new AccountProblem(400, "إدارة النظام دور تقني عام؛ استخدم مسؤول إعداد المدرسة للنطاق المدرسي.");
+            throw new AccountProblem(400, "حساب الآدمن عام؛ اختر نطاق النظام لهذا الدور.");
         var parts = scope.Split(':', 2);
         if (parts.Length != 2 || !Guid.TryParse(parts[1], out var id))
             throw new AccountProblem(400, "نطاق الحساب غير صالح.");
-        if (parts[0] == "org" && role != "organization_owner")
+        if (parts[0] == "org")
             throw new AccountProblem(400, "هذا الدور يحتاج مدرسة محددة.");
         await using var command = Command(connection, transaction, parts[0] switch
         {
@@ -124,8 +122,6 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
                 if (input.GrantId != grant || await reader.ReadAsync(cancellation))
                     throw new AccountProblem(409, "إسنادات الحساب تغيّرت أو متعددة. حدّث القائمة وراجعها.");
             }
-            if (oldRole == "platform_owner")
-                throw new AccountProblem(403, "لا يُعدّل حساب المالك من هذه الشاشة.");
             if (target == actor.Id && (oldRole != input.Role || oldOrg != scope.Organization || oldSchool != scope.School))
                 throw new AccountProblem(409, "لا يمكنك تغيير دور أو نطاق حسابك الحالي.");
         }
@@ -189,7 +185,7 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
         if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation))
             throw new AccountProblem(403, "لا تملك صلاحية تعديل الحسابات.");
-        await using var check = Command(connection, transaction, "SELECT u.Status,u.CredentialHash FROM security.UserAccount u WITH(UPDLOCK,HOLDLOCK) WHERE u.UserId=@id AND NOT EXISTS(SELECT 1 FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId WHERE ur.UserId=u.UserId AND ur.Status='active' AND r.Code='platform_owner');", ("@id", SqlDbType.UniqueIdentifier, id));
+        await using var check = Command(connection, transaction, "SELECT u.Status,u.CredentialHash FROM security.UserAccount u WITH(UPDLOCK,HOLDLOCK) WHERE u.UserId=@id;", ("@id", SqlDbType.UniqueIdentifier, id));
         await using (var reader = await check.ExecuteReaderAsync(cancellation))
         {
             if (!await reader.ReadAsync(cancellation))

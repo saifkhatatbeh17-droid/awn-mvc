@@ -1,4 +1,4 @@
-﻿import "./term-plan.js";
+import "./term-plan.js";
 import "./session-contexts.js?v=operations-20261101";
 import "./school-workflows.js?v=operations-20261101";
 import "./timetable.js?v=timetable-20261101";
@@ -6,7 +6,7 @@ import "./schedule-view.js?v=timetable-20261101";
 import "./school-links.js?v=links-20261101";
 import "./enrollments.js?v=enrollments-20261101";
 import "./people-management.js?v=people-20261101";
-import "../services/admin-service.js?v=academic-20261101";
+import "../services/admin-service.js?v=six-roles-20261107";
 import "./school-administration.js?v=academic-20261101";
 import "./openemis-exchange.js";
 

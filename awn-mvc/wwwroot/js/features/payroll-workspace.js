@@ -80,7 +80,7 @@
     }
 
     function render() {
-      const canManage = ["payroll_officer", "admin", "principal"].includes(role);
+      const canManage = role === "admin";
       const isApprover = ["principal", "admin"].includes(role);
 
       host.innerHTML = `
@@ -532,7 +532,7 @@
     }
 
     function renderShell() {
-      const canManage = ["hr_officer", "admin", "principal"].includes(role);
+      const canManage = role === "admin";
 
       host.innerHTML = `
         <div class="payroll-workspace">
@@ -563,7 +563,7 @@
     function renderContent() {
       const container = host.querySelector("[data-tab-content]");
       if (!container) return;
-      const canManage = ["hr_officer", "admin", "principal"].includes(role);
+      const canManage = role === "admin";
 
       if (activeTab === "contracts") {
         container.innerHTML = `

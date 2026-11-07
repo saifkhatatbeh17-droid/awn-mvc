@@ -9,7 +9,7 @@ namespace awn_mvc.AcademicSetup;
 
 public sealed class AcademicService(SqlAccountStore accounts)
 {
-    private static bool Global(AccountSession a) => a.OrganizationId is null && a.SchoolId is null && a.SqlRole is "admin" or "platform_owner";
+    private static bool Global(AccountSession a) => a.OrganizationId is null && a.SchoolId is null && a.SqlRole is "admin";
     private static SqlCommand Command(SqlConnection c, SqlTransaction? t, string sql, params (string Key, SqlDbType Type, object? Value)[] parameters)
     {
         var command = new SqlCommand(sql, c, t);

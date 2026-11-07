@@ -15,7 +15,7 @@
     
     <link rel="stylesheet" href="assets/css/variables.css">
     <link rel="stylesheet" href="assets/css/admin-dashboard.css">
-    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "3" : "timetable-20261101")"></script>
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "3" : "six-roles-20261107")"></script>
   
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
     <link rel="stylesheet" href="assets/css/sidebar.css?v=1">
@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="assets/css/components.css?v=1">
     <link rel="stylesheet" href="assets/css/app-shell.css?v=1">
     <script src="js/config/app-config.js"></script>
-    <script src="js/config/roles.js"></script>
+    <script src="js/config/roles.js" asp-append-version="true"></script>
     <script src="js/utils/shared.js"></script>
     <script src="js/services/http-client.js"></script>
     <script src="js/services/demo-store.js"></script>
@@ -47,7 +47,7 @@
         <header class="admin-topbar" data-app-header></header>
 
         <main class="admin-main" id="admin-main" tabindex="-1">
-@if (!Runtime.DemoMode) { <p class="admin-banner" role="status">هذه مساحة إدارة الحسابات والصلاحيات التقنية. شؤون الموظفين والقبول والتسجيل وإعداد المدرسة ضمن مساحات عمل مستقلة. يُعرض أول 1000 حساب ضمن صلاحياتك.</p> }
+@if (!Runtime.DemoMode) { <p class="admin-banner" role="status">إدارة المنظومة للأدوار الستة: الآدمن، المدير، المشرف، المعلم، الطالب وولي الأمر. تُدار الخدمات التشغيلية من حساب الآدمن. يُعرض أول 1000 حساب ضمن صلاحياتك.</p> }
           <div class="admin-page-heading"><div><p class="admin-eyebrow">منصة عون التعليمية</p><h1 data-page-title>نظرة عامة</h1><p data-page-description>متابعة الحسابات وجودة البيانات والأنشطة الإدارية.</p></div><span class="admin-date" data-current-date></span></div>
           <p class="admin-alert" data-admin-error role="alert" hidden></p>
           <p class="admin-live-region" data-admin-status role="status" aria-live="polite"></p>

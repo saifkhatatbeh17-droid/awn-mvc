@@ -27,7 +27,6 @@ public static class AccountRules
     public const string Scheme = "AspNetCore.Identity.V3";
     public static string Normalize(string username) => username.Trim().Normalize(NormalizationForm.FormKC).ToUpperInvariant();
     public static string Stamp(string hash) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hash)));
-    public static bool IsOperationsRole(string role) => false;
     public static bool TrySchoolToday(string zone, out DateOnly today)
     {
         try

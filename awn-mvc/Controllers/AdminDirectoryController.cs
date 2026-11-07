@@ -36,12 +36,12 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
                     SELECT TOP(1) r.Code,o.Name AS OrganizationName,ur.UserRoleId,ur.OrganizationId,ur.SchoolId
                     FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId
                     LEFT JOIN core.Organization o ON o.OrganizationId=ur.OrganizationId
-                    WHERE ur.UserId=u.UserId AND ur.Status='active' AND ur.ValidFrom<=SYSUTCDATETIME()
+                    WHERE ur.UserId=u.UserId AND r.Code IN ('admin','principal','supervisor','teacher','student','parent') AND ur.Status='active' AND ur.ValidFrom<=SYSUTCDATETIME()
                       AND (ur.ValidTo IS NULL OR ur.ValidTo>SYSUTCDATETIME())
                       AND (@global=1 OR (ur.OrganizationId=@organization AND (@school IS NULL OR ur.SchoolId=@school)))
-                    ORDER BY CASE r.Code WHEN 'platform_owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,ur.UserRoleId
+                    ORDER BY CASE r.Code WHEN 'admin' THEN 0 ELSE 1 END,ur.UserRoleId
                 )g
-                WHERE @global=1 OR g.Code IS NOT NULL
+                WHERE g.Code IS NOT NULL
                 ORDER BY u.CreatedAtUtc DESC,u.UserId;
                 """, connection);
             command.Parameters.Add("@global", SqlDbType.Bit).Value = global;
@@ -60,7 +60,7 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
                     revision = Convert.ToBase64String(reader.GetFieldValue<byte[]>(5)),
                     grantId = reader.IsDBNull(6) ? (Guid?)null : reader.GetGuid(6),
                     scope = !reader.IsDBNull(8) ? "school:" + reader.GetGuid(8) : !reader.IsDBNull(7) ? "org:" + reader.GetGuid(7) : "global",
-                    canEdit = global && !reader.IsDBNull(3) && reader.GetString(3) != "platform_owner",
+                    canEdit = global && !reader.IsDBNull(3),
                     isActive = reader.GetBoolean(9)
                 });
             return Ok(new
