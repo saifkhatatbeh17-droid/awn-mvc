@@ -336,7 +336,7 @@ const person = (id, n) => ({
     await expect(await rootClient.send('/api/admin/users',{name:'Retired role probe',username:'retired.'+nonce+'.'+retired,role:retired,scope:'school:'+school}),400,'Retired role cannot be provisioned');
   }
   const workspace=await rootClient.data('/api/workspace?schoolId='+school);
-  for(const module of ['academic','employees','students','guardians','enrollments','family','finance','contracts','payroll','transport','leaves'])
+  for(const module of ['academic','enrollments','grading-policies','admissions','students','guardians','family','finance','payroll','employees','contracts','leaves','balances'])
     assert(workspace.modules.some(m=>m.id===module),'Admin module '+module);
   for (const route of [
     `/api/payroll/${school}/contracts`, `/api/payroll/${school}/components`, `/api/payroll/${school}/runs`,

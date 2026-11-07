@@ -14,13 +14,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     
     <link rel="stylesheet" href="assets/css/variables.css">
-    <link rel="stylesheet" href="assets/css/admin-dashboard.css">
-    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "3" : "six-roles-20261107")"></script>
+    <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=ux-elevated-20261107">
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "3" : "ux-elevated-20261107")"></script>
   
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
     <link rel="stylesheet" href="assets/css/sidebar.css?v=1">
     <script defer src="js/components/sidebar.js?v=1"></script>
-  <link rel="stylesheet" href="assets/css/components.css?v=1">
+    <link rel="stylesheet" href="assets/css/components.css?v=1">
     <link rel="stylesheet" href="assets/css/app-shell.css?v=1">
     <script src="js/config/app-config.js"></script>
     <script src="js/config/roles.js" asp-append-version="true"></script>
@@ -31,10 +31,10 @@
     <script src="js/components/ui.js"></script>
     <script src="js/components/brand.js"></script>
     <script src="js/components/app-shell.js"></script>
-  <link rel="stylesheet" href="assets/css/assignments.css">
-<link rel="stylesheet" href="assets/css/gradebook.css">
-<link rel="stylesheet" href="assets/css/school-administration.css">
-<link rel="stylesheet" href="assets/css/openemis-exchange.css">
+    <link rel="stylesheet" href="assets/css/assignments.css">
+    <link rel="stylesheet" href="assets/css/gradebook.css">
+    <link rel="stylesheet" href="assets/css/school-administration.css">
+    <link rel="stylesheet" href="assets/css/openemis-exchange.css">
 
 }
 
@@ -47,40 +47,606 @@
         <header class="admin-topbar" data-app-header></header>
 
         <main class="admin-main" id="admin-main" tabindex="-1">
-@if (!Runtime.DemoMode) { <p class="admin-banner" role="status">إدارة المنظومة للأدوار الستة: الآدمن، المدير، المشرف، المعلم، الطالب وولي الأمر. تُدار الخدمات التشغيلية من حساب الآدمن. يُعرض أول 1000 حساب ضمن صلاحياتك.</p> }
-          <div class="admin-page-heading"><div><p class="admin-eyebrow">منصة عون التعليمية</p><h1 data-page-title>نظرة عامة</h1><p data-page-description>متابعة الحسابات وجودة البيانات والأنشطة الإدارية.</p></div><span class="admin-date" data-current-date></span></div>
+          <div class="admin-page-heading">
+            <div>
+              <p class="admin-eyebrow">منصة عون التعليمية · الإدارة المركزية</p>
+              <h1 data-page-title>نظرة عامة (IT)</h1>
+              <p data-page-description>إدارة حسابات المنظومة والأقسام الإدارية الخمسة للمدرسة.</p>
+            </div>
+            <span class="admin-date" data-current-date></span>
+          </div>
           <p class="admin-alert" data-admin-error role="alert" hidden></p>
           <p class="admin-live-region" data-admin-status role="status" aria-live="polite"></p>
 
           <section class="admin-view" id="view-overview" data-panel="overview" aria-labelledby="overview-heading">
-            <h2 class="admin-visually-hidden" id="overview-heading">ملخص المنظومة</h2>
-            <div class="admin-banner"><div><span class="admin-banner__tag">لوحة آدمن النظام</span><h2>مرحبًا، <span data-admin-name>@(ViewData["Account"] is awn_mvc.Authentication.AccountSession account ? account.Name : "آدمن النظام")</span></h2><p>تابع الحسابات وجودة بياناتها وآخر التغييرات الإدارية.</p></div><div class="admin-banner__seal" aria-hidden="true"><span>عون</span><small>إدارة المنظومة</small></div></div>
+            <h2 class="admin-visually-hidden" id="overview-heading">ملخص المنظومة والأقسام الخمسة</h2>
+
+            <div class="admin-banner">
+              <div class="admin-banner__content">
+                <span class="admin-banner__tag">بوابة مسؤول النظام · 5 أقسام متكاملة</span>
+                <h2>مرحبًا، <span data-admin-name>@(ViewData["Account"] is awn_mvc.Authentication.AccountSession account ? account.Name : "آدمن النظام")</span></h2>
+                <p>صلاحياتك منظمة في 5 أقسام واضحة ومستقلة: تقنية المعلومات (IT)، تهيئة المدرسة والشعب، القبول والتسجيل، المالية والرواتب، والموارد البشرية (HR).</p>
+                <div class="admin-banner__actions">
+                  <button type="button" class="admin-hero-btn admin-hero-btn--primary" data-quick-add-user>
+                    <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+                    <span>إنشاء حساب جديد</span>
+                  </button>
+                  <a class="admin-hero-btn admin-hero-btn--glass" href="/admin-operations.html">
+                    <span class="material-symbols-outlined" aria-hidden="true">apps</span>
+                    <span>بوابة أقسام المدرسة</span>
+                  </a>
+                </div>
+              </div>
+              <div class="admin-banner__seal" aria-hidden="true">
+                <span>عون</span>
+                <small>إدارة المنظومة</small>
+              </div>
+            </div>
+
             <div class="admin-stats" aria-label="إحصاءات المستخدمين">
-              <article class="admin-stat"><span class="admin-stat__icon" aria-hidden="true">♙</span><span class="admin-stat__label">إجمالي الحسابات</span><strong data-stat="total">—</strong><small>حساب مسجل</small></article>
-              <article class="admin-stat"><span class="admin-stat__icon admin-stat__icon--green" aria-hidden="true">✓</span><span class="admin-stat__label">الحسابات النشطة</span><strong data-stat="active">—</strong><small>يمكنها الوصول</small></article>
-              <article class="admin-stat"><span class="admin-stat__icon admin-stat__icon--gold" aria-hidden="true">⊘</span><span class="admin-stat__label">الحسابات الموقوفة</span><strong data-stat="inactive">—</strong><small>الوصول موقوف</small></article>
-              <article class="admin-stat"><span class="admin-stat__icon" aria-hidden="true">▤</span><span class="admin-stat__label">الهيئات التعليمية</span><strong data-stat="educators">—</strong><small>معلم ومدير ومشرف</small></article>
-              <article class="admin-stat"><span class="admin-stat__icon admin-stat__icon--gold" aria-hidden="true">⌂</span><span class="admin-stat__label">الجهات المسجلة</span><strong data-stat="organizations">—</strong><small>مدرسة أو جهة فريدة</small></article>
+              <article class="admin-stat">
+                <span class="admin-stat__icon material-symbols-outlined" aria-hidden="true">group</span>
+                <span class="admin-stat__label">إجمالي الحسابات</span>
+                <strong data-stat="total">—</strong>
+                <small>حساب مسجل في المنظومة</small>
+              </article>
+              <article class="admin-stat">
+                <span class="admin-stat__icon admin-stat__icon--green material-symbols-outlined" aria-hidden="true">verified_user</span>
+                <span class="admin-stat__label">الحسابات النشطة</span>
+                <strong data-stat="active">—</strong>
+                <small>يمكنها الدخول والعمل</small>
+              </article>
+              <article class="admin-stat">
+                <span class="admin-stat__icon admin-stat__icon--gold material-symbols-outlined" aria-hidden="true">person_off</span>
+                <span class="admin-stat__label">الحسابات الموقوفة</span>
+                <strong data-stat="inactive">—</strong>
+                <small>الوصول معلّق مؤقتاً</small>
+              </article>
+              <article class="admin-stat">
+                <span class="admin-stat__icon material-symbols-outlined" aria-hidden="true">school</span>
+                <span class="admin-stat__label">الهيئات التعليمية</span>
+                <strong data-stat="educators">—</strong>
+                <small>مدير ومشرف ومعلم</small>
+              </article>
+              <article class="admin-stat">
+                <span class="admin-stat__icon admin-stat__icon--gold material-symbols-outlined" aria-hidden="true">domain</span>
+                <span class="admin-stat__label">المدارس المسجلة</span>
+                <strong data-stat="organizations">—</strong>
+                <small>نطاق مدرسي مفعل</small>
+              </article>
             </div>
+
+            <section class="admin-departments-section" aria-label="الأقسام الإدارية الخمسة">
+              <div class="admin-section-header">
+                <div>
+                  <span class="admin-eyebrow">الهيكلة المعتمدة لدور الآدمن</span>
+                  <h2>الأقسام الإدارية الخمسة</h2>
+                  <p>اختر أي خدمة فرعية للانتقال إليها مباشرةً بضغطة واحدة، أو افتح القسم الكامل لاستعراض جميع أدواته.</p>
+                </div>
+              </div>
+
+              <div class="admin-dept-matrix">
+                <!-- القسم 1: تقنية المعلومات (IT) -->
+                <article class="admin-dept-card admin-dept-card--it">
+                  <header class="admin-dept-card__head">
+                    <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+                    <div class="admin-dept-card__titles">
+                      <span class="admin-dept-badge">القسم 1 · تقنية المعلومات (IT)</span>
+                      <h3>إدارة حسابات المنظومة</h3>
+                    </div>
+                  </header>
+                  <p class="admin-dept-card__desc">إنشاء الحسابات وتعديلها وتفعيلها أو إيقافها للأدوار الستة المعتمدة (طالب، معلم، ولي أمر، مشرف، مدير، آدمن).</p>
+                  <div class="admin-service-list" role="list">
+                    <button type="button" class="admin-service-row" data-view="users">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">groups</span>
+                      <span class="admin-service-row__copy">
+                        <strong>دليل الحسابات والصلاحيات</strong>
+                        <small>بحث وتصفية وتعديل الحسابات وتفعيلها</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </button>
+                    <button type="button" class="admin-service-row" data-quick-add-user>
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">person_add</span>
+                      <span class="admin-service-row__copy">
+                        <strong>إضافة حساب مستخدم جديد</strong>
+                        <small>إنشاء حساب جديد وربطه بالدور والمدرسة</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </button>
+                  </div>
+                  <footer class="admin-dept-card__foot">
+                    <button type="button" class="admin-primary-button admin-dept-btn-full" data-view="users">
+                      <span>فتح قسم تقنية المعلومات (IT)</span>
+                      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </button>
+                  </footer>
+                </article>
+
+                <!-- القسم 2: تهيئة المدرسة والشعب -->
+                <article class="admin-dept-card admin-dept-card--setup">
+                  <header class="admin-dept-card__head">
+                    <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">domain</span>
+                    <div class="admin-dept-card__titles">
+                      <span class="admin-dept-badge">القسم 2 · تهيئة المدرسة</span>
+                      <h3>تهيئة المدرسة والشعب</h3>
+                    </div>
+                  </header>
+                  <p class="admin-dept-card__desc">إعداد السنة الدراسية والفصول والصفوف والشعب وسعتها الاستيعابية، وتسكين الطلاب في الشعب، وإعداد سياسات العلامات.</p>
+                  <div class="admin-service-list" role="list">
+                    <a class="admin-service-row" href="/admin-operations.html?dept=setup&amp;view=academic">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                      <span class="admin-service-row__copy">
+                        <strong>تهيئة السنة الدراسية والشعب</strong>
+                        <small>الأعوام، الفصول، الصفوف، الشعب وسعتها، والمباحث</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=setup&amp;view=enrollments">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">chair_alt</span>
+                      <span class="admin-service-row__copy">
+                        <strong>تسكين الطلاب في الشعب</strong>
+                        <small>توزيع الطلبة على الشعب ومتابعة أعدادهم وسعة كل شعبة</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=setup&amp;view=grading-policies">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">tune</span>
+                      <span class="admin-service-row__copy">
+                        <strong>سياسات توزيع العلامات</strong>
+                        <small>ضبط أوزان الفئات التقييمية للعام الدراسي</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </div>
+                  <footer class="admin-dept-card__foot">
+                    <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup">
+                      <span>فتح قسم تهيئة المدرسة</span>
+                      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </footer>
+                </article>
+
+                <!-- القسم 3: القبول والتسجيل -->
+                <article class="admin-dept-card admin-dept-card--admissions">
+                  <header class="admin-dept-card__head">
+                    <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
+                    <div class="admin-dept-card__titles">
+                      <span class="admin-dept-badge">القسم 3 · القبول والتسجيل</span>
+                      <h3>قبول وتسجيل الطلاب وأولياء الأمور</h3>
+                    </div>
+                  </header>
+                  <p class="admin-dept-card__desc">استقبال طلبات القبول الجديدة، وإدارة ملفات الطلاب وأولياء أمورهم، وربط كل طالب بولي أمره.</p>
+                  <div class="admin-service-list" role="list">
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=admissions">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">assignment_ind</span>
+                      <span class="admin-service-row__copy">
+                        <strong>طلبات القبول والتسجيل</strong>
+                        <small>مراجعة طلبات الطلبة الجدد وإصدار قرار القبول</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=students">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">school</span>
+                      <span class="admin-service-row__copy">
+                        <strong>ملفات وسجلات الطلاب</strong>
+                        <small>البيانات الشخصية والأرقام المدرسية للطلبة</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=guardians">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">family_restroom</span>
+                      <span class="admin-service-row__copy">
+                        <strong>ملفات أولياء الأمور</strong>
+                        <small>سجلات أولياء الأمور وبيانات الاتصال</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=family">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">link</span>
+                      <span class="admin-service-row__copy">
+                        <strong>ربط الأبناء بأولياء الأمور</strong>
+                        <small>تحديد صلة القرابة وصلاحيات المتابعة والمالية</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </div>
+                  <footer class="admin-dept-card__foot">
+                    <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions">
+                      <span>فتح قسم القبول والتسجيل</span>
+                      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </footer>
+                </article>
+
+                <!-- القسم 4: المالية والرواتب -->
+                <article class="admin-dept-card admin-dept-card--finance">
+                  <header class="admin-dept-card__head">
+                    <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+                    <div class="admin-dept-card__titles">
+                      <span class="admin-dept-badge">القسم 4 · المالية والرواتب</span>
+                      <h3>المالية وأقساط الطلاب والرواتب</h3>
+                    </div>
+                  </header>
+                  <p class="admin-dept-card__desc">متابعة مدخولات المدرسة المالية وأقساط الطلاب والرسوم وإصدار سندات القبض، وإعداد مسيرات رواتب الموظفين.</p>
+                  <div class="admin-service-list" role="list">
+                    <a class="admin-service-row" href="/admin-operations.html?dept=finance&amp;view=finance">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">payments</span>
+                      <span class="admin-service-row__copy">
+                        <strong>مدخولات المدرسة وأقساط الطلاب</strong>
+                        <small>الرسوم الدراسية، الأقساط، الدفعات، والإيصالات</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=finance&amp;view=payroll">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">request_quote</span>
+                      <span class="admin-service-row__copy">
+                        <strong>مسيرات رواتب الموظفين</strong>
+                        <small>احتساب الرواتب الشهرية والبدلات واعتماد الصرف</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </div>
+                  <footer class="admin-dept-card__foot">
+                    <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=finance">
+                      <span>فتح قسم المالية والرواتب</span>
+                      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </footer>
+                </article>
+
+                <!-- القسم 5: الموارد البشرية (HR) -->
+                <article class="admin-dept-card admin-dept-card--hr">
+                  <header class="admin-dept-card__head">
+                    <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">badge</span>
+                    <div class="admin-dept-card__titles">
+                      <span class="admin-dept-badge">القسم 5 · الموارد البشرية (HR)</span>
+                      <h3>شؤون وعقود الموظفين</h3>
+                    </div>
+                  </header>
+                  <p class="admin-dept-card__desc">إدارة ملفات الكادر الوظيفية، وإبرام وتجديد عقود عمل الموظفين والبدلات، وضبط أرصدة وطلبات الإجازات.</p>
+                  <div class="admin-service-list" role="list">
+                    <a class="admin-service-row" href="/admin-operations.html?dept=hr&amp;view=employees">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">co_present</span>
+                      <span class="admin-service-row__copy">
+                        <strong>ملفات الموظفين والكادر</strong>
+                        <small>السجلات الوظيفية والمسميات وربطها بالحسابات</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=hr&amp;view=contracts">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">description</span>
+                      <span class="admin-service-row__copy">
+                        <strong>عقود عمل الموظفين والبدلات</strong>
+                        <small>إبرام العقود وتحديد الراتب الأساسي والعلاوات</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=hr&amp;view=leaves">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">event_busy</span>
+                      <span class="admin-service-row__copy">
+                        <strong>إجازات الإدارة</strong>
+                        <small>مراجعة طلبات الإجازات الإدارية واعتمادها</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=hr&amp;view=balances">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">event_available</span>
+                      <span class="admin-service-row__copy">
+                        <strong>أرصدة الإجازات</strong>
+                        <small>تخصيص وتحديث الأرصدة السنوية والمرضية</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </div>
+                  <footer class="admin-dept-card__foot">
+                    <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=hr">
+                      <span>فتح قسم الموارد البشرية (HR)</span>
+                      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                  </footer>
+                </article>
+              </div>
+            </section>
+
             <div class="admin-content-grid">
-              <section class="admin-card"><div class="admin-card__heading"><div><h2>توزيع الحسابات</h2><p>عدد الحسابات حسب الدور المسجل.</p></div><button class="admin-text-button" type="button" data-go-users>عرض المستخدمين</button></div><div class="admin-role-list" data-role-summary></div></section>
-              <section class="admin-card"><div class="admin-card__heading"><div><h2>حالة الواجهة</h2><p>مؤشرات إعداد الربط.</p></div><span class="admin-pill" data-api-state>تجريبي</span></div><div class="admin-connection-body"><span class="admin-connection-mark" aria-hidden="true">✓</span><div><strong data-api-heading>الواجهة تعمل في وضع تجريبي</strong><p data-api-description>البيانات محلية وغير معتمدة كسجلات رسمية.</p></div></div><button class="admin-secondary-button" type="button" data-view="system">تفاصيل الربط</button></section>
-              <section class="admin-card admin-quality-card"><div class="admin-card__heading"><div><h2>جودة بيانات الحسابات</h2><p>رصد الحسابات التي تحتاج استكمال جهة العمل.</p></div><span class="admin-pill" data-quality-state>جاري الفحص</span></div><div class="admin-quality-count"><strong data-quality-missing>—</strong><span data-quality-message>حسابات بلا جهة مسجلة</span></div><button class="admin-text-button" type="button" data-filter-missing-org>مراجعة الحسابات الناقصة</button></section>
+              <section class="admin-card">
+                <div class="admin-card__heading">
+                  <div>
+                    <h2>توزيع الحسابات حسب الدور</h2>
+                    <p>إحصاء الحسابات المسجلة ضمن الأدوار الستة المعتمدة.</p>
+                  </div>
+                  <button class="admin-text-button" type="button" data-go-users>إدارة الحسابات ←</button>
+                </div>
+                <div class="admin-role-list" data-role-summary></div>
+              </section>
+              <section class="admin-card" hidden>
+                <div class="admin-card__heading"><div><h2>حالة الواجهة</h2><p>مؤشرات إعداد الربط.</p></div><span class="admin-pill" data-api-state>تجريبي</span></div>
+                <div class="admin-connection-body"><span class="admin-connection-mark" aria-hidden="true">✓</span><div><strong data-api-heading>الواجهة تعمل في وضع تجريبي</strong><p data-api-description>البيانات محلية وغير معتمدة كسجلات رسمية.</p></div></div>
+                <button class="admin-secondary-button" type="button" data-view="system">تفاصيل الربط</button>
+              </section>
+              <section class="admin-card admin-quality-card">
+                <div class="admin-card__heading">
+                  <div>
+                    <h2>جودة بيانات الحسابات</h2>
+                    <p>رصد الحسابات التي تحتاج استكمال ربط المدرسة.</p>
+                  </div>
+                  <span class="admin-pill" data-quality-state>جاري الفحص</span>
+                </div>
+                <div class="admin-quality-count">
+                  <strong data-quality-missing>—</strong>
+                  <span data-quality-message>حسابات بلا جهة مسجلة</span>
+                </div>
+                <button class="admin-text-button" type="button" data-filter-missing-org>مراجعة الحسابات الناقصة ←</button>
+              </section>
             </div>
-            <section class="admin-card admin-recent"><div class="admin-card__heading"><div><h2>أحدث الحسابات</h2><p>مراجعة سريعة للحسابات المسجلة.</p></div><button class="admin-text-button" type="button" data-go-users>إدارة الحسابات</button></div><div class="admin-table-wrap"><table class="admin-table"><caption class="admin-visually-hidden">أحدث حسابات المستخدمين</caption><thead><tr><th scope="col">المستخدم</th><th scope="col">اسم الدخول</th><th scope="col">الدور</th><th scope="col">الحالة</th></tr></thead><tbody data-recent-users></tbody></table></div></section>
-            <section class="admin-card admin-recent"><div class="admin-card__heading"><div><h2>آخر النشاطات</h2><p data-recent-activity-note>تغييرات الإدارة المسجلة في هذا المتصفح.</p></div><button class="admin-text-button" type="button" data-view="activity">فتح سجل النشاط</button></div><div class="admin-table-wrap"><table class="admin-table"><caption class="admin-visually-hidden">آخر النشاطات الإدارية</caption><thead><tr><th scope="col">الوقت</th><th scope="col">الإجراء</th><th scope="col">@(Runtime.DemoMode ? "الحساب" : "السجل")</th></tr></thead><tbody data-recent-activity></tbody></table></div></section>
+
+            <section class="admin-card admin-recent">
+              <div class="admin-card__heading">
+                <div>
+                  <h2>أحدث الحسابات المسجلة</h2>
+                  <p>آخر الحسابات التي تم إنشاؤها أو تحديثها في المنظومة.</p>
+                </div>
+                <button class="admin-text-button" type="button" data-go-users>عرض كل الحسابات ←</button>
+              </div>
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <caption class="admin-visually-hidden">أحدث حسابات المستخدمين</caption>
+                  <thead><tr><th scope="col">المستخدم</th><th scope="col">اسم الدخول</th><th scope="col">الدور</th><th scope="col">الحالة</th></tr></thead>
+                  <tbody data-recent-users></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="admin-card admin-recent" hidden>
+              <div class="admin-card__heading"><div><h2>آخر النشاطات</h2><p data-recent-activity-note>تغييرات الإدارة المسجلة في هذا المتصفح.</p></div><button class="admin-text-button" type="button" data-view="activity">فتح سجل النشاط</button></div>
+              <div class="admin-table-wrap"><table class="admin-table"><caption class="admin-visually-hidden">آخر النشاطات الإدارية</caption><thead><tr><th scope="col">الوقت</th><th scope="col">الإجراء</th><th scope="col">@(Runtime.DemoMode ? "الحساب" : "السجل")</th></tr></thead><tbody data-recent-activity></tbody></table></div>
+            </section>
           </section>
 
           <section class="admin-view" id="view-users" data-panel="users" aria-labelledby="users-heading" hidden>
-            <div class="admin-card"><div class="admin-card__heading admin-card__heading--users"><div><h2 id="users-heading">إدارة المستخدمين</h2><p>ابحث حسب الاسم أو اسم الدخول أو الجهة، ثم راجع الحالة والصلاحيات الوظيفية.</p></div><div class="admin-actions"><button class="admin-secondary-button" type="button" data-export-users>تصدير CSV</button><button class="admin-primary-button" type="button" data-add-user>＋ إضافة مستخدم</button></div></div>
+            <div class="admin-dept-hero admin-dept-hero--it">
+              <div class="admin-dept-hero__main">
+                <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+                <div>
+                  <span class="admin-dept-badge">القسم الأول · تقنية المعلومات (IT)</span>
+                  <h2 id="users-heading">إدارة حسابات المنظومة</h2>
+                  <p>إنشاء الحسابات وتعديل بياناتها وتحديد أدوارها الستة وتفعيلها أو إيقافها.</p>
+                </div>
+              </div>
+              <div class="admin-actions">
+                <button class="admin-secondary-button" type="button" data-export-users>تصدير CSV</button>
+                <button class="admin-primary-button" type="button" data-add-user>＋ إضافة مستخدم جديد</button>
+              </div>
+            </div>
+            <div class="admin-card">
               <div class="admin-toolbar admin-toolbar--users">
-                <label class="admin-search"><span aria-hidden="true">⌕</span><span class="admin-visually-hidden">بحث عن مستخدم أو جهة</span><input type="search" data-user-search placeholder="الاسم أو اسم الدخول أو الجهة" autocomplete="off"></label>
-                <label class="admin-filter"><span>الدور</span><select data-role-filter><option value="all">جميع الأدوار</option><option value="admin">آدمن النظام</option><option value="principal">مدير مدرسة</option><option value="supervisor">مشرف تربوي</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option></select></label>
+                <label class="admin-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="admin-visually-hidden">بحث عن مستخدم أو جهة</span><input type="search" data-user-search placeholder="ابحث بالاسم أو اسم الدخول أو المدرسة..." autocomplete="off"></label>
+                <label class="admin-filter"><span>الدور</span><select data-role-filter><option value="all">جميع الأدوار (6)</option><option value="admin">آدمن النظام</option><option value="principal">مدير مدرسة</option><option value="supervisor">مشرف تربوي</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option></select></label>
                 <label class="admin-filter"><span>الحالة</span><select data-status-filter><option value="all">كل الحالات</option><option value="active">نشط</option><option value="inactive">موقوف</option></select></label>
                 <label class="admin-filter"><span>الجهة</span><select data-organization-filter><option value="all">كل الجهات</option><option value="__missing__">بلا جهة مسجلة</option></select></label>
                 <span class="admin-result-count" data-user-count aria-live="polite"></span>
               </div>
               <div class="admin-table-wrap"><table class="admin-table admin-table--users"><caption class="admin-visually-hidden">قائمة حسابات المنظومة</caption><thead><tr><th scope="col">المستخدم</th><th scope="col">اسم الدخول</th><th scope="col">الدور</th><th scope="col">الجهة</th><th scope="col">الحالة</th><th scope="col">الإجراءات</th></tr></thead><tbody data-users-body></tbody></table></div><p class="admin-empty" data-users-empty hidden>لا توجد حسابات مطابقة لخيارات البحث.</p>
+            </div>
+          </section>
+
+          <section class="admin-view" id="view-dept-setup" data-panel="dept-setup" aria-labelledby="dept-setup-heading" hidden>
+            <div class="admin-dept-hero admin-dept-hero--setup">
+              <div class="admin-dept-hero__main">
+                <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">domain</span>
+                <div>
+                  <span class="admin-dept-badge">القسم الثاني · تهيئة المدرسة</span>
+                  <h2 id="dept-setup-heading">قسم تهيئة المدرسة وتسكين الشعب</h2>
+                  <p>تهيئة البنية الأكاديمية للعام الدراسي، ضبط الشعب وسعتها، تسكين الطلاب في الشعب، وإعداد سياسات العلامات.</p>
+                </div>
+              </div>
+              <a class="admin-primary-button" href="/admin-operations.html?dept=setup">فتح مساحة عمل التهيئة الكاملة ←</a>
+            </div>
+            <div class="admin-step-grid">
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                  <span class="admin-step-num">الخدمة 1</span>
+                </div>
+                <h3>تهيئة السنة الدراسية والشعب</h3>
+                <p>إنشاء وتفعيل السنوات الدراسية والفصول والمراحل والصفوف والشعب، وتحديد السعة الاستيعابية لكل شعبة والمباحث الدراسية.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup&amp;view=academic">
+                  <span>بدء تهيئة الهيكل الأكاديمي</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">chair_alt</span>
+                  <span class="admin-step-num">الخدمة 2</span>
+                </div>
+                <h3>تسكين الطلاب في الشعب</h3>
+                <p>توزيع وتسكين الطلبة المسجلين في الصفوف والشعب الدراسية، نقلهم بين الشعب، ومتابعة أعداد الطلاب مقارنةً بسعة كل شعبة.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup&amp;view=enrollments">
+                  <span>فتح تسكين الطلاب في الشعب</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">tune</span>
+                  <span class="admin-step-num">الخدمة 3</span>
+                </div>
+                <h3>سياسات توزيع العلامات</h3>
+                <p>إعداد سياسات التقييم وتوزيع أوزان العلامات (الشهر الأول، الشهر الثاني، المشاركة، الاختبار النهائي) حسب الصف والمبحث.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup&amp;view=grading-policies">
+                  <span>فتح سياسات العلامات</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+            </div>
+          </section>
+
+          <section class="admin-view" id="view-dept-admissions" data-panel="dept-admissions" aria-labelledby="dept-admissions-heading" hidden>
+            <div class="admin-dept-hero admin-dept-hero--admissions">
+              <div class="admin-dept-hero__main">
+                <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
+                <div>
+                  <span class="admin-dept-badge">القسم الثالث · القبول والتسجيل</span>
+                  <h2 id="dept-admissions-heading">قسم قبول وتسجيل الطلاب وأولياء أمورهم</h2>
+                  <p>إدارة دورة قبول الطلبة الجدد بالكامل، وملفات الطلاب وأولياء الأمور، والربط الأسري بينهم.</p>
+                </div>
+              </div>
+              <a class="admin-primary-button" href="/admin-operations.html?dept=admissions">فتح مساحة عمل القبول والتسجيل ←</a>
+            </div>
+            <div class="admin-step-grid">
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">assignment_ind</span>
+                  <span class="admin-step-num">الخدمة 1</span>
+                </div>
+                <h3>طلبات القبول الجديدة</h3>
+                <p>استقبال ومراجعة طلبات التحاق الطلبة الجدد، تدقيق الوثائق، وإصدار قرارات القبول وتخصيص المقاعد الدراسية.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=admissions">
+                  <span>فتح طلبات القبول</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">school</span>
+                  <span class="admin-step-num">الخدمة 2</span>
+                </div>
+                <h3>ملفات الطلاب</h3>
+                <p>إدارة السجلات الرسمية للطلاب المسجلين وأرقامهم المدرسية وربط كل ملف بحساب الطالب في المنظومة.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=students">
+                  <span>فتح ملفات الطلاب</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">family_restroom</span>
+                  <span class="admin-step-num">الخدمة 3</span>
+                </div>
+                <h3>ملفات أولياء الأمور</h3>
+                <p>إدارة سجلات أولياء الأمور وأرقام الهواتف وبيانات التواصل وربطها بحسابات أولياء الأمور.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=guardians">
+                  <span>فتح ملفات أولياء الأمور</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">link</span>
+                  <span class="admin-step-num">الخدمة 4</span>
+                </div>
+                <h3>ربط الأبناء بأولياء أمورهم</h3>
+                <p>توثيق صلة القرابة بين الطالب وولي أمره وتحديد صلاحيات استلام الإشعارات ومتابعة الحضور والعلامات والمالية.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=family">
+                  <span>فتح روابط الأسرة</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+            </div>
+          </section>
+
+          <section class="admin-view" id="view-dept-finance" data-panel="dept-finance" aria-labelledby="dept-finance-heading" hidden>
+            <div class="admin-dept-hero admin-dept-hero--finance">
+              <div class="admin-dept-hero__main">
+                <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+                <div>
+                  <span class="admin-dept-badge">القسم الرابع · المالية والرواتب</span>
+                  <h2 id="dept-finance-heading">قسم المالية وأقساط الطلاب ورواتب الموظفين</h2>
+                  <p>إدارة إيرادات المدرسة وأقساط الطلاب والرسوم والإيصالات، ومسيرات رواتب الموظفين الشهرية.</p>
+                </div>
+              </div>
+              <a class="admin-primary-button" href="/admin-operations.html?dept=finance">فتح مساحة عمل المالية والرواتب ←</a>
+            </div>
+            <div class="admin-step-grid">
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">payments</span>
+                  <span class="admin-step-num">الخدمة 1</span>
+                </div>
+                <h3>مدخولات المدرسة وأقساط الطلاب</h3>
+                <p>إدارة بنود الرسوم الدراسية، ذمم الطلاب، جدولة الأقساط، تحصيل الدفعات وإصدار سندات القبض، والخصومات والإعفاءات.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=finance&amp;view=finance">
+                  <span>فتح مالية الطلاب والأقساط</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">request_quote</span>
+                  <span class="admin-step-num">الخدمة 2</span>
+                </div>
+                <h3>رواتب الموظفين ومسيرات الصرف</h3>
+                <p>إعداد مسيرات الرواتب الشهرية للكادر التعليمي والإداري، احتساب الاستحقاقات والاستقطاعات، واعتماد الصرف.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=finance&amp;view=payroll">
+                  <span>فتح مسيرات الرواتب</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+            </div>
+          </section>
+
+          <section class="admin-view" id="view-dept-hr" data-panel="dept-hr" aria-labelledby="dept-hr-heading" hidden>
+            <div class="admin-dept-hero admin-dept-hero--hr">
+              <div class="admin-dept-hero__main">
+                <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">badge</span>
+                <div>
+                  <span class="admin-dept-badge">القسم الخامس · الموارد البشرية (HR)</span>
+                  <h2 id="dept-hr-heading">قسم الموارد البشرية وعقود الموظفين</h2>
+                  <p>إدارة ملفات الكادر الوظيفية، وإبرام وتجديد عقود عمل الموظفين والبدلات، وإجازات الإدارة وأرصدتها.</p>
+                </div>
+              </div>
+              <a class="admin-primary-button" href="/admin-operations.html?dept=hr">فتح مساحة عمل الموارد البشرية ←</a>
+            </div>
+            <div class="admin-step-grid">
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">co_present</span>
+                  <span class="admin-step-num">الخدمة 1</span>
+                </div>
+                <h3>ملفات الموظفين والكادر</h3>
+                <p>إدارة السجلات الوظيفية للمعلمين والمشرفين والإدارة والمسميات الوظيفية وربطها بحساباتهم الفعالة.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=hr&amp;view=employees">
+                  <span>فتح ملفات الموظفين</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">description</span>
+                  <span class="admin-step-num">الخدمة 2</span>
+                </div>
+                <h3>عقود عمل الموظفين والبدلات</h3>
+                <p>إبرام وتجديد عقود عمل الموظفين وتحديد الراتب الأساسي والبدلات والعلاوات والخصومات الدورية.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=hr&amp;view=contracts">
+                  <span>فتح عقود الموظفين</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">event_busy</span>
+                  <span class="admin-step-num">الخدمة 3</span>
+                </div>
+                <h3>إجازات الإدارة</h3>
+                <p>مراجعة طلبات الإجازات والمغادرات المرفوعة للإدارة واتخاذ قرار الاعتماد أو الرفض مع التوثيق.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=hr&amp;view=leaves">
+                  <span>فتح مراجعة الإجازات</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">event_available</span>
+                  <span class="admin-step-num">الخدمة 4</span>
+                </div>
+                <h3>أرصدة الإجازات</h3>
+                <p>ضبط وتحديث أرصدة الإجازات السنوية والمرضية والاضطرارية للكادر التعليمي والإداري.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=hr&amp;view=balances">
+                  <span>فتح أرصدة الإجازات</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
             </div>
           </section>
 
@@ -110,14 +676,14 @@
             <h2 id="data-exchange-heading" class="admin-visually-hidden">استيراد وتصدير OpenEMIS</h2>
             <div data-openemis-workspace></div>
           </section>
-        <section class="admin-view" id="view-grade-reopening" data-panel="grade-reopening" hidden><div id="gradebook-workspace" class="assignment-workspace"></div></section>
-<section class="admin-view" id="view-grading-policies" data-panel="grading-policies" hidden><div id="grading-policies-workspace" class="assignment-workspace"></div></section>
-</main>
+          <section class="admin-view" id="view-grade-reopening" data-panel="grade-reopening" hidden><div id="gradebook-workspace" class="assignment-workspace"></div></section>
+          <section class="admin-view" id="view-grading-policies" data-panel="grading-policies" hidden><div id="grading-policies-workspace" class="assignment-workspace"></div></section>
+        </main>
       </div>
     </div>
 
     <dialog class="admin-dialog" data-user-dialog aria-labelledby="user-dialog-title"><form class="admin-dialog__form" data-user-form>
-      <div class="admin-dialog__heading"><div><p class="admin-eyebrow">إدارة الحسابات</p><h2 id="user-dialog-title" data-dialog-title>إضافة مستخدم</h2></div><button class="admin-icon-button" type="button" aria-label="إغلاق النافذة" data-dialog-close>×</button></div>
+      <div class="admin-dialog__heading"><div><p class="admin-eyebrow">قسم تقنية المعلومات (IT)</p><h2 id="user-dialog-title" data-dialog-title>إضافة مستخدم</h2></div><button class="admin-icon-button" type="button" aria-label="إغلاق النافذة" data-dialog-close>×</button></div>
       <p class="admin-dialog__notice" data-dialog-notice>في وضع التجربة يُضاف سجل محلي فقط. إنشاء بيانات الدخول الفعلية يتم عبر الخادم.</p><p class="admin-alert" data-form-error role="alert" hidden></p>
       <label class="admin-field"><span>الاسم الكامل</span><input name="name" required minlength="2" maxlength="100" autocomplete="name"></label>
       <label class="admin-field"><span>اسم الدخول</span><input name="username" required minlength="3" maxlength="50" autocomplete="off" dir="ltr"></label>
@@ -126,14 +692,9 @@
       @if (!Runtime.DemoMode) { <label class="admin-field"><span>نطاق الحساب</span><select name="scope" required></select></label><input type="hidden" name="revision"><input type="hidden" name="grantId"> }
       <div class="admin-dialog__actions"><button class="admin-secondary-button" type="button" data-dialog-close>إلغاء</button><button class="admin-primary-button" type="submit" data-save-user>حفظ المستخدم</button></div>
     </form></dialog>
-  <script src="js/core/bootstrap.js"></script>
+    <script src="js/core/bootstrap.js"></script>
     <script src="js/services/family-directory.js"></script>
-<script src="js/services/grading-policy-service.js"></script>
-<script src="js/services/gradebook-service.js"></script>
-<script src="js/features/gradebook.js"></script>
-<script src="js/features/grading-policies.js"></script>
-
-
-
-
-
+    <script src="js/services/grading-policy-service.js"></script>
+    <script src="js/services/gradebook-service.js"></script>
+    <script src="js/features/gradebook.js"></script>
+    <script src="js/features/grading-policies.js"></script>

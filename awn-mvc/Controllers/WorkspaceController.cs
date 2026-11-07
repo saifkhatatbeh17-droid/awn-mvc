@@ -13,38 +13,20 @@ namespace awn_mvc.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<WorkspaceController> logger) : ControllerBase
 {
-    private static readonly (string Id, string Label, string Permission)[] Modules = [
-        ("academic", "إعداد الهيكل الأكاديمي", "school.manage"),
-        ("grading-policies", "إعداد سياسات العلامات", "grading.policies.prepare"),
-        ("finance", "المالية والرسوم والأقساط", "finance.manage"),
-        ("behavior", "السلوك والانضباط المدرسي", "behavior.read"),
-        ("incidents", "الحوادث والمخالفات الحرجة", "incidents.read"),
-        ("circulars", "التعاميم المدرسية", "circulars.read"),
-        ("appointments", "المواعيد والساعات المكتبية", "appointments.manage"),
-        ("payroll", "مسيرات الرواتب والصرف", "payroll.read"),
-        ("contracts", "عقود الموظفين والبدلات", "contracts.read"),
-        ("admissions", "القبول والتسجيل", "admissions.read"),
-        ("visitors", "الاستقبال والزوار", "visitors.read"),
-        ("transport", "النقل المدرسي والأسطول", "transport.read"),
-        ("clinic", "العيادة والصحة المدرسية", "clinic.read"),
-        ("tenancy", "إدارة المنصة والتراخيص والمؤسسات", "tenancy.read"),
-        ("integrations", "استيراد وتصدير بيانات القسم", "integrations.read"),
-        ("employees", "ملفات الموظفين", "profiles.employees.read"),
-        ("students", "ملفات الطلاب", "profiles.students.read"),
-        ("guardians", "ملفات أولياء الأمور", "profiles.guardians.read"),
-        ("enrollments", "التسجيل والنقل", "enrollments.read"),
-        ("family", "روابط الأسرة", "family.links.read"),
-        ("teaching", "إسناد التدريس", "teaching.read"),
-        ("timetable", "إعداد الجداول", "school.manage"),
-        ("scopes", "نطاقات الإشراف", "supervision.assign"),
-        ("staff", "دوام الموظفين", "staff.attendance.manage"),
-        ("leaves", "مراجعة الإجازات", "leave.decide"),
-        ("balances", "إدارة أرصدة الإجازات", "leave.balances.manage"),
-        ("own-leaves", "طلباتي الشخصية", "leave.request"),
-        ("own-balances", "رصيد إجازاتي", "leave.request"),
-        ("profile", "ملفي الوظيفي", "employee.self.read"),
-        ("own-attendance", "دوامي", "employee.self.read"),
-        ("own-payslips", "كشوفات راتبي", "employee.self.read")
+    private static readonly (string Id, string Label, string Permission, string Department)[] Modules = [
+        ("academic", "تهيئة السنة الدراسية والشعب", "school.manage", "setup"),
+        ("enrollments", "تسكين الطلاب في الشعب", "enrollments.read", "setup"),
+        ("grading-policies", "سياسات توزيع العلامات", "grading.policies.prepare", "setup"),
+        ("admissions", "طلبات القبول الجديدة", "admissions.read", "admissions"),
+        ("students", "ملفات الطلاب", "profiles.students.read", "admissions"),
+        ("guardians", "ملفات أولياء الأمور", "profiles.guardians.read", "admissions"),
+        ("family", "ربط الطلاب بأولياء الأمور", "family.links.read", "admissions"),
+        ("finance", "أقساط الطلاب ومدخولات المدرسة", "finance.manage", "finance"),
+        ("payroll", "رواتب الموظفين ومسيرات الصرف", "payroll.read", "finance"),
+        ("employees", "ملفات الموظفين والكادر", "profiles.employees.read", "hr"),
+        ("contracts", "عقود الموظفين والبدلات", "contracts.read", "hr"),
+        ("leaves", "إجازات الإدارة", "leave.decide", "hr"),
+        ("balances", "أرصدة الإجازات", "leave.balances.manage", "hr")
     ];
 
     [HttpGet]
@@ -66,14 +48,13 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
             }
             var modules = new List<object>();
             foreach (var m in Modules)
-                if ((m.Id == "tenancy" || selectedSchool is not null)
-                    && !(a.Role == "admin" && (m.Id.StartsWith("own-", StringComparison.Ordinal) || m.Id == "profile"))
-                    && await SqlPermissionGate.AllowsAsync(c, null, a, m.Permission, cancellation))
+                if (selectedSchool is not null && await SqlPermissionGate.AllowsAsync(c, null, a, m.Permission, cancellation))
                     modules.Add(new
                     {
                         id = m.Id,
                         label = m.Label,
-                        group = m.Id.StartsWith("own-", StringComparison.Ordinal) || m.Id == "profile" ? "personal" : "department"
+                        group = "department",
+                        department = m.Department
                     });
             var schools = new List<object>();
             if (a.Role == "admin")

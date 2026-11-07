@@ -1,10 +1,9 @@
-﻿import "./term-plan.js";
+import "./term-plan.js";
 import "./grading-workspace.js";
 import "./academic-setup.js";
 import "./people-management.js";
 import "./enrollments.js";
 import "./school-links.js";
-import "./timetable.js";
 import "./school-workflows.js";
 import "./session-contexts.js";
 import "./finance-workspace.js";
@@ -18,99 +17,162 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
+
+const departmentDefinitions = [
+  {
+    key: "setup",
+    number: "القسم 2",
+    title: "قسم تهيئة المدرسة",
+    icon: "domain",
+    subtitle: "تهيئة السنة الدراسية والفصول والصفوف والشعب وسعتها، وتسكين الطلاب في الشعب، وإعداد سياسات العلامات.",
+    ids: ["academic", "enrollments", "grading-policies"],
+  },
+  {
+    key: "admissions",
+    number: "القسم 3",
+    title: "قسم القبول والتسجيل",
+    icon: "how_to_reg",
+    subtitle: "استقبال طلبات القبول الجديدة، وإدارة ملفات الطلاب وأولياء أمورهم وروابط الأسرة.",
+    ids: ["admissions", "students", "guardians", "family"],
+  },
+  {
+    key: "finance",
+    number: "القسم 4",
+    title: "قسم المالية والرواتب",
+    icon: "account_balance_wallet",
+    subtitle: "إدارة مدخولات المدرسة المالية وأقساط الطلاب والرسوم والإيصالات، ومسيرات رواتب الموظفين.",
+    ids: ["finance", "payroll"],
+  },
+  {
+    key: "hr",
+    number: "القسم 5",
+    title: "قسم الموارد البشرية (HR)",
+    icon: "badge",
+    subtitle: "إدارة ملفات الموظفين والكادر، وإبرام عقود العمل والبدلات، ومراجعة الإجازات وأرصدتها.",
+    ids: ["employees", "contracts", "leaves", "balances"],
+  },
+];
+
 const serviceDetails = {
-  finance: ["payments", "حسابات الطلاب والرسوم والأقساط والدفعات والاعتمادات"],
-  behavior: ["emoji_events", "سجل ومتابعة السلوك ونقاط التحفيز والمخالفات"],
-  incidents: ["warning", "سجل الحوادث والمخالفات المدرسية والتحقيقات والمتابعة"],
-  circulars: ["campaign", "التعاميم المدرسية والإشعارات وتتبع القراءة والموافقة"],
-  appointments: ["event", "حجز المواعيد مع المعلمين والساعات المكتبية والمقابلات"],
-  admissions: ["how_to_reg", "طلبات القبول والتسجيل للطلبة الجدد وقرارات اللجان"],
-  visitors: ["badge", "سجل زوار المدرسة والاستقبال وتوثيق الدخول والمغادرة"],
-  transport: ["directions_bus", "إدارة أسطول الحافلات وتخطيط المسارات ومتابعة رحلات وركوب الطلبة"],
-  clinic: ["medical_services", "الملفات الصحية للطلبة وخطة الطوارئ وزيارات العيادة"],
-  tenancy: ["hub", "إدارة المنصة والمؤسسات والفروع ومتابعة التراخيص والطاقة الاستيعابية"],
-  integrations: ["sync_alt", "معاينة واستيراد وتصدير ملفات الطلاب أو الموظفين حسب صلاحيات قسمك"],
-  payroll: ["payments", "مسيرات الرواتب واحتساب المستحقات والاستقطاعات والاعتماد والصرف"],
-  contracts: ["description", "عقود عمل الكادر وتعيين بنود الرواتب والبدلات"],
-  "own-payslips": ["receipt_long", "استعراض وطباعة كشوفات راتبك الشهرية المعتمدة"],
-  "grading-policies": ["grading", "إعداد سياسات توزيع العلامات وإرسالها للمدير للاعتماد"],
-  academic: ["domain", "السنوات والفصول والمراحل والمواد والشعب"],
-  employees: ["badge", "ملفات الكادر وربط الحسابات الوظيفية"],
-  students: ["school", "الملفات الدراسية للطلاب المسجلين"],
-  guardians: ["groups", "ملفات أولياء الأمور وبيانات المتابعة"],
-  enrollments: ["how_to_reg", "تسجيل الطلاب ونقلهم بين الشعب"],
-  family: ["family_restroom", "ربط الأبناء بأولياء أمورهم وصلاحيات المتابعة"],
-  teaching: ["menu_book", "إسناد المعلمين للمواد والشعب"],
-  timetable: ["calendar_month", "حصص المدرسة والتحقق من تعارضات الجدول"],
-  scopes: ["manage_accounts", "إسناد المعلمين والمواد للمشرفين"],
-  staff: ["event_available", "تسجيل ومراجعة حضور الموظفين"],
-  leaves: ["fact_check", "مراجعة طلبات الإجازات واتخاذ القرار"],
-  balances: ["tune", "إعداد أرصدة الإجازات ومراجعة حركاتها"],
-  "own-leaves": ["event_note", "تقديم طلباتك ومتابعة القرارات"],
-  "own-balances": ["event_available", "الاطلاع على رصيد إجازاتك المسجل"],
-  profile: ["account_circle", "عرض بيانات ملفك الوظيفي المرتبط"],
-  "own-attendance": ["schedule", "متابعة سجلات دوامك الشخصية"],
+  academic: ["calendar_month", "تهيئة السنوات الدراسية والفصول والمراحل والصفوف والشعب وسعتها والمواد الدراسية"],
+  enrollments: ["chair_alt", "تسكين الطلاب في الشعب الدراسية ونقلهم بينها ومتابعة أعداد الطلاب في كل شعبة"],
+  "grading-policies": ["tune", "إعداد سياسات توزيع العلامات وأوزان التقييم للعام الدراسي وإرسالها للاعتماد"],
+  admissions: ["assignment_ind", "طلبات القبول والتسجيل للطلبة الجدد ومراجعة الوثائق وقرارات القبول"],
+  students: ["school", "السجلات والملفات الدراسية للطلاب المسجلين وأرقامهم المدرسية"],
+  guardians: ["family_restroom", "ملفات أولياء الأمور وبيانات التواصل والمتابعة"],
+  family: ["link", "ربط كل طالب بولي أمره وتحديد صلاحيات متابعة الحضور والعلامات والمالية"],
+  finance: ["payments", "مدخولات المدرسة المالية، بنود الرسوم، أقساط الطلاب، سندات القبض، والخصومات والإعفاءات"],
+  payroll: ["request_quote", "مسيرات رواتب الموظفين الشهرية واحتساب المستحقات والاستقطاعات واعتماد الصرف"],
+  employees: ["co_present", "ملفات الموظفين والكادر وربطها بالحسابات الوظيفية في المنظومة"],
+  contracts: ["description", "عقود عمل الموظفين وتحديد الراتب الأساسي والبدلات والعلاوات"],
+  leaves: ["event_busy", "مراجعة طلبات الإجازات الإدارية واتخاذ قرار الاعتماد أو الرفض"],
+  balances: ["event_available", "إعداد وتحديث أرصدة الإجازات السنوية والمرضية للكادر"],
 };
+
 const serviceIcon = (id) => serviceDetails[id]?.[0] || "dashboard";
+const deptForModule = (id) => departmentDefinitions.find((d) => d.ids.includes(id)) || null;
+
 let data;
+let groupedDepartments = [];
+let activeDeptFilter = new URLSearchParams(location.search).get("dept") || "all";
+let activeModuleId = "overview";
+
 function panel(key) {
   document.querySelectorAll("#admin-main>[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== key));
 }
-function confirmNavigation(button) {
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-  button.dispatchEvent(event);
-  return !event.defaultPrevented;
+
+function renderSubnav() {
+  const subnav = $("[data-ops-subnav]");
+  if (!subnav) return;
+  const activeDeptKey =
+    activeModuleId !== "overview"
+      ? deptForModule(activeModuleId)?.key
+      : activeDeptFilter !== "all"
+        ? activeDeptFilter
+        : null;
+  const dept = groupedDepartments.find((d) => d.key === activeDeptKey);
+  if (!dept || !dept.modules.length) {
+    subnav.hidden = true;
+    subnav.innerHTML = "";
+    return;
+  }
+  subnav.hidden = false;
+  subnav.className = `ops-subnav ops-subnav--${dept.key}`;
+  subnav.innerHTML = `
+    <div class="ops-subnav__meta">
+      <span class="ops-subnav__badge">${esc(dept.number)}</span>
+      <strong>${esc(dept.title)}:</strong>
+    </div>
+    <div class="ops-subnav__pills" role="list">
+      ${dept.modules
+        .map(
+          (m) =>
+            `<button type="button" class="ops-subnav__pill ${activeModuleId === m.id ? "is-active" : ""}" data-ops-open="${esc(m.id)}">
+              <span class="material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span>
+              <span>${esc(m.label)}</span>
+            </button>`,
+        )
+        .join("")}
+    </div>
+    ${
+      activeModuleId !== "overview"
+        ? `<button type="button" class="ops-subnav__back" data-ops-back-overview="${esc(dept.key)}">
+            <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+            <span>بطاقات القسم</span>
+          </button>`
+        : ""
+    }
+  `;
 }
+
+function syncDeptTabs() {
+  const effectiveDept =
+    activeModuleId !== "overview" ? deptForModule(activeModuleId)?.key || activeDeptFilter : activeDeptFilter;
+  document.querySelectorAll("[data-ops-dept-filter]").forEach((btn) => {
+    const active = btn.dataset.opsDeptFilter === effectiveDept;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function applyDeptFilter(deptKey) {
+  activeDeptFilter = deptKey || "all";
+  syncDeptTabs();
+  document.querySelectorAll("[data-ops-overview-group]").forEach((sec) => {
+    sec.hidden = activeDeptFilter !== "all" && sec.dataset.opsOverviewGroup !== activeDeptFilter;
+  });
+  renderSubnav();
+}
+
 async function show(id) {
   if (id !== "overview" && !data.modules.some((m) => m.id === id)) return;
-  if (window.AwnGrading && !$('[data-panel="grading"]')?.hidden && id !== "grading-policies") { if (!AwnGrading.canLeave()) return; AwnGrading.commitLeave(); }
+  if (window.AwnGrading && !$('[data-panel="grading"]')?.hidden && id !== "grading-policies") {
+    if (!AwnGrading.canLeave()) return;
+    AwnGrading.commitLeave();
+  }
   if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document)) return;
+  activeModuleId = id;
   document
     .querySelectorAll("[data-ops-navigation] button")
     .forEach((b) => b.setAttribute("aria-current", b.dataset.view === id ? "page" : "false"));
   if (id === "overview") {
     panel("overview");
+    const activeDept = groupedDepartments.find((d) => d.key === activeDeptFilter);
+    $("[data-ops-title]").textContent = activeDept ? activeDept.title : "أقسام إدارة المدرسة";
+    syncDeptTabs();
+    renderSubnav();
     return;
   }
-  if (id === "own-attendance") {
-    panel("profile");
-    $("[data-ops-profile]").textContent = "جارٍ تحميل دوامك…";
-    try {
-      const d = await AwnHttp.data("/api/workspace/attendance");
-      $("[data-ops-profile]").innerHTML =
-        `<section class="sql-card"><h2>دوامي</h2><p class="ops-ltr-code">${esc(d.from)} — ${esc(d.to)}</p>${d.records.length ? `<div class="sql-overflow awn-table-wrap"><table class="awn-table"><caption>سجلات دوامك الشخصية</caption><thead><tr><th>التاريخ</th><th>الحالة</th><th>الدخول</th><th>الخروج</th></tr></thead><tbody>${d.records.map((r) => `<tr><td><span class="ops-ltr-code">${esc(r.date)}</span></td><td>${esc(r.status)}</td><td><span class="ops-ltr-code">${esc(r.clockIn || "—")}</span></td><td><span class="ops-ltr-code">${esc(r.clockOut || "—")}</span></td></tr>`).join("")}</tbody></table></div>` : '<p class="awn-empty">لا توجد سجلات دوام مسجلة لك خلال هذه الفترة.</p>'}</section>`;
-    } catch (e) {
-      $("[data-ops-profile]").textContent = e.message;
-    }
-    return;
-  }
-  if (id === "profile") {
-    panel("profile");
-    $("[data-ops-profile]").textContent = "جارٍ تحميل ملفك…";
-    try {
-      const d = await AwnHttp.data("/api/workspace/profile");
-      $("[data-ops-profile]").innerHTML = d.profile
-        ? `<article class="sql-card"><h2>${esc(d.profile.name)}</h2><p>الرقم الوظيفي: ${esc(d.profile.code || "—")}</p><p>الحالة: ${esc(d.profile.status)}</p><p>تاريخ التعيين: ${esc(d.profile.hireDate || "—")}</p></article>`
-        : "<p>حسابك غير مرتبط بملف موظف في المدرسة بعد. تواصل مع الموارد البشرية.</p>";
-    } catch (e) {
-      $("[data-ops-profile]").textContent = e.message;
-    }
-    return;
-  }
-  if(id==="grading-policies"){panel("grading");await AwnGrading.mount($("[data-gr-host]"),{school:data.schoolId,role:actor.role});return;}
-  if (id === "behavior") {
-    panel("behavior");
-    const canIncidents = Boolean(data?.modules?.some((m) => m.id === "incidents"));
-    await AwnBehavior.mount($("[data-behavior-host]"), {
-      school: data.schoolId,
-      role: actor.role,
-      canIncidents
-    });
-    return;
-  }
-  if (id === "circulars") {
-    panel("circulars");
-    await AwnCommunication.mountCirculars($("[data-circulars-host]"), { school: data.schoolId, role: actor.role });
+  const currentModule = data.modules.find((m) => m.id === id);
+  const currentDept = deptForModule(id);
+  if (currentDept) activeDeptFilter = currentDept.key;
+  if (currentModule) $("[data-ops-title]").textContent = currentModule.label;
+  syncDeptTabs();
+  renderSubnav();
+
+  if (id === "grading-policies") {
+    panel("grading");
+    await AwnGrading.mount($("[data-gr-host]"), { school: data.schoolId, role: actor.role });
     return;
   }
   if (id === "payroll") {
@@ -123,54 +185,9 @@ async function show(id) {
     await AwnPayroll.mountContracts($("[data-contracts-host]"), { school: data.schoolId, role: actor.role });
     return;
   }
-  if (id === "own-payslips") {
-    panel("own-payslips");
-    await AwnPayroll.mountMyPayslips($("[data-payslips-host]"), { school: data.schoolId });
-    return;
-  }
   if (id === "admissions") {
     panel("admissions");
     await AwnAdmissions.mountAdmissions($("[data-admissions-host]"), { school: data.schoolId, role: actor.role });
-    return;
-  }
-  if (id === "visitors") {
-    panel("visitors");
-    await AwnAdmissions.mountVisitors($("[data-visitors-host]"), { school: data.schoolId, role: actor.role });
-    return;
-  }
-  if (id === "transport") {
-    panel("transport");
-    await AwnTransport.mountTransport($("[data-transport-host]"), { school: data.schoolId, role: actor.role });
-    return;
-  }
-  if (id === "clinic") {
-    panel("clinic");
-    await AwnClinic.mountClinic($("[data-clinic-host]"), { school: data.schoolId, role: actor.role });
-    return;
-  }
-  if (id === "tenancy") {
-    panel("tenancy");
-    await AwnTenancy.mountTenancy($("[data-tenancy-host]"), { role: actor.role });
-    return;
-  }
-  if (id === "integrations") {
-    panel("integrations");
-    await AwnIntegrations.mountIntegrations($("[data-integrations-host]"), { school: data.schoolId, role: actor.role });
-    return;
-  }
-  if (id === "appointments") {
-    panel("appointments");
-    await AwnCommunication.mountAppointments($("[data-appointments-host]"), { school: data.schoolId, role: actor.role });
-    return;
-  }
-  if (id === "incidents") {
-    panel("incidents");
-    await AwnBehavior.mount($("[data-incidents-host]"), {
-      school: data.schoolId,
-      role: actor.role,
-      initialTab: "incidents",
-      canIncidents: true
-    });
     return;
   }
   if (id === "finance") {
@@ -180,7 +197,7 @@ async function show(id) {
   }
   if (id === "academic") {
     panel("academic");
-    await AwnAcademicSetup.render({schoolId:data.schoolId});
+    await AwnAcademicSetup.render({ schoolId: data.schoolId });
     return;
   }
   if (["employees", "students", "guardians"].includes(id)) {
@@ -191,77 +208,166 @@ async function show(id) {
       .map((m) => m.id)
       .join(",");
     host.dataset.peopleInitial = id;
-    await AwnPeople.render({schoolId:data.schoolId});
+    await AwnPeople.render({ schoolId: data.schoolId });
     return;
   }
   if (id === "enrollments") {
     panel("enrollments");
-    await AwnEnrollments.render({schoolId:data.schoolId});
+    await AwnEnrollments.render({ schoolId: data.schoolId });
     return;
   }
-  if (["family", "teaching"].includes(id)) {
+  if (id === "family") {
     panel("links");
-    $("[data-links-workspace]").dataset.linksKind = id === "family" ? "guardians" : "teaching";
-    await AwnSchoolLinks.render({schoolId:data.schoolId});
-    return;
-  }
-  if (id === "timetable") {
-    panel("timetable");
-    await AwnTimetable.render({schoolId:data.schoolId});
+    $("[data-links-workspace]").dataset.linksKind = "guardians";
+    await AwnSchoolLinks.render({ schoolId: data.schoolId });
     return;
   }
   panel("workflow");
-  const self = id.startsWith("own-");
-  await AwnSchoolWorkflows.mount($("[data-wf-host]"), self ? id.slice(4) : id, {
+  await AwnSchoolWorkflows.mount($("[data-wf-host]"), id, {
     school: data.schoolId,
     role: actor.role,
-    ownOnly: self,
+    ownOnly: false,
   });
 }
+
 async function boot() {
   try {
-    const selectedSchool = new URLSearchParams(location.search).get("schoolId");
+    const params = new URLSearchParams(location.search);
+    const selectedSchool = params.get("schoolId");
     data = await AwnHttp.data("/api/workspace" + (selectedSchool ? "?schoolId=" + encodeURIComponent(selectedSchool) : ""));
     if (!data.schoolId && data.schools.length) {
       data = await AwnHttp.data("/api/workspace?schoolId=" + encodeURIComponent(data.schools[0].id));
     }
     if (data.role !== actor.role) throw new Error("تغير سياق الحساب. أعد تحميل الصفحة لعرض القسم الحالي.");
     const label = AwnRoles.definitions[actor.role].label;
-    $("[data-ops-title]").textContent = "إدارة خدمات المدرسة";
+    $("[data-ops-title]").textContent = "أقسام إدارة المدرسة";
     $("[data-ops-active-role]").textContent = "الدور الحالي: " + label;
     $("[data-ops-description]").textContent =
-      `${data.school || "اختر مدرسة لإدارة خدماتها"} — الإعداد الأكاديمي والتسجيل وشؤون الكادر والخدمات الإدارية.`;
+      `${data.school || "اختر مدرسة لإدارة أقسامها"} — تهيئة المدرسة، القبول والتسجيل، المالية والرواتب، والموارد البشرية.`;
     const schoolSelect = $("[data-ops-school]");
-    schoolSelect.innerHTML = data.schools.map(s => `<option value="${esc(s.id)}" ${s.id === data.schoolId ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+    schoolSelect.innerHTML = data.schools
+      .map((s) => `<option value="${esc(s.id)}" ${s.id === data.schoolId ? "selected" : ""}>${esc(s.name)}</option>`)
+      .join("");
     schoolSelect.disabled = !data.schools.length;
-    const personal = (m) =>
-      m.group ? m.group === "personal" : m.id.startsWith("own-") || m.id === "profile";
-    const department = data.modules.filter((m) => !personal(m)),
-      self = data.modules.filter(personal);
+
+    const moduleById = new Map(data.modules.map((m) => [m.id, m]));
+    groupedDepartments = departmentDefinitions
+      .map((dept) => ({
+        ...dept,
+        modules: dept.ids.map((id) => moduleById.get(id)).filter(Boolean),
+      }))
+      .filter((dept) => dept.modules.length > 0);
+
     const navButton = (m) =>
       `<button type="button" class="admin-nav__item" data-view="${esc(m.id)}" aria-current="${m.id === "overview" ? "page" : "false"}"><span class="material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span><span class="awn-nav-label">${esc(m.label)}</span></button>`;
-    const navGroup = (name, modules, key) =>
-      modules.length
-        ? `<div class="ops-nav-group" role="group" aria-label="${name}" data-ops-group="${key}"><h2>${name}</h2>${modules.map(navButton).join("")}</div>`
+    const navLink = (href, icon, text) =>
+      `<a class="admin-nav__item ops-nav-link" href="${esc(href)}"><span class="material-symbols-outlined" aria-hidden="true">${esc(icon)}</span><span class="awn-nav-label">${esc(text)}</span></a>`;
+    const navGroup = (name, contentHtml, key) =>
+      contentHtml
+        ? `<div class="ops-nav-group" role="group" aria-label="${esc(name)}" data-ops-group="${esc(key)}"><h2>${esc(name)}</h2>${contentHtml}</div>`
         : "";
+
+    const itLinksHtml =
+      navLink("/admin-dashboard.html", "dashboard", "نظرة عامة (IT)") +
+      navLink("/admin-dashboard.html?view=users", "manage_accounts", "إدارة حسابات المنظومة");
+
     $("[data-ops-navigation]").innerHTML =
-      navButton({ id: "overview", label: "نظرة عامة" }) +
-      navGroup("خدمات المدرسة", department, "department") +
-      navGroup("خدماتي الشخصية", self, "personal");
-    const cards = (modules) =>
+      navButton({ id: "overview", label: "جميع أقسام المدرسة" }) +
+      navGroup("قسم تقنية المعلومات (IT)", itLinksHtml, "it") +
+      groupedDepartments.map((d) => navGroup(d.title, d.modules.map(navButton).join(""), d.key)).join("");
+
+    const filterTabsHtml = `<nav class="ops-dept-tabs" aria-label="التنقل بين الأقسام الإدارية الخمسة">
+      <button type="button" class="ops-dept-tab is-active" data-ops-dept-filter="all" aria-pressed="true">
+        <span class="material-symbols-outlined" aria-hidden="true">apps</span>
+        <span>جميع الأقسام</span>
+      </button>
+      <a class="ops-dept-tab ops-dept-tab--it" href="/admin-dashboard.html?view=users">
+        <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+        <span>1. تقنية المعلومات (IT)</span>
+      </a>
+      ${groupedDepartments
+        .map(
+          (d, idx) =>
+            `<button type="button" class="ops-dept-tab ops-dept-tab--${esc(d.key)}" data-ops-dept-filter="${esc(d.key)}" aria-pressed="false">
+              <span class="material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
+              <span>${idx + 2}. ${esc(d.title)}</span>
+            </button>`,
+        )
+        .join("")}
+    </nav>
+    <div data-ops-subnav hidden></div>`;
+
+    const contextBar = $("[data-ops-context-bar]");
+    if (contextBar) {
+      contextBar.innerHTML = filterTabsHtml;
+    }
+
+    const itOverviewHtml = `<section class="ops-service-group ops-service-group--it" data-ops-overview-group="it">
+      <header class="ops-group-header">
+        <div class="ops-group-header__main">
+          <span class="ops-group-icon material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+          <div>
+            <span class="ops-group-badge">القسم 1 · تقنية المعلومات (IT)</span>
+            <h2>إدارة حسابات المنظومة والصلاحيات</h2>
+            <p>إنشاء الحسابات وتعديلها وتفعيلها أو إيقافها للأدوار الستة المعتمدة في المنظومة.</p>
+          </div>
+        </div>
+        <a class="awn-btn awn-btn--primary ops-it-launch" href="/admin-dashboard.html?view=users">
+          <span>فتح إدارة الحسابات (IT)</span>
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        </a>
+      </header>
+    </section>`;
+
+    const cards = (modules, deptKey) =>
       modules
         .map(
           (m) =>
-            `<article class="sql-card ops-service-card"><span class="ops-service-icon material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span><h3>${esc(m.label)}</h3><p>${esc(serviceDetails[m.id]?.[1] || "خدمات متاحة حسب صلاحيات حسابك")}</p><button type="button" class="awn-btn awn-btn--secondary" data-ops-open="${esc(m.id)}" aria-label="فتح ${esc(m.label)}">فتح الخدمة <span aria-hidden="true">←</span></button></article>`,
+            `<article class="sql-card ops-service-card ops-service-card--${esc(deptKey)}">
+              <div class="ops-service-card__top">
+                <span class="ops-service-icon material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span>
+                <span class="ops-service-tag">خدمة مفعّلة</span>
+              </div>
+              <h3>${esc(m.label)}</h3>
+              <p>${esc(serviceDetails[m.id]?.[1] || "خدمة ضمن صلاحيات القسم")}</p>
+              <button type="button" class="awn-btn awn-btn--secondary ops-service-open-btn" data-ops-open="${esc(m.id)}" aria-label="فتح ${esc(m.label)}">
+                <span>فتح الخدمة</span>
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+              </button>
+            </article>`,
         )
         .join("");
-    const overviewGroup = (title, modules, key) =>
-      modules.length
-        ? `<section class="ops-service-group" data-ops-overview-group="${key}"><h2>${title}</h2><div class="sql-grid">${cards(modules)}</div></section>`
-        : "";
+
+    const overviewGroupsHtml = groupedDepartments
+      .map(
+        (d) =>
+          `<section class="ops-service-group ops-service-group--${esc(d.key)}" data-ops-overview-group="${esc(d.key)}">
+            <header class="ops-group-header">
+              <div class="ops-group-header__main">
+                <span class="ops-group-icon material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
+                <div>
+                  <span class="ops-group-badge">${esc(d.number)} · ${esc(d.modules.length)} خدمات</span>
+                  <h2>${esc(d.title)}</h2>
+                  <p>${esc(d.subtitle)}</p>
+                </div>
+              </div>
+            </header>
+            <div class="sql-grid ops-cards-grid">${cards(d.modules, d.key)}</div>
+          </section>`,
+      )
+      .join("");
+
     $("[data-ops-overview]").innerHTML =
-      `${overviewGroup("خدمات المدرسة", department, "department")}${overviewGroup("خدماتي الشخصية", self, "personal")}${!data.schools.length ? '<p class="awn-empty">لا توجد مدارس نشطة متاحة لهذا الحساب.</p>' : ''}`;
+      `${contextBar ? "" : filterTabsHtml}${itOverviewHtml}${overviewGroupsHtml}${!data.schools.length ? '<p class="awn-empty">لا توجد مدارس نشطة متاحة لهذا الحساب.</p>' : ""}`;
     $("[data-ops-status]").textContent = "";
+
+    if (activeDeptFilter && activeDeptFilter !== "all") {
+      applyDeptFilter(activeDeptFilter);
+    }
+    const requestedView = params.get("view");
+    if (requestedView && data.modules.some((m) => m.id === requestedView)) {
+      await show(requestedView);
+    }
   } catch (e) {
     $("[data-ops-status]").textContent = e.message;
     const retry = document.createElement("button");
@@ -275,21 +381,53 @@ async function boot() {
     $("[data-ops-status]").after(retry);
   }
 }
+
 $("[data-ops-school]").addEventListener("change", (event) => {
-  const blockers = [window.AwnGrading, window.AwnFinance, window.AwnAcademicSetup, window.AwnPeople,
-    window.AwnEnrollments, window.AwnSchoolLinks, window.AwnTimetable];
-  if (blockers.some(module => module?.canLeave && !module.canLeave()) ||
-      (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document))) {
+  const blockers = [
+    window.AwnGrading,
+    window.AwnFinance,
+    window.AwnAcademicSetup,
+    window.AwnPeople,
+    window.AwnEnrollments,
+    window.AwnSchoolLinks,
+  ];
+  if (
+    blockers.some((module) => module?.canLeave && !module.canLeave()) ||
+    (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document))
+  ) {
     event.target.value = data.schoolId;
     return;
   }
-  blockers.forEach(module => module?.commitLeave?.());
+  blockers.forEach((module) => module?.commitLeave?.());
   location.assign("/admin-operations.html?schoolId=" + encodeURIComponent(event.target.value));
 });
+
 document.addEventListener("click", async (e) => {
+  const deptBtn = e.target.closest("[data-ops-dept-filter]");
+  if (deptBtn) {
+    e.preventDefault();
+    applyDeptFilter(deptBtn.dataset.opsDeptFilter);
+    if (activeModuleId !== "overview") {
+      await show("overview");
+    } else {
+      const activeDept = groupedDepartments.find((d) => d.key === activeDeptFilter);
+      $("[data-ops-title]").textContent = activeDept ? activeDept.title : "أقسام إدارة المدرسة";
+    }
+    return;
+  }
+  const backBtn = e.target.closest("[data-ops-back-overview]");
+  if (backBtn) {
+    e.preventDefault();
+    applyDeptFilter(backBtn.dataset.opsBackOverview || "all");
+    await show("overview");
+    return;
+  }
   const b = e.target.closest("[data-ops-navigation] [data-view]");
   if (b) {
     e.preventDefault();
+    if (b.dataset.view === "overview") {
+      applyDeptFilter("all");
+    }
     await show(b.dataset.view);
     return;
   }
@@ -299,4 +437,5 @@ document.addEventListener("click", async (e) => {
     if (nav) nav.click();
   }
 });
+
 await boot();

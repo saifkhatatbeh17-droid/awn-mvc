@@ -48,7 +48,7 @@ public sealed class FinanceController(FinanceService finance, ILogger<FinanceCon
         {
             var model = JsonSerializer.SerializeToElement(value.Value).GetProperty("data");
             var a = (AccountSession)HttpContext.Items[typeof(AccountSession)]!;
-            ViewData["ReturnUrl"] = a.Role == "parent" ? "/parent-dashboard.html#view-fees" : a.Role == "principal" ? "/principal-dashboard.html" : "/operations-dashboard.html";
+            ViewData["ReturnUrl"] = a.Role == "parent" ? "/parent-dashboard.html#view-fees" : a.Role == "principal" ? "/principal-dashboard.html" : $"/admin-operations.html?schoolId={school}";
             return View("Receipt", model);
         }
         return result;

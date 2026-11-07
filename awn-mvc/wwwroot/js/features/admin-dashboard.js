@@ -396,8 +396,13 @@ function setView(view) {
     "school-links": ["روابط الأسرة وإسناد المعلمين", "صلاحيات متابعة الأبناء وإسنادات التدريس الفعلية."],
     enrollments: ["تسجيل الطلاب بالشعب", "تسجيل الطلاب ونقلهم وإغلاق التسجيل مع حفظ التاريخ."],
     people: ["ملفات الأشخاص", "ملفات الطلاب والمعلمين والموظفين وأولياء الأمور المرتبطة بالمدرسة."],
-    overview: ["نظرة عامة", "متابعة الحسابات وجودة البيانات والأنشطة الإدارية."],
-    users: ["إدارة المستخدمين", "بحث وتصفية وتحرير سجلات الحسابات."],
+    overview: ["نظرة عامة (IT)", "إدارة حسابات المنظومة والأقسام الإدارية الخمسة للمدرسة."],
+    users: ["قسم تقنية المعلومات (IT) — إدارة الحسابات", "إنشاء وتعديل وتفعيل حسابات المنظومة للأدوار الستة."],
+    "dept-setup": ["قسم تهيئة المدرسة والشعب", "تهيئة السنة الدراسية والفصول والصفوف والشعب وتسكين الطلاب وسياسات العلامات."],
+    "dept-admissions": ["قسم القبول والتسجيل", "قبول الطلبة الجدد وملفات الطلاب وأولياء أمورهم وروابط الأسرة."],
+    "dept-finance": ["قسم المالية والرواتب", "مدخولات المدرسة المالية وأقساط الطلاب والرسوم ومسيرات رواتب الموظفين."],
+    "dept-hr": ["قسم الموارد البشرية (HR)", "ملفات الموظفين وعقود العمل والبدلات وإجازات الإدارة."],
+
     "school-management": [
       "إدارة المدارس والتشغيل",
       "الهيكل الأكاديمي والإسنادات والخدمات التشغيلية وإدارة المؤسسات.",
@@ -635,6 +640,10 @@ document.addEventListener("click", async (event) => {
   if (target.closest("[data-sidebar-close]")) return closeSidebar();
   if (target.closest("[data-admin-logout]")) return;
   if (target.closest("[data-dialog-close]")) return requestUserDialogClose();
+  if (target.closest("[data-quick-add-user]")) {
+    setView("users");
+    return openUserDialog(null);
+  }
   if (target.closest("[data-add-user]")) return openUserDialog(null);
   if (target.closest("[data-export-users]")) return exportUsers();
   if (target.closest("[data-export-audit]")) return exportAudit();
@@ -772,7 +781,7 @@ if (AWN_CONFIG.demoMode) window.AwnSchoolLinks?.mount();
 
 if (AWN_CONFIG.demoMode) window.AwnTimetable?.mount();
 
-window.AwnSchoolWorkflows?.mountAdmin();
+// إسنادات الأدوار تُدار مباشرة من نافذة إدارة الحسابات (قسم IT)
 
 if (!AWN_CONFIG.demoMode) {
   for (const id of ["school-management", "data-exchange", "grade-reopening", "grading-policies"]) {
@@ -792,4 +801,6 @@ if (!AWN_CONFIG.demoMode) {
   document
     .querySelectorAll("[data-admin-role-label]")
     .forEach((n) => (n.textContent = AwnRoles.definitions[AwnSession.current().role].label));
+  const initialAdminView = new URLSearchParams(location.search).get("view");
+  if (initialAdminView) setView(initialAdminView);
 }

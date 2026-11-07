@@ -345,7 +345,7 @@
       s,
       box(
         "الإجازات والمغادرات",
-        `${s.role === "teacher" || s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>${s.role === "principal" && s.ownOnly ? "إرسال إلى الموارد البشرية" : "إرسال الطلب"}</button>${s.role === "principal" && s.ownOnly ? "<p>يراجع طلبك قسم الموارد البشرية للموافقة أو الرفض.</p>" : ""}</form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" || (!r.isOwn && !s.ownOnly && s.role !== "teacher" && r.status === "approved") ? `<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}${!r.isOwn && !s.ownOnly && s.role !== "teacher" ? field("daysUsed", "الأيام المحتسبة عند وجود رصيد — للاعتماد فقط", "number", "", false) : ""}${r.isOwn || s.role === "teacher" || s.ownOnly ? '<button name="action" value="withdrawn">سحب الطلب</button>' : r.status === "submitted" ? '<button name="action" value="approved">اعتماد</button><button name="action" value="rejected">رفض</button>' : '<button name="action" value="cancelled">إلغاء الإجازة وتغطياتها الفعالة</button>'}</form>` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
+        `${s.role === "teacher" || s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>${s.role === "principal" && s.ownOnly ? "إرسال إلى إدارة النظام" : "إرسال الطلب"}</button>${s.role === "principal" && s.ownOnly ? "<p>تراجع طلبك إدارة النظام للموافقة أو الرفض.</p>" : ""}</form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" || (!r.isOwn && !s.ownOnly && s.role !== "teacher" && r.status === "approved") ? `<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}${!r.isOwn && !s.ownOnly && s.role !== "teacher" ? field("daysUsed", "الأيام المحتسبة عند وجود رصيد — للاعتماد فقط", "number", "", false) : ""}${r.isOwn || s.role === "teacher" || s.ownOnly ? '<button name="action" value="withdrawn">سحب الطلب</button>' : r.status === "submitted" ? '<button name="action" value="approved">اعتماد</button><button name="action" value="rejected">رفض</button>' : '<button name="action" value="cancelled">إلغاء الإجازة وتغطياتها الفعالة</button>'}</form>` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
       ),
     );
   }
@@ -1082,7 +1082,7 @@
       if (kind === "visit-decision" && action === "correct") s.editing = data.id;
       if (kind === "leave-create") s.files = [];
       await render(s);
-      message(s, kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى الموارد البشرية للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):"تم حفظ الإجراء وتحديث البيانات.");
+      message(s, kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى إدارة النظام للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):"تم حفظ الإجراء وتحديث البيانات.");
       if (kind === "leave-decision" && s.role === "principal" && !s.ownOnly) {
         s.host.querySelector("[data-wf-message]")?.focus();
       }
@@ -1137,6 +1137,9 @@
     }
   }
   function mountAdmin() {
+    return;
+  }
+  function _legacyMountAdmin() {
     if (
       !window.AWN_CONFIG?.apiBaseUrl ||
       window.AWN_CONFIG?.demoMode ||
