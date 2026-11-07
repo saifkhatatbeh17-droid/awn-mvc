@@ -8,8 +8,6 @@ public static class SqlPermissionGate
 {
     public static async Task<bool> AllowsAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, string permission, CancellationToken cancellation)
     {
-        if (actor.SqlRole is "admin" && permission is not ("users.read" or "users.manage" or "security.roles.manage" or "school.read" or "audit.read" or "workspace.read" or "platform.manage" or "tenancy.read" or "tenancy.manage" or "school.manage"))
-            return false;
         var schoolToday = DateOnly.FromDateTime(DateTime.UtcNow);
         if (actor.SchoolId is Guid school)
         {

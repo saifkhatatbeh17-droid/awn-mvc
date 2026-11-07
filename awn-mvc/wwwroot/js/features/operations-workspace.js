@@ -11,7 +11,7 @@ import "./finance-workspace.js";
 
 await AwnSession.ready;
 const actor = AwnSession.current();
-if (!actor || !AwnSession.requireRole()) throw new Error("WORKSPACE_ROLE_REQUIRED");
+if (!actor || !AwnSession.requireRole("admin")) throw new Error("WORKSPACE_ROLE_REQUIRED");
 const $ = (s) => document.querySelector(s);
 const esc = (v) =>
   String(v ?? "").replace(
@@ -52,9 +52,6 @@ const serviceDetails = {
   "own-attendance": ["schedule", "متابعة سجلات دوامك الشخصية"],
 };
 const serviceIcon = (id) => serviceDetails[id]?.[0] || "dashboard";
-const pending = {
-  service_staff: "هذه مساحة الموظف الذاتية. لا تمنح وصولًا لملفات الطلاب أو الموظفين الآخرين.",
-};
 let data;
 function panel(key) {
   document.querySelectorAll("#admin-main>[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== key));
@@ -183,7 +180,7 @@ async function show(id) {
   }
   if (id === "academic") {
     panel("academic");
-    await AwnAcademicSetup.render();
+    await AwnAcademicSetup.render({schoolId:data.schoolId});
     return;
   }
   if (["employees", "students", "guardians"].includes(id)) {
@@ -194,23 +191,23 @@ async function show(id) {
       .map((m) => m.id)
       .join(",");
     host.dataset.peopleInitial = id;
-    await AwnPeople.render();
+    await AwnPeople.render({schoolId:data.schoolId});
     return;
   }
   if (id === "enrollments") {
     panel("enrollments");
-    await AwnEnrollments.render();
+    await AwnEnrollments.render({schoolId:data.schoolId});
     return;
   }
   if (["family", "teaching"].includes(id)) {
     panel("links");
     $("[data-links-workspace]").dataset.linksKind = id === "family" ? "guardians" : "teaching";
-    await AwnSchoolLinks.render();
+    await AwnSchoolLinks.render({schoolId:data.schoolId});
     return;
   }
   if (id === "timetable") {
     panel("timetable");
-    await AwnTimetable.render();
+    await AwnTimetable.render({schoolId:data.schoolId});
     return;
   }
   panel("workflow");
@@ -223,14 +220,20 @@ async function show(id) {
 }
 async function boot() {
   try {
-    data = await AwnHttp.data("/api/workspace");
+    const selectedSchool = new URLSearchParams(location.search).get("schoolId");
+    data = await AwnHttp.data("/api/workspace" + (selectedSchool ? "?schoolId=" + encodeURIComponent(selectedSchool) : ""));
+    if (!data.schoolId && data.schools.length) {
+      data = await AwnHttp.data("/api/workspace?schoolId=" + encodeURIComponent(data.schools[0].id));
+    }
     if (data.role !== actor.role) throw new Error("تغير سياق الحساب. أعد تحميل الصفحة لعرض القسم الحالي.");
-    const unified = AwnRoles.operations.includes(actor.role),
-      label = AwnRoles.definitions[actor.role].label;
-    $("[data-ops-title]").textContent = unified ? "بوابة الإدارة والتشغيل" : label;
-    $("[data-ops-active-role]").textContent = (unified ? "القسم الحالي: " : "الدور الحالي: ") + label;
+    const label = AwnRoles.definitions[actor.role].label;
+    $("[data-ops-title]").textContent = "إدارة خدمات المدرسة";
+    $("[data-ops-active-role]").textContent = "الدور الحالي: " + label;
     $("[data-ops-description]").textContent =
-      `${data.school || data.organization || "عون"} — الخدمات المعروضة تخص سياقك الحالي، مع بقاء صلاحيات الأقسام منفصلة.`;
+      `${data.school || "اختر مدرسة لإدارة خدماتها"} — الإعداد الأكاديمي والتسجيل وشؤون الكادر والخدمات الإدارية.`;
+    const schoolSelect = $("[data-ops-school]");
+    schoolSelect.innerHTML = data.schools.map(s => `<option value="${esc(s.id)}" ${s.id === data.schoolId ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+    schoolSelect.disabled = !data.schools.length;
     const personal = (m) =>
       m.group ? m.group === "personal" : m.id.startsWith("own-") || m.id === "profile";
     const department = data.modules.filter((m) => !personal(m)),
@@ -243,7 +246,7 @@ async function boot() {
         : "";
     $("[data-ops-navigation]").innerHTML =
       navButton({ id: "overview", label: "نظرة عامة" }) +
-      navGroup("أعمال القسم", department, "department") +
+      navGroup("خدمات المدرسة", department, "department") +
       navGroup("خدماتي الشخصية", self, "personal");
     const cards = (modules) =>
       modules
@@ -257,7 +260,7 @@ async function boot() {
         ? `<section class="ops-service-group" data-ops-overview-group="${key}"><h2>${title}</h2><div class="sql-grid">${cards(modules)}</div></section>`
         : "";
     $("[data-ops-overview]").innerHTML =
-      `${pending[actor.role] ? `<p class="ops-pending">${esc(pending[actor.role])}</p>` : ""}${data.schools.map((s) => `<article class="sql-card"><h3>${esc(s.name)}</h3><p>${esc(s.status)}</p></article>`).join("")}${overviewGroup("أعمال القسم", department, "department")}${overviewGroup("خدماتي الشخصية", self, "personal")}`;
+      `${overviewGroup("خدمات المدرسة", department, "department")}${overviewGroup("خدماتي الشخصية", self, "personal")}${!data.schools.length ? '<p class="awn-empty">لا توجد مدارس نشطة متاحة لهذا الحساب.</p>' : ''}`;
     $("[data-ops-status]").textContent = "";
   } catch (e) {
     $("[data-ops-status]").textContent = e.message;
@@ -272,6 +275,17 @@ async function boot() {
     $("[data-ops-status]").after(retry);
   }
 }
+$("[data-ops-school]").addEventListener("change", (event) => {
+  const blockers = [window.AwnGrading, window.AwnFinance, window.AwnAcademicSetup, window.AwnPeople,
+    window.AwnEnrollments, window.AwnSchoolLinks, window.AwnTimetable];
+  if (blockers.some(module => module?.canLeave && !module.canLeave()) ||
+      (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document))) {
+    event.target.value = data.schoolId;
+    return;
+  }
+  blockers.forEach(module => module?.commitLeave?.());
+  location.assign("/admin-operations.html?schoolId=" + encodeURIComponent(event.target.value));
+});
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-ops-navigation] [data-view]");
   if (b) {

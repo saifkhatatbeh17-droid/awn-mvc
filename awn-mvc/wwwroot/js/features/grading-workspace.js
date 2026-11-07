@@ -62,14 +62,14 @@
     const tabs =
       s.role === "principal"
         ? ["books", "policies", "results"]
-        : (s.role === "principal" || s.role === "admin")
+        : s.role === "admin"
           ? ["policies"]
           : s.role === "teacher"
             ? ["books", "results"]
             : ["student", "parent"].includes(s.role)
               ? ["results"]
               : ["books"];
-    s.host.innerHTML = `<section class="sql-card lw-workspace gr-workspace"><nav class="sql-actions awn-tabs" aria-label="أقسام العلامات">${tabs.map((t) => btn("tab", t === "books" ? "سجلات العلامات" : t === "policies" ? "سياسات التوزيع" : "النتائج المنشورة", `data-kind="${t}" aria-pressed="${s.kind === t}"`)).join("")}${btn("list", "تحديث")}${s.kind === "policies" && (s.role === "principal" || s.role === "admin") ? btn("new-policy", "إعداد سياسة") : ""}${s.kind === "books" && s.role === "teacher" ? btn("new-book", "فتح سجل علامات") : ""}</nav><p data-gr-message role="status" aria-live="polite"></p><div data-gr-body>${body}</div></section>`;
+    s.host.innerHTML = `<section class="sql-card lw-workspace gr-workspace"><nav class="sql-actions awn-tabs" aria-label="أقسام العلامات">${tabs.map((t) => btn("tab", t === "books" ? "سجلات العلامات" : t === "policies" ? "سياسات التوزيع" : "النتائج المنشورة", `data-kind="${t}" aria-pressed="${s.kind === t}"`)).join("")}${btn("list", "تحديث")}${s.kind === "policies" && s.role === "admin" ? btn("new-policy", "إعداد سياسة") : ""}${s.kind === "books" && s.role === "teacher" ? btn("new-book", "فتح سجل علامات") : ""}</nav><p data-gr-message role="status" aria-live="polite"></p><div data-gr-body>${body}</div></section>`;
   }
   function page(s, d) {
     return `<div class="sql-actions">${btn("prev", "السابق", s.offset === 0 ? "disabled" : "")}<span>${d.records.length ? s.offset + 1 : 0}–${s.offset + d.records.length} من ${esc(d.total)}</span>${btn("next", "التالي", s.offset + d.records.length >= d.total ? "disabled" : "")}</div>`;
@@ -112,7 +112,7 @@
     const d = s.detail,
       r = d.item;
     const editable =
-      (s.role === "principal" || s.role === "admin") && r.status === "draft" && ["draft", "returned"].includes(r.reviewStatus);
+      s.role === "admin" && r.status === "draft" && ["draft", "returned"].includes(r.reviewStatus);
     shell(
       s,
       `<h2>${esc(r.title)}</h2><p>${esc(r.code)} · النسخة ${esc(r.version)} · ${txt(r.mode)} · ${txt(r.status)} / ${txt(r.reviewStatus)}</p><p>الفترة: ${esc(r.effectiveFrom)} — ${esc(r.effectiveTo)}</p><p>العلامة النهائية: ${r.totalMaximum === null ? "تقييم وصفي" : esc(r.totalMaximum)} · التقريب: ${txt(r.rounding)}</p>${componentTable(d.components)}${d.levels.length ? `<p>المستويات الوصفية: ${d.levels.map((x) => esc(x.name)).join("، ")}</p>` : ""}<div class="sql-actions">${editable ? btn("edit-policy", "تعديل المسودة") + btn("policy-submit", "إرسال للمدير") : ""}${s.role === "principal" && r.reviewStatus === "submitted" ? btn("policy-approve", "اعتماد السياسة") + btn("policy-return", "إعادة للمُعدّ") : ""}${s.role === "principal" && r.status === "approved" ? btn("policy-retire", "إيقاف الاستخدام للسجلات الجديدة") : ""}</div><details><summary>سجل الإجراءات</summary>${d.history.map((h) => `<p>${txt(h.decision)} · ${date(h.at)} · ${esc(h.note)}</p>`).join("") || "<p>لا توجد إجراءات اعتماد بعد.</p>"}</details>`,
@@ -535,7 +535,7 @@
       host,
       base: `/api/grading/${options.school}/`,
       kind:
-        (options.role === "principal" || options.role === "admin")
+        options.role === "admin"
           ? "policies"
           : ["student", "parent"].includes(options.role)
             ? "results"

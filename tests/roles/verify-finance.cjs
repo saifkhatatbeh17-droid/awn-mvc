@@ -9,9 +9,6 @@ const state = JSON.parse(
   fs.readFileSync(path.join(awnReportRoot, "artifacts/academic-qa-context.json"), "utf8").replace(/^\uFEFF/, ""),
 );
 assert(/^Awn_AcademicQA_\d{8}_\d{6}_[a-f0-9]{6}$/.test(state.Database));
-const fixture = JSON.parse(
-  fs.readFileSync(path.join(awnReportRoot, "artifacts/role-boundaries-context.json"), "utf8"),
-);
 const flow = JSON.parse(fs.readFileSync(path.join(awnReportRoot, "artifacts/finance-flow-fixture.json"), "utf8"));
 const password = fs
   .readFileSync(process.env.AWN_ADMIN_CREDENTIAL_FILE, "utf8")
@@ -72,42 +69,46 @@ function client() {
     reviewer = client(),
     principal = client(),
     parent = client(),
-    hr = client(),
+    teacher = client(),
     admin = client(),
     stranger = client();
   await expect(await finance.request(prefix + "/accounts"), 401, "Anonymous finance denied");
-  await finance.login(fixture.users.finance_officer.username);
+  await admin.login("awn.admin");
+  const makerUsername = "role.qa.finance-admin." + uuid().slice(0, 8);
+  const makerId = (await expect(await admin.send("/api/admin/users", {
+    name: "Finance QA Administrator",
+    username: makerUsername,
+    role: "admin",
+    scope: "global",
+  }), 201, "Create finance administrator")).data.user.id;
+  await finance.login(makerUsername);
+  const makerGrant = (await finance.data("/api/auth/contexts")).records.find(
+    (r) => r.role === "admin" && r.schoolId === null,
+  ).grantId;
   await principal.login("principal");
   await parent.login(flow.parent.username);
-  await hr.login(fixture.users.hr_officer.username);
-  await admin.login("awn.admin");
+  await teacher.login("teacher");
   await stranger.login("parent");
   const reviewerUsername = "role.qa.finance-reviewer." + uuid().slice(0, 8);
   const reviewerId = (await expect(await admin.send("/api/admin/users", {
     name: "Finance QA Reviewer",
     username: reviewerUsername,
-    role: "finance_officer",
-    scope: "school:" + school,
-  }), 201, "Create independent finance reviewer")).data.user.id;
+    role: "admin",
+    scope: "global",
+  }), 201, "Create independent administrator reviewer")).data.user.id;
   await reviewer.login(reviewerUsername);
   const reviewerGrant = (await reviewer.data("/api/auth/contexts")).records.find(
-    (r) => r.role === "finance_officer" && r.schoolId === school,
+    (r) => r.role === "admin" && r.schoolId === null,
   ).grantId;
   const principalGrant = (await principal.data("/api/auth/contexts")).records.find(
     (r) => r.role === "principal" && r.schoolId === school,
   ).grantId;
-  const hc = await hr.data("/api/auth/contexts");
-  await expect(
-    await hr.send("/api/auth/contexts", { grantId: hc.records.find((r) => r.role === "hr_officer").grantId }),
-    200,
-    "Select HR context",
-  );
-  for (const c of [hr, admin])
+  for (const c of [teacher, principal])
     await expect(await c.request(prefix + "/catalog"), 403, "No implicit finance access");
   await expect(
-    await finance.request("/api/finance/" + state.OtherSchoolId + "/catalog"),
+    await parent.request("/api/finance/" + state.OtherSchoolId + "/accounts"),
     404,
-    "Finance cannot cross school",
+    "Parent cannot cross school",
   );
   await expect(await finance.request(prefix + "/accounts?limit=999"), 400, "Pagination bound");
   const itemBody = {
@@ -276,11 +277,7 @@ function client() {
     [],
     "No accounts without family finance right",
   );
-  const links = await (async () => {
-    const c = client();
-    await c.login(fixture.users.admissions_officer.username);
-    return c;
-  })();
+  const links = admin;
   let row = (await links.data("/api/school-links/" + school + "/guardians")).records.find(
     (r) => r.id === flow.link,
   );
@@ -349,7 +346,7 @@ function client() {
   const reviewerQueue = await reviewer.data(prefix + "/approvals");
   eq(reviewerQueue.canApprove, true, "Independent finance reviewer can decide");
   eq(reviewerQueue.records.find((r) => r.id === discount).isOwnRequest, false, "Reviewer sees a request prepared by another employee");
-  eq((await principal.data(prefix + "/approvals")).canApprove, false, "Principal no longer owns financial decisions");
+  await expect(await principal.request(prefix + "/approvals"), 403, "Principal cannot access financial review queue");
   await expect(
     await finance.send(prefix + "/approvals/" + discount + "/decision", {
       requestId: uuid(),
@@ -360,10 +357,12 @@ function client() {
     403,
     "Finance preparer cannot approve their own request",
   );
-  await expect((await decision(discount, "approved", principal)).response, 403, "Principal cannot approve another user's financial request");
+  await expect(await principal.send(prefix + "/approvals/" + discount + "/decision", {
+    requestId: uuid(), revision: pending.revision, decision: "approved", note: "Principal decision forbidden",
+  }), 403, "Principal cannot approve another user's financial request");
   await expect(await reviewer.send(`/api/finance/${state.OtherSchoolId}/approvals/${discount}/decision`, {
     requestId: uuid(), revision: pending.revision, decision: "approved", note: "Cross-school decision",
-  }), 404, "Independent reviewer cannot decide outside their school");
+  }), 404, "Request cannot be addressed through another school");
   const approved = await decision(discount);
   await expect(approved.response, 200, "Independent finance reviewer approves discount");
   eq(
@@ -444,7 +443,7 @@ function client() {
   // Maker/checker also holds when a person has both roles in separate contexts.
   await expect(
     await admin.send("/api/admin/access?schoolId=" + school, {
-      userId: fixture.users.finance_officer.id,
+      userId: makerId,
       role: "principal",
       note: "QA maker-checker role context test",
     }),
@@ -452,6 +451,7 @@ function client() {
     "QA second role",
   );
   const selfRequest = await ask("discount", 1);
+  const selfPending = (await finance.data(prefix + "/approvals")).records.find((r) => r.id === selfRequest);
   const contexts = await finance.data("/api/auth/contexts");
   await expect(
     await finance.send("/api/auth/contexts", {
@@ -460,15 +460,15 @@ function client() {
     200,
     "Switch maker into principal context",
   );
-  const selfDecision = await decision(selfRequest, "approved", finance);
-  await expect(selfDecision.response, 403, "Same person cannot approve own request across roles");
-  const back = await finance.data("/api/auth/contexts");
+  await expect(await finance.send(prefix + "/approvals/" + selfRequest + "/decision", {
+    requestId: uuid(), revision: selfPending.revision, decision: "approved", note: "Cross-context self decision forbidden",
+  }), 403, "Same person cannot approve own request across roles");
   await expect(
     await finance.send("/api/auth/contexts", {
-      grantId: back.records.find((r) => r.role === "finance_officer").grantId,
+      grantId: makerGrant,
     }),
     200,
-    "Restore finance context",
+    "Restore administrator context",
   );
   row = (await links.data("/api/school-links/" + school + "/guardians")).records.find(
     (r) => r.id === flow.link,
@@ -493,7 +493,7 @@ function client() {
     "Revoked receipt right immediately enforced",
   );
   fs.writeFileSync(path.join(awnReportRoot, "artifacts/finance-sql-fixture.json"), JSON.stringify({
-    school, payment: pay, charge, maker: fixture.users.finance_officer.id,
+    school, payment: pay, charge, maker: makerId,
     checker: reviewerId, checkerGrant: reviewerGrant, schoolDate: statement.today,
     principal: (await principal.data("/api/auth/me")).user.id, principalGrant,
   }));

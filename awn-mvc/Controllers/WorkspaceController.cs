@@ -48,7 +48,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
     ];
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellation)
+    public async Task<IActionResult> Index([FromQuery] Guid? schoolId, CancellationToken cancellation)
     {
         if (HttpContext.Items[typeof(AccountSession)] is not AccountSession a)
             return Unauthorized();
@@ -58,9 +58,17 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
             await c.OpenAsync(cancellation);
             if (!await SqlPermissionGate.AllowsAsync(c, null, a, "workspace.read", cancellation))
                 return Forbid();
+            var selectedSchool = a.SchoolId;
+            if (schoolId.HasValue)
+            {
+                selectedSchool = School(a, schoolId);
+                await Scope(c, null, a, selectedSchool.Value, "school.read", cancellation);
+            }
             var modules = new List<object>();
             foreach (var m in Modules)
-                if ((m.Id == "tenancy" || a.SchoolId is not null) && await SqlPermissionGate.AllowsAsync(c, null, a, m.Permission, cancellation))
+                if ((m.Id == "tenancy" || selectedSchool is not null)
+                    && !(a.Role == "admin" && (m.Id.StartsWith("own-", StringComparison.Ordinal) || m.Id == "profile"))
+                    && await SqlPermissionGate.AllowsAsync(c, null, a, m.Permission, cancellation))
                     modules.Add(new
                     {
                         id = m.Id,
@@ -68,9 +76,9 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                         group = m.Id.StartsWith("own-", StringComparison.Ordinal) || m.Id == "profile" ? "personal" : "department"
                     });
             var schools = new List<object>();
-            if (a.Role is "organization_owner" or "platform_owner")
+            if (a.Role == "admin")
             {
-                await using var cmd = Command(c, null, "SELECT SchoolId,Name,Status FROM core.School WHERE OrganizationId=@o OR @platform=1 ORDER BY Name,SchoolId;", ("@o", SqlDbType.UniqueIdentifier, a.OrganizationId), ("@platform", SqlDbType.Bit, a.Role == "platform_owner" && a.OrganizationId is null && a.SchoolId is null));
+                await using var cmd = Command(c, null, "SELECT SchoolId,Name,Status FROM core.School WHERE (@global=1 OR OrganizationId=@o) AND (@school IS NULL OR SchoolId=@school) ORDER BY Name,SchoolId;", ("@o", SqlDbType.UniqueIdentifier, a.OrganizationId), ("@school", SqlDbType.UniqueIdentifier, a.SchoolId), ("@global", SqlDbType.Bit, a.OrganizationId is null && a.SchoolId is null));
                 await using var r = await cmd.ExecuteReaderAsync(cancellation);
                 while (await r.ReadAsync(cancellation))
                     schools.Add(new
@@ -87,7 +95,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                 {
                     role = a.Role,
                     portal = a.Role,
-                    schoolId = a.SchoolId,
+                    schoolId = selectedSchool,
                     school = a.School,
                     organization = a.Organization,
                     modules,
@@ -95,6 +103,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                 }
             });
         }
+        catch (OperationProblem e) { return StatusCode(e.Status, new { success = false, message = e.Message }); }
         catch (SqlException e) { logger.LogError(e, "Workspace lookup failed"); return StatusCode(503, new { success = false, message = "تعذر تحميل مساحة العمل." }); }
     }
 

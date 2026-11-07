@@ -20,6 +20,17 @@ public sealed class DashboardController(FrontendRuntime runtime) : Controller
         return View(view);
     }
     [HttpGet("/admin-dashboard.html")] public IActionResult Admin() => Show("admin", "Admin");
+    [HttpGet("/admin-operations.html")]
+    public IActionResult AdminOperations()
+    {
+        if (User.Identity?.IsAuthenticated != true)
+            return Challenge();
+        if (!User.IsInRole("admin"))
+            return Forbid();
+        if (HttpContext.Items[typeof(AccountSession)] is not AccountSession account)
+            return Challenge();
+        return View("Operations", account);
+    }
     [HttpGet("/principal-dashboard.html")] public IActionResult Principal() => Show("principal", "Principal");
     [HttpGet("/supervisor-dashboard.html")] public IActionResult Supervisor() => Show("supervisor", "Supervisor");
     [HttpGet("/teacher-dashboard.html")] public IActionResult Teacher() => Show("teacher", "Teacher");

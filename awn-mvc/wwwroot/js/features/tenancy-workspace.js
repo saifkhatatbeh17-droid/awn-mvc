@@ -155,7 +155,7 @@
             <button type="button" class="tn-btn tn-btn-primary" id="tn-quick-school-btn">
               <span class="material-symbols-outlined" aria-hidden="true">add</span> إضافة مدرسة جديدة
             </button>
-            ${overviewData.role === 'platform_owner' ? `
+            ${overviewData.role === 'admin' ? `
               <button type="button" class="tn-btn tn-btn-secondary" id="tn-quick-org-btn">
                 <span class="material-symbols-outlined" aria-hidden="true">domain_add</span> إضافة مؤسسة جديدة
               </button>

@@ -282,7 +282,7 @@
     else
       html = form(
         "approval",
-        `<p>${text(data.type)} · ${esc(data.charge.feeName)} · يحتاج اعتماد موظف مالية آخر.</p>${amountField(c, data.max)}<label>سبب الطلب<textarea name="reason" required maxlength="1000"></textarea></label>`,
+        `<p>${text(data.type)} · ${esc(data.charge.feeName)} · يحتاج اعتماد مسؤول نظام آخر مخوّل.</p>${amountField(c, data.max)}<label>سبب الطلب<textarea name="reason" required maxlength="1000"></textarea></label>`,
         `data-id="${esc(data.charge.id)}" data-type="${data.type}" ${data.payment ? `data-payment="${esc(data.payment.id)}"` : ""}`,
       );
     const node = s.host.querySelector("[data-fin-editor]");
@@ -569,7 +569,7 @@
           message(
             s,
             kind === "approval"
-              ? "تم حفظ الطلب بانتظار اعتماد موظف مالية آخر؛ لم يتغير الرصيد."
+              ? "تم حفظ الطلب بانتظار اعتماد مسؤول نظام آخر مخوّل؛ لم يتغير الرصيد."
               : "تم حفظ العملية وتحديث الكشف من قاعدة البيانات.",
           );
           if (s.approvals && kind === "decision") host.querySelector("[data-fin-message]")?.focus();

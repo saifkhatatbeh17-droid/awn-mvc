@@ -29,11 +29,19 @@
     return result;
   }
   async function render(refreshSchools=false){
+    const requestedSchool = typeof refreshSchools === 'object' ? refreshSchools.schoolId : null;
+    if (requestedSchool) refreshSchools = true;
     const target=host();if(!target)return;const current=++generation;
     target.setAttribute('aria-busy','true');target.innerHTML='<section class="school-admin-notice" role="status">جارٍ تحميل الإعداد الأكاديمي…</section>';
     try{
       if(!initialized||refreshSchools){const data=await AwnHttp.data('/api/academic/schools');schools=data.schools;initialized=true;if(!schools.some(s=>s.id===schoolId))schoolId=schools[0]?.id||'';}
-      if(!schoolId){target.innerHTML='<section class="school-admin-notice"><h2>لا توجد مدرسة متاحة</h2><p>يلزم تسجيل مدرسة نشطة وإسناد صلاحية الوصول إليها.</p></section>';return;}
+      if (requestedSchool) {
+      if (!schools.some(item => item.id === requestedSchool)) throw Error('المدرسة غير متاحة لهذا الحساب.');
+      schoolId = requestedSchool;
+      editing = null;
+      offset = 0;
+    }
+    if(!schoolId){target.innerHTML='<section class="school-admin-notice"><h2>لا توجد مدرسة متاحة</h2><p>يلزم تسجيل مدرسة نشطة وإسناد صلاحية الوصول إليها.</p></section>';return;}
       const data=await AwnHttp.data(endpoint()+`?offset=${offset}&limit=100&includeArchived=${includeArchived}`);
       const definition=definitions[section];const refMap=new Map();
       await Promise.all([...new Set(definition.fields.filter(f=>f.ref).map(f=>f.ref))].map(async kind=>refMap.set(kind,await references(kind))));

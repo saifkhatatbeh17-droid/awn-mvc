@@ -58,7 +58,12 @@ FROM finance.Installment i OUTER APPLY(SELECT SUM(p.Amount-COALESCE(rv.total,0))
     }
     private static decimal Money(Dictionary<string, object?> row, string key) => Convert.ToDecimal(row[key]);
     private static async Task<bool> CanApprove(SqlConnection c, SqlTransaction? t, AccountSession actor, CancellationToken ct) =>
-        actor.SqlRole is "principal" or "admin" && await SqlPermissionGate.AllowsAsync(c, t, actor, ApprovalPermission, ct);
+        actor.SqlRole == "admin" && await SqlPermissionGate.AllowsAsync(c, t, actor, ApprovalPermission, ct);
+    private static void RequireReader(AccountSession actor)
+    {
+        if (actor.SqlRole is not ("admin" or "parent"))
+            throw new OperationProblem(403, "الحسابات المالية متاحة لمسؤول النظام وولي الأمر المصرح له فقط.");
+    }
     private static void Currency(string code)
     {
         if (code is not ("JOD" or "USD" or "EUR"))
@@ -105,8 +110,8 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }
     private async Task<Guid> Write<T>(AccountSession a, Guid school, string permission, string operation, Guid request, T payload, Func<SqlConnection, SqlTransaction, Guid, DateOnly, Task<Guid>> action, CancellationToken ct)
     {
-        if (permission == ApprovalPermission && a.SqlRole is not ("principal" or "admin"))
-            throw new OperationProblem(403, "اتخاذ القرار للمدير أو مسؤول المالية المعتمد فقط.");
+        if (a.SqlRole != "admin")
+            throw new OperationProblem(403, "إدارة الحسابات والاعتمادات المالية لمسؤول النظام فقط.");
         if (request == Guid.Empty)
             throw new OperationProblem(400, "مرجع العملية مطلوب لمنع التكرار.");
         School(a, school);
@@ -139,6 +144,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }
     public async Task<object> Catalog(AccountSession a, Guid school, string? search, int offset, int limit, CancellationToken ct)
     {
+        RequireReader(a);
         School(a, school);
         Paging(offset, limit);
         OptionalText(search, 100);
@@ -157,12 +163,13 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
             items,
             offset,
             limit,
-            canManage = await SqlPermissionGate.AllowsAsync(c, null, a, "finance.manage", ct),
+            canManage = a.SqlRole == "admin" && await SqlPermissionGate.AllowsAsync(c, null, a, "finance.manage", ct),
             canApprove = await CanApprove(c, null, a, ct)
         };
     }
     public async Task<object> ListAccounts(AccountSession a, Guid school, Guid? student, string? search, int offset, int limit, CancellationToken ct)
     {
+        RequireReader(a);
         School(a, school);
         Paging(offset, limit);
         OptionalText(search, 100);
@@ -184,6 +191,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }
     public async Task<object> Statement(AccountSession a, Guid school, Guid id, CancellationToken ct)
     {
+        RequireReader(a);
         School(a, school);
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
@@ -200,7 +208,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         var net = charges.Sum(x => Money(x, "net"));
         var paid = charges.Sum(x => Money(x, "paid"));
         var overdue = installments.Where(x => (string)x["storedStatus"]! != "cancelled" && (DateOnly)x["dueDate"]! < scope.Today).Sum(x => Money(x, "balance"));
-        var canManage = await SqlPermissionGate.AllowsAsync(c, t, a, "finance.manage", ct);
+        var canManage = a.SqlRole == "admin" && await SqlPermissionGate.AllowsAsync(c, t, a, "finance.manage", ct);
         var canApprove = await CanApprove(c, t, a, ct);
         await t.CommitAsync(ct);
         return new
@@ -353,6 +361,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }, ct);
     public async Task<object> Requests(AccountSession a, Guid school, int offset, int limit, CancellationToken ct)
     {
+        RequireReader(a);
         School(a, school);
         Paging(offset, limit);
         if (a.Role == "parent")
@@ -501,6 +510,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
     }, ct);
     public async Task<object> Receipt(AccountSession a, Guid school, Guid receipt, CancellationToken ct)
     {
+        RequireReader(a);
         School(a, school);
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);

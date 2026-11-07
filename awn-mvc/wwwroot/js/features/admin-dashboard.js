@@ -380,6 +380,11 @@ async function renderAudit() {
   document.querySelector("[data-audit-body]").innerHTML = items.map((item) => auditRow(item, true)).join("");
 }
 function setView(view) {
+  if (view === "school-services") {
+    if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document)) return;
+    location.assign("/admin-operations.html");
+    return;
+  }
   if (connectedMode && ["data-exchange", "grade-reopening", "grading-policies"].includes(view)) {
     status.textContent = "هذه الخدمة لم تُفعّل للحسابات الحقيقية بعد. يمكنك حاليًا مراجعة الحسابات وملخصها.";
     closeSidebar();

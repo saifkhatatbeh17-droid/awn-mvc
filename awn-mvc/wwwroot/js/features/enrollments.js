@@ -38,11 +38,19 @@
     }catch(error){if(current===lookupGeneration&&screen===generation)message(error.message,true);}
   }
   async function render(refreshSchools=false){
+    const requestedSchool = typeof refreshSchools === 'object' ? refreshSchools.schoolId : null;
+    if (requestedSchool) refreshSchools = true;
     const target=host();if(!target)return;const current=++generation;
     target.innerHTML='<section class="school-admin-notice" role="status">جارٍ تحميل التسجيلات…</section>';target.setAttribute('aria-busy','true');
     try{
       if(!initialized||refreshSchools){schools=(await AwnHttp.data('/api/academic/schools')).schools;initialized=true;if(!schools.some(s=>s.id===school))school=schools[0]?.id||'';}
-      if(!school){target.innerHTML='<p role="status">لا توجد مدرسة متاحة لهذا الحساب.</p>';return;}
+      if (requestedSchool) {
+      if (!schools.some(item => item.id === requestedSchool)) throw Error('المدرسة غير متاحة لهذا الحساب.');
+      school = requestedSchool;
+      editing = null;
+      offset = 0;
+    }
+    if(!school){target.innerHTML='<p role="status">لا توجد مدرسة متاحة لهذا الحساب.</p>';return;}
       const data=await AwnHttp.data(endpoint()+`?limit=50&offset=${offset}&search=${encodeURIComponent(search)}`+(filterStatus?'&status='+filterStatus:''));
       if(current!==generation)return;
       rows=data.records;if(editing){editing=rows.find(r=>r.id===editing.id&&r.status==='active')||null;if(!editing)mode='create';}

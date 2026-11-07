@@ -31,10 +31,18 @@
   finally{if(screen===generation&&select.isConnected&&Number(select.dataset.sequence)===sequence)select.disabled=busy;}
  }
  async function render(refresh=false){
+    const requestedSchool = typeof refresh === 'object' ? refresh.schoolId : null;
+    if (requestedSchool) refresh = true;
   const target=host();if(!target)return;if(target.dataset.linksKind&&kind!==target.dataset.linksKind){kind=target.dataset.linksKind;editing=null;offset=0;}const current=++generation;target.innerHTML='<p role="status">جارٍ تحميل الروابط والإسنادات…</p>';target.setAttribute('aria-busy','true');
   try{
    if(!initialized||refresh){schools=(await AwnHttp.data('/api/academic/schools')).schools;initialized=true;if(!schools.some(s=>s.id===school))school=schools[0]?.id||'';}
-   if(!school){target.innerHTML='<p>لا توجد مدرسة متاحة لهذا الحساب.</p>';return;}
+   if (requestedSchool) {
+      if (!schools.some(item => item.id === requestedSchool)) throw Error('المدرسة غير متاحة لهذا الحساب.');
+      school = requestedSchool;
+      editing = null;
+      offset = 0;
+    }
+    if(!school){target.innerHTML='<p>لا توجد مدرسة متاحة لهذا الحساب.</p>';return;}
    const data=await AwnHttp.data(endpoint()+'/'+kind+`?limit=50&offset=${offset}&search=${encodeURIComponent(search)}`);if(current!==generation)return;
    rows=data.records;if(editing){editing=rows.find(r=>r.id===editing.id&&(kind==='teaching'||r.status==='active'))||null;}
    const years=kind==='teaching'&&data.canManage&&!editing?await options(`/api/enrollments/${school}/options/years`):[];if(current!==generation)return;lookup=new Map();

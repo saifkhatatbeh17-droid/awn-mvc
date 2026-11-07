@@ -42,6 +42,8 @@
     }catch(error){if(requestGeneration===candidateGeneration&&screenGeneration===generation)message(error.message,true);}
   }
   async function render(refreshSchools=false){
+    const requestedSchool = typeof refreshSchools === 'object' ? refreshSchools.schoolId : null;
+    if (requestedSchool) refreshSchools = true;
     const target=host();if(!target)return;
     const allowed=(target.dataset.peopleKinds||'students,employees,guardians').split(',');
     if(target.dataset.peopleInitial){kind=target.dataset.peopleInitial;delete target.dataset.peopleInitial;editing=null;offset=0;}
@@ -50,7 +52,13 @@
     target.setAttribute('aria-busy','true');target.innerHTML='<section class="school-admin-notice" role="status">جارٍ تحميل ملفات الأشخاص…</section>';
     try{
       if(!initialized||refreshSchools){schools=(await AwnHttp.data('/api/academic/schools')).schools;initialized=true;if(!schools.some(s=>s.id===school))school=schools[0]?.id||'';}
-      if(!school){target.innerHTML='<p role="status">لا توجد مدرسة متاحة لهذا الحساب.</p>';return;}
+      if (requestedSchool) {
+      if (!schools.some(item => item.id === requestedSchool)) throw Error('المدرسة غير متاحة لهذا الحساب.');
+      school = requestedSchool;
+      editing = null;
+      offset = 0;
+    }
+    if(!school){target.innerHTML='<p role="status">لا توجد مدرسة متاحة لهذا الحساب.</p>';return;}
       const data=await AwnHttp.data(endpoint()+`?limit=50&offset=${offset}&includeArchived=${includeArchived}&search=${encodeURIComponent(search)}`);
       if(current!==generation)return;rows=data.records;
       if(editing)editing=rows.find(row=>row.id===editing.id)||null;

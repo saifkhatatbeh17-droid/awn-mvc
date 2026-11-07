@@ -1,11 +1,11 @@
 @model awn_mvc.Authentication.AccountSession
-@{ ViewData["BodyClass"] = "admin-app"; var unified=awn_mvc.Authentication.AccountRules.IsOperationsRole(Model.Role); }
+@{ ViewData["BodyClass"] = "admin-app"; }
 @section Head {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="awn-api-base-url" content="/">
     <meta name="awn-demo-mode" content="false">
-    <title>عون — @(unified?"بوابة الإدارة والتشغيل":"مساحة المالك")</title>
+    <title>إدارة خدمات المدرسة | عون</title>
     <link rel="stylesheet" href="/assets/css/variables.css">
     <link rel="stylesheet" href="/assets/css/components.css">
     <link rel="stylesheet" href="/assets/css/school-administration.css">
@@ -54,10 +54,12 @@
 <div class="sql-role-workspace ops-layout">
     <header class="dashboard-shell__header" data-app-header></header>
     <main id="admin-main" class="dashboard-shell__main sql-role-dashboard" tabindex="-1">
-        <p class="ops-portal-label">@(unified?"مساحة عون المدرسية":"مساحة المالك")</p>
-        <h1 data-ops-title>@(unified?"بوابة الإدارة والتشغيل":"مساحة المالك")</h1>
+        <a class="awn-btn awn-btn--secondary" href="/admin-dashboard.html">العودة إلى لوحة الآدمن</a>
+        <p class="ops-portal-label">مسؤول النظام</p>
+        <h1 data-ops-title>إدارة خدمات المدرسة</h1>
         <p class="ops-active-role" data-ops-active-role aria-live="polite"></p>
         <p data-ops-description></p>
+        <label>المدرسة<select data-ops-school aria-label="المدرسة" disabled></select></label>
         <p data-ops-status role="status">جارٍ التحقق من الخدمات المتاحة لحسابك…</p>
         <section data-panel="overview"><h2>خدماتك المصرح بها</h2><div data-ops-overview></div></section>
         <section data-panel="grading" hidden><div data-gr-host></div></section>

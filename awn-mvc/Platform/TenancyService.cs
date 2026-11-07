@@ -104,7 +104,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
 
     private static async Task EnsureTenancyPermissionAsync(SqlConnection c, SqlTransaction? t, AccountSession a, string requiredPerm, CancellationToken ct)
     {
-        if (a.Role is not ("platform_owner" or "organization_owner"))
+        if (a.Role != "admin")
             throw new OperationProblem(403, "غير مصرح لك بالوصول لإدارة المؤسسات والتراخيص.");
         if (a.Role == "organization_owner" && !a.OrganizationId.HasValue)
             throw new OperationProblem(403, "حساب مالك المؤسسة غير مرتبط بمؤسسة فعالة.");
@@ -281,7 +281,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
         }
         else
         {
-            if (a.Role != "platform_owner")
+            if (a.Role != "admin")
                 throw new OperationProblem(403, "إضافة مؤسسات جديدة من صلاحيات مالك المنصة فقط.");
 
             orgId = Guid.NewGuid();
@@ -500,7 +500,7 @@ public sealed class TenancyService(SqlAccountStore accounts)
 
     public async Task<object> AssignLicense(AccountSession a, AssignLicenseInput x, CancellationToken ct)
     {
-        if (a.Role != "platform_owner")
+        if (a.Role != "admin")
             throw new OperationProblem(403, "منح وتجديد تراخيص المؤسسات مقتصر على مالك المنصة.");
 
         if (x.ValidTo < x.ValidFrom)

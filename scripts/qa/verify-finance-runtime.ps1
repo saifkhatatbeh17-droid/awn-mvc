@@ -17,7 +17,7 @@ $cases=@(
  @{name='Direct reversal insert denied';expected=229;status='approved';body="INSERT finance.PaymentReversal(PaymentReversalId,SchoolId,PaymentId,Amount,Reason,ApprovedByUserId)VALUES(@id,@school,@payment,1,N'QA',@checker);"},
  @{name='Pending request cannot post refund';expected=52104;status='pending';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@checkerGrant,@schoolDate;'},
  @{name='Principal cannot post a refund';expected=52103;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@principal,@principalGrant,@schoolDate;'},
- @{name='Checker must use their finance grant';expected=52103;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@principalGrant,@schoolDate;'},
+ @{name='Checker must use their administrator grant';expected=52103;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@principalGrant,@schoolDate;'},
  @{name='Another account for the same person cannot post refund';expected=52104;status='approved';owner=$true;body='UPDATE security.UserAccount SET PersonId=(SELECT PersonId FROM security.UserAccount WHERE UserId=@maker) WHERE UserId=@checker; EXEC finance.PostApprovedRefund @school,@id,@checker,@checkerGrant,@schoolDate;'},
  @{name='Approved refund executes through ownership chain';expected=0;status='approved';body='EXEC finance.PostApprovedRefund @school,@id,@checker,@checkerGrant,@schoolDate;'},
  @{name='Approved history cannot change';expected=52101;status='approved';owner=$true;body="UPDATE finance.ApprovalRequest SET Reason=N'changed' WHERE ApprovalRequestId=@id;"},

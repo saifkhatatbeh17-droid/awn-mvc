@@ -14,10 +14,18 @@
   catch(error){if(screen===generation)message(error.message,true);}
  }
  async function render(refresh=false){
+    const requestedSchool = typeof refresh === 'object' ? refresh.schoolId : null;
+    if (requestedSchool) refresh = true;
   const target=host();if(!target)return;target.hidden=false;const calendar=document.querySelector('[data-admin-calendar]');if(calendar)calendar.hidden=true;const current=++generation;target.innerHTML='<p role="status">جارٍ تحميل إعدادات الجدول…</p>';target.setAttribute('aria-busy','true');
   try{
    if(!initialized||refresh){schools=(await AwnHttp.data('/api/academic/schools')).schools;initialized=true;if(!schools.some(s=>s.id===school))school=schools[0]?.id||'';}
-   if(!school){target.innerHTML='<p>لا توجد مدرسة متاحة.</p>';return;}
+   if (requestedSchool) {
+      if (!schools.some(item => item.id === requestedSchool)) throw Error('المدرسة غير متاحة لهذا الحساب.');
+      school = requestedSchool;
+      editing = null;
+      offset = 0;
+    }
+    if(!school){target.innerHTML='<p>لا توجد مدرسة متاحة.</p>';return;}
    const data=await AwnHttp.data(endpoint()+'/'+kind+`?offset=${offset}&limit=50`);if(current!==generation)return;rows=data.records;if(editing)editing=rows.find(r=>r.id===editing.id&&r.status!=='archived')||null;
    const refs=kind==='lessons'?await Promise.all([all(endpoint()+'/periods'),all(endpoint()+'/rooms')]):kind==='rooms'?[await all(endpoint()+'/options/buildings')]:[];if(current!==generation)return;
    assignments=new Map();lookupOffset=0;const d=definitions[kind];

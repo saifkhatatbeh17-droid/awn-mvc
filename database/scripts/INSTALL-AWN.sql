@@ -4968,6 +4968,116 @@ BEGIN
 END;
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(51,N''051_descriptive_homeroom_review.sql'',0xc3472c4b085dead87c328a4ac5cdb816b8e0777ef3b78f66f551a72c13a31297,''executed'');';
+ -- BEGIN 052_admin_finance_ownership.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+-- Financial operations belong to the administrator in the six-role model.
+-- Retain the existing request history and preparer/reviewer identities.
+DELETE rp FROM security.RolePermission rp
+JOIN security.Role r ON r.RoleId=rp.RoleId
+JOIN security.Permission p ON p.PermissionId=rp.PermissionId
+WHERE p.Code IN(''finance.read'',''finance.manage'',''finance.approve'')
+  AND r.Code<>''admin'' AND NOT(r.Code=''parent'' AND p.Code=''finance.read'');
+
+INSERT security.RolePermission(RoleId,PermissionId)
+SELECT r.RoleId,p.PermissionId FROM security.Role r CROSS JOIN security.Permission p
+WHERE r.Code=''admin'' AND p.Code IN(''finance.read'',''finance.manage'',''finance.approve'')
+  AND NOT EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=r.RoleId AND rp.PermissionId=p.PermissionId);
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER PROCEDURE finance.PostApprovedRefund
+    @SchoolId uniqueidentifier,@RequestId uniqueidentifier,@ActorUserId uniqueidentifier,
+    @ActorGrantId uniqueidentifier,@SchoolDate date
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @now datetime2(3)=SYSUTCDATETIME();
+    DECLARE @payment uniqueidentifier,@amount decimal(19,4),@reason nvarchar(1000),@original decimal(19,4),@reversed decimal(19,4);
+
+    IF @@TRANCOUNT=0 THROW 52102,''Refund requires the approval transaction.'',1;
+
+    IF NOT EXISTS(
+        SELECT 1 FROM security.UserRole ur
+        JOIN security.Role r ON r.RoleId=ur.RoleId AND r.Code=''admin''
+        JOIN security.UserAccount u ON u.UserId=ur.UserId
+        JOIN security.Permission p ON p.Code=''finance.approve''
+        WHERE ur.UserId=@ActorUserId AND ur.Status=''active''
+          AND (ur.SchoolId=@SchoolId OR (ur.SchoolId IS NULL AND (ur.OrganizationId IS NULL OR ur.OrganizationId=(SELECT OrganizationId FROM core.School WHERE SchoolId=@SchoolId))))
+          AND ur.UserRoleId=@ActorGrantId
+          AND ur.ValidFrom<=@now AND (ur.ValidTo IS NULL OR ur.ValidTo>@now)
+          AND u.Status=''active'' AND (u.LockedUntilUtc IS NULL OR u.LockedUntilUtc<=@now)
+          AND (ur.SchoolId IS NULL OR EXISTS(SELECT 1 FROM security.SchoolMembership m WHERE m.UserId=ur.UserId AND m.SchoolId=ur.SchoolId
+                AND m.MemberType=r.Code AND m.Status=''active'' AND m.ValidFrom<=@SchoolDate AND (m.ValidTo IS NULL OR m.ValidTo>=@SchoolDate)))
+          AND (EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=ur.RoleId AND rp.PermissionId=p.PermissionId)
+            OR EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId
+                AND ps.Effect=''allow'' AND ps.ValidFrom<=@now AND (ps.ValidTo IS NULL OR ps.ValidTo>@now)))
+          AND NOT EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId
+                AND ps.Effect=''deny'' AND ps.ValidFrom<=@now AND (ps.ValidTo IS NULL OR ps.ValidTo>@now))
+    ) THROW 52103,''Independent finance approval permission required.'',1;
+
+    SELECT @payment=r.PaymentId,@amount=r.Amount,@reason=r.Reason
+    FROM finance.ApprovalRequest r WITH(UPDLOCK,HOLDLOCK)
+    JOIN security.UserAccount maker ON maker.UserId=r.RequestedByUserId
+    JOIN security.UserAccount reviewer ON reviewer.UserId=r.DecidedByUserId
+    WHERE r.SchoolId=@SchoolId AND r.ApprovalRequestId=@RequestId AND r.RequestType=''refund'' AND r.Status=''approved''
+      AND r.DecidedByUserId=@ActorUserId AND r.RequestedByUserId<>@ActorUserId
+      AND (maker.PersonId IS NULL OR reviewer.PersonId IS NULL OR maker.PersonId<>reviewer.PersonId);
+
+    IF @payment IS NULL THROW 52104,''Approved refund request required.'',1;
+    IF EXISTS(SELECT 1 FROM finance.PaymentReversal WHERE PaymentReversalId=@RequestId) RETURN;
+    SELECT @original=Amount FROM finance.Payment WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@SchoolId AND PaymentId=@payment;
+    SELECT @reversed=COALESCE(SUM(Amount),0) FROM finance.PaymentReversal WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@SchoolId AND PaymentId=@payment;
+    IF @original IS NULL OR @reversed+@amount>@original THROW 52105,''Refund exceeds remaining paid amount.'',1;
+    INSERT finance.PaymentReversal(PaymentReversalId,SchoolId,PaymentId,Amount,Reason,ExternalReference,ApprovedByUserId)
+    VALUES(@RequestId,@SchoolId,@payment,@amount,@reason,CONCAT(N''APPROVAL-'',CONVERT(nvarchar(36),@RequestId)),@ActorUserId);
+    UPDATE finance.Payment SET Status=CASE WHEN @reversed+@amount=@original THEN ''refunded'' ELSE ''partially_refunded'' END WHERE SchoolId=@SchoolId AND PaymentId=@payment;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(52,N''052_admin_finance_ownership.sql'',0x20cea36b20cfd4865517a189e9b5b8cf49b51f5293d399c22cab2be0e014d8f8,''executed'');';
+ -- BEGIN 053_principal_leave_admin_review.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+ALTER TABLE attendance.LeaveRequest DROP CONSTRAINT CK_LeaveRequest_ReviewRole;
+UPDATE attendance.LeaveRequest SET ReviewRoleCode=''admin'' WHERE ReviewRoleCode=''hr_officer'';
+ALTER TABLE attendance.LeaveRequest WITH CHECK ADD CONSTRAINT CK_LeaveRequest_ReviewRole
+ CHECK(ReviewRoleCode IN(''principal'',''admin''));
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(53,N''053_principal_leave_admin_review.sql'',0x86efb359bfaa69dfd81681cbb11234176cb25a3bcd75dbacd958adaf6044fb91,''executed'');';
+ -- BEGIN 054_six_role_administration.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+-- Carry existing operational permissions to the retained administrative role.
+INSERT security.RolePermission(RoleId,PermissionId)
+SELECT DISTINCT adminRole.RoleId,rp.PermissionId
+FROM security.Role adminRole
+CROSS JOIN security.Role sourceRole
+JOIN security.RolePermission rp ON rp.RoleId=sourceRole.RoleId
+JOIN security.Permission permission ON permission.PermissionId=rp.PermissionId
+WHERE adminRole.Code=''admin''
+  AND sourceRole.Code IN(''school_admin'',''hr_officer'',''payroll_officer'',''admissions_officer'',''finance_officer'',''receptionist'',''service_staff'',''clinic_staff'',''transport_officer'',''organization_owner'',''platform_owner'')
+  AND permission.Code NOT LIKE ''grades.%''
+  AND permission.Code NOT IN(''grading.policies.approve'',''plans.review'',''plans.approve'')
+  AND NOT EXISTS(SELECT 1 FROM security.RolePermission existing WHERE existing.RoleId=adminRole.RoleId AND existing.PermissionId=rp.PermissionId);
+
+-- Preserve grants and identities for history, while ending retired access.
+UPDATE ur SET Status=''revoked''
+FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId
+WHERE ur.Status=''active'' AND r.Code NOT IN(''admin'',''principal'',''supervisor'',''teacher'',''student'',''parent'');
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER FUNCTION security.HasSchoolPermission(@UserId uniqueidentifier,@SchoolId uniqueidentifier,@PermissionCode varchar(120))
+RETURNS bit AS
+BEGIN
+ DECLARE @now datetime2(3)=SYSUTCDATETIME(),@allowed bit=0;
+ IF NOT EXISTS(SELECT 1 FROM security.UserAccount WHERE UserId=@UserId AND Status=''active'' AND (LockedUntilUtc IS NULL OR LockedUntilUtc<=@now)) RETURN 0;
+ IF EXISTS(SELECT 1 FROM security.UserRole ur JOIN security.Role role ON role.RoleId=ur.RoleId AND role.Code IN(''admin'',''principal'',''supervisor'',''teacher'',''student'',''parent'') JOIN core.School s ON s.SchoolId=@SchoolId JOIN security.Permission p ON p.Code=@PermissionCode LEFT JOIN security.RolePermission rp ON rp.RoleId=ur.RoleId AND rp.PermissionId=p.PermissionId LEFT JOIN security.RolePermissionScope ps ON ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId AND ps.ValidFrom<=@now AND (ps.ValidTo IS NULL OR ps.ValidTo>@now) WHERE ur.UserId=@UserId AND ur.Status=''active'' AND ur.ValidFrom<=@now AND (ur.ValidTo IS NULL OR ur.ValidTo>@now) AND ((ur.SchoolId=@SchoolId) OR (ur.SchoolId IS NULL AND ur.OrganizationId=s.OrganizationId) OR (role.Code=''admin'' AND ur.SchoolId IS NULL AND ur.OrganizationId IS NULL)) AND (rp.PermissionId IS NOT NULL OR ps.Effect=''allow'')) SET @allowed=1;
+ IF EXISTS(SELECT 1 FROM security.UserRole ur JOIN security.Role role ON role.RoleId=ur.RoleId AND role.Code IN(''admin'',''principal'',''supervisor'',''teacher'',''student'',''parent'') JOIN core.School s ON s.SchoolId=@SchoolId JOIN security.RolePermissionScope ps ON ps.UserRoleId=ur.UserRoleId JOIN security.Permission p ON p.PermissionId=ps.PermissionId AND p.Code=@PermissionCode WHERE ur.UserId=@UserId AND ur.Status=''active'' AND ur.ValidFrom<=@now AND (ur.ValidTo IS NULL OR ur.ValidTo>@now) AND (ur.SchoolId=@SchoolId OR (ur.SchoolId IS NULL AND ur.OrganizationId=s.OrganizationId) OR (role.Code=''admin'' AND ur.SchoolId IS NULL AND ur.OrganizationId IS NULL)) AND ps.Effect=''deny'' AND ps.ValidFrom<=@now AND (ps.ValidTo IS NULL OR ps.ValidTo>@now)) RETURN 0;
+ RETURN @allowed;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(54,N''054_six_role_administration.sql'',0x183890a6c67c9e062dd06647651ef5452470120ca4571c07e9270fba9ddfdc82,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

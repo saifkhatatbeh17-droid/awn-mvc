@@ -25,6 +25,8 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         var manage = !ownOnly && await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, null, a, "leave.decide", ct);
+        if (manage && a.Role is not ("principal" or "admin"))
+            throw new OperationProblem(403, "مراجعة الإجازات من صلاحية مدير المدرسة أو الأدمن.");
         await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
         Guid? employee = manage ? null : await Employee(c, null, a, school, ct);
         var sql = "FROM attendance.LeaveRequest l JOIN people.EmployeeProfile e ON e.EmployeeId=l.EmployeeId JOIN people.Person p ON p.PersonId=e.PersonId OUTER APPLY(SELECT TOP(1) ld.Note,ld.OccurredAtUtc,ld.ActorUserId FROM attendance.LeaveDecision ld WHERE ld.SchoolId=l.SchoolId AND ld.LeaveRequestId=l.LeaveRequestId ORDER BY ld.OccurredAtUtc DESC,ld.LeaveDecisionId DESC) decision LEFT JOIN security.UserAccount reviewer ON reviewer.UserId=decision.ActorUserId LEFT JOIN people.Person rp ON rp.PersonId=reviewer.PersonId WHERE l.SchoolId=@s AND(@e IS NULL OR l.EmployeeId=@e)";
@@ -106,8 +108,8 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         }
         else
         {
-            if ((string)old["reviewRole"]! is "admin" && a.Role != "admin")
-                throw new OperationProblem(403, "طلب المدير يراجع من إدارة النظام فقط.");
+            if ((string)old["reviewRole"]! is "admin" or "hr_officer" && a.Role != "admin")
+                throw new OperationProblem(403, "طلب المدير يراجع من الأدمن فقط.");
             if (a.Role is not ("principal" or "admin"))
                 throw new OperationProblem(403, "القرار من صلاحية إدارة المدرسة أو النظام.");
             await using var self = Command(c, t, "SELECT COUNT(*) FROM people.EmployeeProfile e JOIN security.UserAccount u ON u.PersonId=e.PersonId WHERE e.EmployeeId=@e AND u.UserId=@u;", ("@e", SqlDbType.UniqueIdentifier, old["employeeId"]), ("@u", SqlDbType.UniqueIdentifier, a.Id));
