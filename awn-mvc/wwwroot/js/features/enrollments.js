@@ -39,6 +39,7 @@
   }
   async function render(refreshSchools=false){
     const requestedSchool = typeof refreshSchools === 'object' ? refreshSchools.schoolId : null;
+    if(requestedSchool&&host())host().dataset.recordEmbedded='true';
     if (requestedSchool) refreshSchools = true;
     const target=host();if(!target)return;const current=++generation;
     target.innerHTML='<section class="school-admin-notice" role="status">جارٍ تحميل التسجيلات…</section>';target.setAttribute('aria-busy','true');
@@ -69,6 +70,7 @@
           ${rows.length?rows.map(row=>`<article class="school-admin-record"><div class="school-admin-record-heading"><strong>${esc(row.studentName)} · ${esc(row.studentNumber)}</strong><span>${statuses[row.status]||esc(row.status)}</span></div><dl><div><dt>السنة الدراسية</dt><dd>${esc(row.yearName)}</dd></div><div><dt>الصف / الشعبة</dt><dd>${esc(row.gradeName)} / ${esc(row.className)}</dd></div><div><dt>الفترة</dt><dd>${esc(row.startDate)} ← ${esc(row.endDate||'مستمر')}</dd></div></dl>${data.canManage&&row.status==='active'?`<div class="school-admin-actions"><button type="button" data-enrollment-edit="${esc(row.id)}">تعديل / إغلاق</button><button type="button" data-enrollment-transfer="${esc(row.id)}">نقل إلى شعبة أخرى</button></div>`:`<small>${row.status==='active'?'عرض فقط حسب صلاحياتك.':'سجل مغلق محفوظ للقراءة فقط.'}</small>`}</article>`).join(''):'<p>لا توجد تسجيلات مطابقة. جهّز ملفات الطلاب والهيكل الأكاديمي، ثم أضف أول تسجيل.</p>'}
           <div class="school-admin-actions"><button type="button" data-enrollment-prev ${offset===0?'disabled':''}>السابق</button><span>عرض ${rows.length?offset+1:0}–${offset+rows.length} من ${data.total}</span><button type="button" data-enrollment-next ${offset+rows.length>=data.total?'disabled':''}>التالي</button></div></section>
         ${data.canManage?`<form data-enrollment-form class="school-admin-form"><h3>${mode==='transfer'?'نقل الطالب':mode==='edit'?'تعديل / إغلاق التسجيل':'تسجيل طالب جديد'}</h3>${context}${selectors}${controls}<p>${mode==='transfer'?'ينتهي التسجيل السابق في اليوم الذي يسبق التاريخ المختار. لا تُنقل العلامات أو التسليمات القديمة إلى التسجيل الجديد.':'تغيير الطالب أو السنة أو الشعبة يحتاج تسجيلًا جديدًا أو إجراء النقل. التسجيل النشط بلا تاريخ نهاية.'}</p><div class="school-admin-actions"><button type="submit">${mode==='transfer'?'تأكيد النقل':'حفظ التسجيل'}</button>${editing?'<button type="button" data-enrollment-cancel>إلغاء التعديل</button>':''}</div></form>`:''}`;
+window.AwnRecordLayout?.mount(target,{module:'enrollments',embedded:target.dataset.recordEmbedded==='true',editing:Boolean(editing),addLabel:'تسكين طالب',formHint:'اختر الطالب والسنة والشعبة وحدد بداية التسجيل.'});
       if(data.canManage){if(mode==='create')await loadStudents();if(mode==='transfer')await loadClasses();}
     }catch(error){if(current===generation)target.innerHTML=`<section class="school-admin-notice"><h2>تعذر تحميل التسجيلات</h2><p role="alert">${esc(error.message)}</p><button type="button" data-enrollment-refresh>إعادة المحاولة</button></section>`;}
     finally{if(current===generation)target.removeAttribute('aria-busy');}

@@ -78,6 +78,9 @@ public sealed partial class ExamService
             }
         }
         await Exec(c, t, update, ct, ps);
+        var notifications = x.Action == "publish"
+            ? await NotifyExamAudience(c, t, school, id, scope.Today, ct)
+            : 0;
         if(x.Action=="release") await awn_mvc.Grading.GradingService.SyncReleasedExam(c,t,a,school,id,scope.Today,ct);
         await Audit(c, t, a, school, scope.Org, "exam." + x.Action, "assessment.Exam", id, new
         {
@@ -87,7 +90,8 @@ public sealed partial class ExamService
         await t.CommitAsync(ct);
         return new
         {
-            id
+            id,
+            notifications
         };
     }
     private static async Task<List<Dictionary<string, object?>>> ResponseRows(SqlConnection c, SqlTransaction? t, Guid school, Guid attempt, CancellationToken ct) => await Rows(c, t, "SELECT eq.ExamQuestionId AS questionId,eq.QuestionId AS sourceQuestionId,eq.MaximumScore AS maximumScore,q.Prompt AS prompt,q.QuestionType AS type,q.AnswerKeyJson AS answerKey,r.ExamResponseId AS responseId,r.AnswerJson AS answer,r.Score AS score,r.Feedback AS feedback FROM assessment.ExamAttempt a JOIN assessment.ExamQuestion eq ON eq.SchoolId=a.SchoolId AND eq.ExamId=a.ExamId JOIN assessment.Question q ON q.QuestionId=eq.QuestionId LEFT JOIN assessment.ExamResponse r ON r.SchoolId=a.SchoolId AND r.ExamAttemptId=a.ExamAttemptId AND r.ExamQuestionId=eq.ExamQuestionId WHERE a.SchoolId=@s AND a.ExamAttemptId=@attempt ORDER BY eq.SortOrder;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@attempt", SqlDbType.UniqueIdentifier, attempt));

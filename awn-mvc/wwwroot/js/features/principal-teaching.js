@@ -61,7 +61,7 @@
     try{await action();}catch(e){message(s,e.message,true);}finally{s.busy=false;s.host.removeAttribute("aria-busy");controls.forEach(([e,disabled])=>{if(e.isConnected)e.disabled=disabled;});}
   }
   async function mount(host,{school}) {
-    if(!document.querySelector('[data-pt-styles]')){const style=document.createElement("link");style.rel="stylesheet";style.href="/assets/css/principal-teaching.css?v=automatic-allocation";style.dataset.ptStyles="";document.head.append(style);}
+    if(!document.querySelector('[data-pt-styles]')){const style=document.createElement("link");style.rel="stylesheet";style.href="/assets/css/principal-teaching.css?v=teacher-directory-20261108";style.dataset.ptStyles="";document.head.append(style);}
     const s={host,school:encodeURIComponent(school),rows:[],teachers:[],years:[],terms:[],classes:[],year:"",term:"",teacher:"",specialty:"",search:"",preview:null,dirty:false,addDirty:false,drafts:new Map(),busy:false,lookup:0,today:AwnUtils.today("Asia/Amman")};
     states.add(s);host.classList.add("principal-teaching");host.innerHTML='<p role="status">جارٍ تحميل المعلمين والشعب…</p>';
     try {

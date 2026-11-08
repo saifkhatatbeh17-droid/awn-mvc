@@ -153,6 +153,7 @@ async function show(id) {
   if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document)) return;
   activeModuleId = id;
   $("#admin-main").classList.toggle("ops-academic-active", id === "academic");
+  $("#admin-main").classList.toggle("ops-records-active", ["employees","students","guardians","enrollments","family"].includes(id));
   document
     .querySelectorAll("[data-ops-navigation] button")
     .forEach((b) => b.setAttribute("aria-current", b.dataset.view === id ? "page" : "false"));

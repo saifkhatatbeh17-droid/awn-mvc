@@ -1,0 +1,55 @@
+.awn-ai { --ai-wine:#772347; --ai-line:#e8dce2; font-family:var(--font-family-base,sans-serif); color:#192c43; direction:rtl; }
+.awn-ai [hidden] { display:none!important; }
+.awn-ai button,.awn-ai textarea { font:inherit; }
+.awn-ai button { cursor:pointer; }
+.awn-ai svg { width:22px; height:22px; display:block; flex:none; }
+.awn-ai-launcher { position:fixed; left:24px; bottom:24px; z-index:45; display:flex; align-items:center; gap:10px; padding:10px 16px 10px 10px; min-height:60px; border:1px solid #9b5575; border-radius:22px; background:linear-gradient(135deg,#8a315a,#62203f); color:#fff; box-shadow:0 8px 24px #54203b30; text-align:start; }
+.awn-ai-robot { display:grid; place-items:center; width:40px; height:40px; border:1px solid #ffffff40; border-radius:15px; background:#ffffff18; flex:none; }
+.awn-ai-robot svg { width:30px; height:30px; }
+.awn-ai-launcher strong,.awn-ai-launcher small { display:block; }.awn-ai-launcher strong { font-size:16px; }.awn-ai-launcher small { margin-top:2px; font-size:10px; color:#f4e5ed; }
+.awn-ai-panel { position:fixed; left:24px; bottom:100px; z-index:46; display:flex; flex-direction:column; width:min(410px,calc(100vw - 32px)); height:min(620px,calc(100dvh - 128px)); min-height:300px; border:1px solid var(--ai-line); border-radius:24px; background:#fff; box-shadow:0 18px 65px #2b1a2a30; overflow:hidden; }
+.awn-ai-header { display:flex; align-items:center; gap:10px; padding:18px; background:linear-gradient(120deg,#772347,#63203f); color:#fff; flex:none; }.awn-ai-header h2 { font-size:18px; margin:0; }.awn-ai-header p { margin:3px 0 0; font-size:11px; color:#f1dfe8; }
+.awn-ai-header>button { display:grid; place-items:center; margin-inline-start:auto; min-width:40px; height:40px; border:1px solid #ffffff40; border-radius:12px; background:#ffffff10; color:#fff; font-size:22px; }
+.awn-ai .awn-ai-header h2 { color:#fff; }
+.awn-ai-body { padding:18px; overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; background:#fcfafb; }
+.awn-ai-welcome { display:flex; align-items:start; gap:10px; padding:14px; border:1px solid var(--ai-line); border-radius:16px; background:#fff; font-size:13px; line-height:1.9; }.awn-ai-welcome svg { color:var(--ai-wine); }.awn-ai-welcome p { margin:0; }
+.awn-ai-prompts { display:grid; gap:8px; margin-top:14px; }.awn-ai-prompts button { padding:12px; border:1px solid var(--ai-line); border-radius:12px; background:#fff; color:var(--ai-wine); text-align:start; font-size:12px; line-height:1.8; }.awn-ai-prompts button:hover { background:#f7edf2; }
+.awn-ai-messages { display:flex; flex-direction:column; gap:12px; margin-top:14px; }.awn-ai-bubble { max-width:96%; padding:13px 15px; border-radius:16px 4px 16px 16px; background:#f1e6ec; font-size:13px; line-height:1.95; white-space:pre-wrap; overflow-wrap:anywhere; }.awn-ai-bubble[data-speaker="assistant"] { background:#fff; border:1px solid var(--ai-line); border-radius:4px 16px 16px 16px; align-self:flex-end; }.awn-ai-bubble small { display:block; margin-bottom:5px; color:var(--ai-wine); font-size:10px; font-weight:700; }
+.awn-ai-composer { flex:none; border-top:1px solid var(--ai-line); padding:12px 16px 14px; }.awn-ai-composer form { display:flex; gap:9px; align-items:end; }.awn-ai-composer textarea { width:100%; min-width:0; min-height:70px; max-height:140px; resize:vertical; border:1px solid #c9bdc5; border-radius:14px; padding:11px; font-size:13px; line-height:1.7; color:#192c43; background:#fff; }.awn-ai-send { display:grid; place-items:center; min-width:44px; height:44px; border:0; border-radius:14px; background:var(--ai-wine); color:#fff; }
+.awn-ai-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px; }.awn-ai-footer button { border:0; background:transparent; color:var(--ai-wine); font-size:11px; padding:5px 0; min-height:30px; }.awn-ai-footer small { color:#756d77; font-size:10px; line-height:1.7; }.awn-ai-status { margin:8px 0 0; font-size:11px; line-height:1.7; color:#716474; }.awn-ai-status[data-error="true"] { color:#a02c44; }
+.awn-ai button:disabled { opacity:.5; cursor:default; }.awn-ai :is(button,textarea):focus-visible { outline:3px solid #326b9e; outline-offset:3px; }
+@media(max-width:600px) { .awn-ai-launcher { left:16px; bottom:max(16px,env(safe-area-inset-bottom)); padding:8px; border-radius:19px; }.awn-ai-launcher>span:last-child { display:none; }.awn-ai-panel { left:16px; bottom:90px; height:min(600px,calc(100dvh - 112px)); border-radius:20px; }.awn-ai-body { padding:14px; } }
+@media print { .awn-ai { display:none!important; } }
+/* Awnak's little learning companion. The button remains still while the artwork moves. */
+.awn-ai-launcher { gap:8px; padding:5px 16px 5px 8px; border-radius:26px; background:linear-gradient(140deg,#913c65,#69203f 75%); }
+.awn-ai .awn-ai-robot { --bot-size:62px; position:relative; width:var(--bot-size); height:var(--bot-size); border:0; border-radius:0; background:transparent; }
+.awn-ai .awn-ai-robot .awn-bot { width:var(--bot-size); height:var(--bot-size); overflow:visible; }
+.awn-ai-header .awn-ai-robot { --bot-size:50px; }
+.awn-ai-welcome>.awn-bot { width:34px; height:34px; }
+.awn-ai-launcher::before { content:""; position:absolute; inset:-5px; border:1px solid #ae6c8a45; border-radius:31px; pointer-events:none; opacity:.5; }
+.awn-ai-launcher:hover { background:linear-gradient(140deg,#9b456f,#772347); }
+.awn-bot-eyes { transform-box:fill-box; transform-origin:center; }
+.awn-bot-head { transform-origin:32px 28px; }
+.awn-bot-wave { transform-origin:44px 43px; }
+.awn-bot-shadow { transform-origin:32px 59px; }
+@media(prefers-reduced-motion:no-preference) {
+  .awn-ai-launcher .awn-bot-float,.awn-ai-header .awn-bot-float { animation:awn-bot-hover 4s ease-in-out infinite; }
+  .awn-ai-launcher .awn-bot-shadow,.awn-ai-header .awn-bot-shadow { animation:awn-bot-ground 4s ease-in-out infinite; }
+  .awn-ai-launcher .awn-bot-eyes,.awn-ai-header .awn-bot-eyes { animation:awn-bot-blink 6.8s infinite; }
+  .awn-ai-launcher .awn-bot-wave { animation:awn-bot-hello 11s ease-in-out infinite; }
+  .awn-ai-launcher .awn-bot-spark { animation:awn-bot-twinkle 4s ease-in-out infinite; transform-origin:56px 14px; }
+  .awn-ai-launcher::before { animation:awn-bot-aura 4s ease-in-out infinite; }
+  .awn-ai-launcher:is(:hover,:focus-visible) .awn-bot-head { animation:awn-bot-nod 1.2s ease-in-out; }
+  .awn-ai.is-thinking .awn-bot-head { animation:awn-bot-think 1.6s ease-in-out infinite; }
+  .awn-ai.is-thinking .awn-bot-antenna { animation:awn-bot-twinkle 1s ease-in-out infinite; transform-origin:32px 6px; }
+}
+@keyframes awn-bot-hover { 0%,100%{transform:translateY(1px)}50%{transform:translateY(-3px)} }
+@keyframes awn-bot-ground { 0%,100%{transform:scaleX(1);opacity:.2}50%{transform:scaleX(.8);opacity:.1} }
+@keyframes awn-bot-blink { 0%,41%,45%,77%,81%,100%{transform:scaleY(1)}43%,79%{transform:scaleY(.12)} }
+@keyframes awn-bot-hello { 0%,5%,13%,21%,29%,100%{transform:rotate(0)}9%,17%,25%{transform:rotate(-24deg)} }
+@keyframes awn-bot-twinkle { 0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.08)} }
+@keyframes awn-bot-aura { 0%,100%{opacity:.2}50%{opacity:.7} }
+@keyframes awn-bot-nod { 0%,100%{transform:rotate(0)}35%{transform:rotate(-7deg)}70%{transform:rotate(5deg)} }
+@keyframes awn-bot-think { 0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)} }
+@media(max-width:600px) { .awn-ai-launcher { padding:3px; border-radius:23px; }.awn-ai-launcher .awn-ai-robot { --bot-size:56px; } }
+@media(prefers-reduced-motion:reduce) { .awn-ai *,.awn-ai *::before { animation:none!important; transition:none!important; } }

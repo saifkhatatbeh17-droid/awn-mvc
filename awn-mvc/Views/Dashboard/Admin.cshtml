@@ -694,6 +694,9 @@
       @if (!Runtime.DemoMode) { <label class="admin-field"><span>نطاق الحساب</span><select name="scope" required></select></label><input type="hidden" name="revision"><input type="hidden" name="grantId"> }
       <div class="admin-dialog__actions"><button class="admin-secondary-button" type="button" data-dialog-close>إلغاء</button><button class="admin-primary-button" type="submit" data-save-user>حفظ المستخدم</button></div>
     </form></dialog>
+    @if (!Runtime.DemoMode) {
+    <script>AwnShell.mount({role:"admin"});</script>
+    }
     @if (Runtime.DemoMode) {
     <script src="js/core/bootstrap.js"></script>
     <script src="js/services/family-directory.js"></script>

@@ -34,6 +34,8 @@ builder.Services.AddScoped<awn_mvc.AccountManagement.AdminAccountManagement>();
 builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
 builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddMemoryCache();
+builder.Services.AddScoped<awn_mvc.SmartAssistant.IAssistantAccess, awn_mvc.SmartAssistant.SqlAssistantAccess>();
+builder.Services.AddHttpClient<awn_mvc.SmartAssistant.OpenAiAssistant>(client => client.Timeout = TimeSpan.FromSeconds(55));
 builder.Services.AddSingleton<MemoryTicketStore>();
 builder.Services.AddScoped<SessionValidation>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
@@ -64,6 +66,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+    options.AddPolicy("smart-assistant", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 6, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
 });
 var app = builder.Build();
 if (args.Contains("--set-account-passwords"))
@@ -96,8 +101,8 @@ app.UseStaticFiles(new StaticFileOptions
     OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = app.Environment.IsDevelopment() ? "no-store" : "no-cache, must-revalidate"
 });
 app.UseRouting();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
