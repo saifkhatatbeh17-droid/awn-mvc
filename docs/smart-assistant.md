@@ -1,28 +1,22 @@
-# عونك — المساعد التعليمي
+# عونك — المساعد التعليمي الذكي
 
-يظهر للطالب والمدير والمشرف وولي الأمر فقط. يستخدم OpenAI Responses API من الخادم. لا يقرأ سجلات المدرسة ولا يغيّرها، ولا يرسل بيانات الحساب أو المدرسة تلقائيًا. تُرسل الرسائل التي يكتبها المستخدم وسجل قصير من المحادثة مع `store: false`؛ لا يعني ذلك انعدام جميع سياسات الاحتفاظ لدى المزود. لا تُخزّن المحادثة في localStorage أو قاعدة المدرسة.
+يظهر للطالب والمعلم والمدير والمشرف وولي الأمر. يتصل بـ **Google Gemini API** (عبر Interactions API والموديل `gemini-3.8-flash` افتراضيًا). لا يقرأ سجلات المدرسة ولا يغيّرها، ولا يرسل بيانات الحساب أو المدرسة تلقائيًا. تُرسل الرسائل التي يكتبها المستخدم وسجل قصير من المحادثة مع `store: false`؛ ولا تُخزّن المحادثة في `localStorage` أو قاعدة بيانات المدرسة.
 
 ## التفعيل
 
-الموديل الافتراضي `gpt-4.1-mini`، ويمكن تغييره في `SmartAssistant:Model`.
-ضع مفتاح مشروع OpenAI في User Secrets أثناء التطوير، أو في مدير أسرار/متغير البيئة `SmartAssistant__ApiKey` على الخادم المنشور. لا تضعه في JavaScript أو ملفات Git أو المحادثة.
+الموديل الافتراضي `gemini-3.8-flash` (بديل أحدث وأسرع من `gemini-2.5-flash` المتقادم)، ويمكن تغييره في `SmartAssistant:Model`.
+ضع مفتاح Google AI Studio (`GEMINI_API_KEY`) في User Secrets أو في ملف `.env` المحلي أو متغير البيئة `GEMINI_API_KEY` / `SmartAssistant__ApiKey` على الخادم. لا تضعه في JavaScript أو ملفات Git أو المحادثة.
 
 من مجلد المشروع، شغّل بنفسك باستخدام مفتاحك:
 
 ```powershell
-dotnet user-secrets set "SmartAssistant:ApiKey" "YOUR_OPENAI_PROJECT_KEY" --project awn-mvc
+dotnet user-secrets set "SmartAssistant:ApiKey" "YOUR_GEMINI_API_KEY" --project awn-mvc
 ```
 
-أعد تشغيل الخادم بعد التفعيل. `GET /api/smart-assistant/status` يعرض `configured` دون كشف المفتاح. غياب المفتاح يجعل الواجهة توضح عدم التفعيل ولا تُنتج إجابات وهمية. يلزم رصيد API وصلاحية استخدام الموديل في حساب المزود. لتوقيف الخدمة: `SmartAssistant:Enabled=false`.
+`GET /api/smart-assistant/status` يعرض `configured` فورًا دون كشف المفتاح. غياب المفتاح يجعل الواجهة توضح عدم التفعيل ولا تُنتج إجابات وهمية. لتوقيف الخدمة: `SmartAssistant:Enabled=false`.
 
 ## الاختبارات
 
-- `dotnet run --project tests/smart-assistant/SmartAssistant.Checks.csproj` يفحص النقل والضوابط بمزود HTTP وهمي؛ لا يثبت اتصالًا حيًا بـ OpenAI.
-- `node tests/smart-assistant/widget.cjs` يفحص أدوار الواجهة والحجب أثناء المحاولة.
-- `node tests/smart-assistant/integration.cjs` يستخدم fixture معزولًا تحدده `AWN_EXAM_NOTIFICATION_FIXTURE` وبيانات اعتماد بالذاكرة عبر `AWN_QA_PASSWORD` و`AWN_QA_ADMIN_PASSWORD`؛ يفحص الأدوار ونافذة الاختبار الفعلية وإغلاقه، دون أي نداء مدفوع للموديل.
-- الحجب الفعلي يُفرض في الخادم خلال نافذة الاختبار المنشور للشعبة، حتى قبل بدء المحاولة وبعد تسليم الطالب مبكرًا. يُفحص قبل طلب النموذج وبعده. الواجهة تُغلق وتزيل المحادثة عند دخول محاولة، وتتزامن مع نافذة الاختبار والتبويبات الأخرى.
-- الحد: 6 أسئلة في الدقيقة لكل حساب، سؤال 2000 حرف، سجل محدود، وحد أقصى 1200 توكن للإجابة. لا توجد أدوات أو عمليات تنفيذ للمساعد.
-
-لا يمكن للتطبيق منع الطالب من استخدام موقع خارجي أو حساب آخر؛ هذه الضوابط تخص عونك داخل المنظومة. جودة التعليم تحتاج تقييمًا حيًا مع الأسئلة والمراحل الدراسية المستهدفة بعد ضبط المفتاح.
-
-مرجع التنفيذ: [توليد النص عبر OpenAI](https://developers.openai.com/api/docs/guides/text).
+- `dotnet run --project tests/smart-assistant/SmartAssistant.Checks.csproj` يفحص النقل والضوابط بمزود HTTP وهمي؛ لا يثبت اتصالًا حيًا بـ Gemini API.
+- `node tests/smart-assistant/widget.cjs` يفحص أدوار الواجهة الخمسة (`student`, `teacher`, `principal`, `supervisor`, `parent`) والحجب أثناء المحاولة.
+- `node tests/smart-assistant/integration.cjs` يفحص الأدوار ونافذة الاختبار الفعلية وإغلاقه، دون أي نداء مدفوع للموديل.

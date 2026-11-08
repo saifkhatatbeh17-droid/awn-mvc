@@ -7,7 +7,7 @@ public sealed class SqlAssistantAccess(SqlAccountStore accounts) : IAssistantAcc
 {
     public async Task<AssistantAccess> Check(AccountSession actor, CancellationToken ct)
     {
-        if (actor.Role is not ("student" or "principal" or "supervisor" or "parent") || actor.SchoolId is null)
+        if (actor.Role is not ("student" or "principal" or "supervisor" or "parent" or "teacher") || actor.SchoolId is null)
             return new(false, "هذا المساعد غير متاح لهذا الحساب.");
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);

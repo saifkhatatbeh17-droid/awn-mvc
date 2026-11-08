@@ -8,7 +8,7 @@
 @if (string.Equals(ViewContext.RouteData.Values["controller"]?.ToString(), "Dashboard", StringComparison.OrdinalIgnoreCase))
 {
 <link rel="stylesheet" href="/assets/css/dashboard-design.css" asp-append-version="true">
-@if (!Runtime.DemoMode && (User.IsInRole("student") || User.IsInRole("principal") || User.IsInRole("supervisor") || User.IsInRole("parent")))
+@if (!Runtime.DemoMode && (User.IsInRole("student") || User.IsInRole("principal") || User.IsInRole("supervisor") || User.IsInRole("parent") || User.IsInRole("teacher")))
 {
 <link rel="stylesheet" href="/assets/css/smart-assistant.css" asp-append-version="true">
 <script defer src="/js/components/smart-assistant.js" asp-append-version="true"></script>

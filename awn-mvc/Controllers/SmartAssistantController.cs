@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 using System.Text.Json;
 namespace awn_mvc.Controllers;
 
-[ApiController, Route("api/smart-assistant"), Authorize(Roles="student,principal,supervisor,parent"), AutoValidateAntiforgeryToken]
+[ApiController, Route("api/smart-assistant"), Authorize(Roles="student,principal,supervisor,parent,teacher"), AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
 public sealed class SmartAssistantController(IAssistantAccess access, OpenAiAssistant assistant) : ControllerBase
 {
