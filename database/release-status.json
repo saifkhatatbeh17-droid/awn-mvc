@@ -1,6 +1,6 @@
 {
   "approved": false,
-  "schemaVersion": 39,
+  "schemaVersion": 56,
   "stage": "Integrated release candidate under acceptance review",
   "report": "../تقارير عون/coordination/codex-response.md",
   "scope": "Current MVC, SQL and frontend source; prior schema022 approval is historical and cannot approve newer files",

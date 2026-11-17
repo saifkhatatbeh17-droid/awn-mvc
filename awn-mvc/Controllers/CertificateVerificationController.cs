@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using awn_mvc.Grading;
 using Microsoft.Data.SqlClient;
 namespace awn_mvc.Controllers;
 
-[AllowAnonymous, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[AllowAnonymous, EnableRateLimiting("public-verify"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class CertificateVerificationController(GradingService grading, ILogger<CertificateVerificationController> logger) : Controller
 {
     [HttpGet("/api/certificates/verify/{id:guid}/{token}")]

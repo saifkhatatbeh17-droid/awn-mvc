@@ -47,8 +47,9 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                 await Scope(c, null, a, selectedSchool.Value, "school.read", cancellation);
             }
             var modules = new List<object>();
+            var allowed = selectedSchool is null ? [] : await SqlPermissionGate.AllowedAsync(c, null, a, Modules.Select(m => m.Permission).Distinct().ToArray(), cancellation);
             foreach (var m in Modules)
-                if (selectedSchool is not null && await SqlPermissionGate.AllowsAsync(c, null, a, m.Permission, cancellation))
+                if (allowed.Contains(m.Permission))
                     modules.Add(new
                     {
                         id = m.Id,

@@ -970,6 +970,17 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
         return new { id = notificationId, createdAt = now };
     }
 
+    public async Task<object> MarkAllNotificationsAsRead(AccountSession a,Guid school,CancellationToken ct)
+    {
+        var schoolId=School(a,school);
+        await using var c=accounts.Connect(); await c.OpenAsync(ct);
+        await Scope(c,null,a,schoolId,null,ct);
+        var now=DateTime.UtcNow;
+        var count=await ExecCommand(c,null,"UPDATE learning.Notification SET ReadAtUtc=@now WHERE SchoolId=@s AND RecipientUserId=@u AND ReadAtUtc IS NULL;",ct,
+            ("@s",SqlDbType.UniqueIdentifier,schoolId),("@u",SqlDbType.UniqueIdentifier,a.Id),("@now",SqlDbType.DateTime2,now));
+        return new { updated=count,readAt=now };
+    }
+
     public async Task<object> MarkNotificationAsRead(AccountSession a, Guid school, Guid notificationId, CancellationToken ct)
     {
         var schoolId = School(a, school);

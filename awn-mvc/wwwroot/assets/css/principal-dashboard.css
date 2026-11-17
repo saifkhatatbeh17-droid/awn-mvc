@@ -207,3 +207,170 @@
 .awn-sidebar .awn-principal-nav .awn-teacher-group__links [data-path] { min-height:44px; padding:9px 11px!important; line-height:1.65; }
 .awn-sidebar .awn-principal-nav .awn-teacher-group__links [data-path] .material-symbols-outlined { color:#806e7b; font-size:18px!important; }
 .awn-principal-nav .awn-teacher-group:has([aria-current=page]) { border-color:#d5b7c8; }
+
+/* Principal morning absences: scoped, readable register. */
+.sql-role-dashboard .pa-workspace { padding:26px; overflow:hidden; }
+.pa-heading { display:flex; align-items:center; gap:14px; padding-bottom:22px; border-bottom:1px solid #eee5eb; }
+.pa-heading h2 { margin:0 0 5px; font-size:1.2rem; }
+.pa-heading p { margin:0; color:#738095; font-size:.88rem; line-height:1.8; }
+.pa-title-icon { display:grid; place-items:center; flex:0 0 48px; height:48px; border-radius:15px; background:#f5eaf0; color:#7b234b; }
+.pa-title-icon .material-symbols-outlined { font-size:26px; }
+.pa-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:20px; padding:22px 0; }
+.sql-role-dashboard .pa-toolbar form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; margin:0; }
+.pa-toolbar label { display:flex; flex-direction:column; gap:8px; font-size:.82rem; font-weight:600; color:#526176; }
+.sql-role-dashboard .pa-toolbar input { box-sizing:border-box; height:46px; border:1px solid #d9dce4; border-radius:10px; background:#fff; padding:10px 13px; font:inherit; color:#15263e; }
+.sql-role-dashboard .pa-toolbar button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:10px 20px; border:1px solid #7b234b; border-radius:10px; background:#7b234b; color:#fff; font-weight:700; cursor:pointer; }
+.pa-toolbar button:hover { background:#631b3c; }
+.pa-toolbar button:disabled { opacity:.6; cursor:wait; }
+.pa-search { flex:0 1 320px; }
+.pa-search>div { position:relative; }
+.pa-search .material-symbols-outlined { position:absolute; inset-inline-start:12px; top:12px; font-size:22px; color:#8a8190; }
+.sql-role-dashboard .pa-search input { width:100%; padding-inline-start:42px; }
+.pa-status { margin:0; color:#65748a; font-size:.85rem; }
+.pa-status:empty { display:none; }
+.pa-status[role=alert] { padding:14px; background:#fff0ef; border-radius:10px; color:#a52d38; }
+.pa-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 22px; }
+.pa-summary[hidden] { display:none; }
+.pa-summary>div { display:flex; align-items:center; gap:12px; border:1px solid #eee6eb; background:#fcf9fb; border-radius:12px; padding:15px 18px; }
+.pa-summary .material-symbols-outlined { color:#8b3a60; background:#f2e5ed; padding:10px; border-radius:12px; font-size:22px; }
+.pa-summary span:not(.material-symbols-outlined) { display:flex; flex-direction:column; gap:4px; font-size:.78rem; color:#68758a; }
+.pa-summary strong { color:#17263e; font-size:1.45rem; line-height:1.25; }
+.pa-table-scroll { overflow-x:auto; border:1px solid #e7dfe5; border-radius:12px; margin-top:12px; }
+.sql-role-dashboard .pa-table { width:100%; border-collapse:collapse; margin:0; min-width:500px; table-layout:auto; }
+.sql-role-dashboard .pa-table thead th { background:#f4edf2; color:#74304e; font-size:.82rem; font-weight:700; padding:15px 18px; text-align:start; white-space:nowrap; border-bottom:1px solid #e6dce3; }
+.sql-role-dashboard .pa-table tbody :is(td,th) { padding:15px 18px; text-align:start; border-bottom:1px solid #eee9ed; font-size:.9rem; font-weight:400; line-height:1.7; background:transparent; }
+.sql-role-dashboard .pa-table tbody tr:nth-child(even) { background:#fcfafb; }
+.sql-role-dashboard .pa-table tbody tr:hover { background:#f8f1f5; }
+.sql-role-dashboard .pa-table tbody tr:last-child :is(td,th) { border-bottom:0; }
+.pa-student { display:flex; gap:10px; align-items:center; font-weight:600; color:#182940; }
+.pa-student .material-symbols-outlined { padding:7px; border-radius:10px; background:#f3edf1; color:#965373; font-size:20px; }
+.pa-section { display:inline-block; padding:3px 10px; border-radius:7px; background:#f0f2f6; color:#526176; white-space:nowrap; }
+.pa-index { width:35px; color:#8d94a1; font-variant-numeric:tabular-nums; }
+.pa-empty { text-align:center; padding:38px 15px; color:#718097; }
+.pa-empty>.material-symbols-outlined { color:#8e4b6a; font-size:36px; }
+.pa-empty h3 { color:#24354b; font-size:1rem; }
+.pa-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media(max-width:600px){.sql-role-dashboard .pa-workspace{padding:16px}.pa-toolbar{gap:16px}.pa-search{flex:1 1 100%}.pa-toolbar form{width:100%}.pa-toolbar form label{flex:1;min-width:150px}.pa-toolbar form input{width:100%}.pa-summary{gap:6px}.pa-summary>div{padding:12px 8px;flex-direction:column;align-items:flex-start;gap:8px}.pa-summary .material-symbols-outlined{padding:6px;font-size:19px}.pa-summary strong{font-size:1.25rem}.sql-role-dashboard .pa-table tbody :is(td,th),.sql-role-dashboard .pa-table thead th{padding:12px}.pa-heading{align-items:flex-start}.pa-heading p{font-size:.8rem}}
+/* Supervision scopes */
+.scope-workspace {
+  --scope-brand: #772347;
+  --scope-border: #eadfe6;
+  --scope-muted: #526175;
+  display: grid;
+  gap: 1rem;
+}
+.scope-workspace .scope-panel {
+  padding: clamp(1rem, 2.4vw, 1.65rem);
+}
+.scope-panel-heading,
+.scope-record > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+.scope-workspace :is(h2, h3, p, dl, dd) { margin: 0; }
+.scope-panel-heading {
+  padding-block-end: .85rem;
+  border-block-end: 1px solid var(--scope-border);
+}
+.scope-workspace form.scope-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+.scope-workspace .scope-create fieldset {
+  display: block;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .85rem 1rem 1rem;
+  border: 1px solid var(--scope-border);
+  border-radius: 12px;
+  background: #fcfafb;
+}
+.scope-create legend {
+  padding-inline: .4rem;
+  font-weight: 700;
+  color: var(--scope-brand);
+}
+.scope-create fieldset p,
+.scope-revoke p,
+.scope-empty {
+  color: var(--scope-muted);
+  font-size: .88rem;
+  line-height: 1.8;
+}
+.scope-create fieldset p { margin-block-end: .85rem; }
+.scope-fields {
+  display: grid;
+  gap: .8rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.scope-duration { grid-template-columns: 1fr 1fr 1.6fr; }
+.scope-workspace label {
+  display: grid;
+  min-inline-size: 0;
+  gap: .35rem;
+  font-weight: 600;
+}
+.scope-workspace :is(select, input) {
+  width: 100%;
+  min-height: 44px;
+  background-color: #fff;
+}
+.scope-create footer { display: flex; justify-content: flex-end; }
+.scope-workspace button.scope-save {
+  min-height: 44px;
+  padding-inline: 1.15rem;
+  background: var(--scope-brand);
+  border-color: var(--scope-brand);
+  color: white;
+  font-weight: 700;
+}
+.scope-workspace button.scope-save:hover { background: #591935; }
+.scope-count,
+.scope-status {
+  padding: .22rem .65rem;
+  border-radius: 999px;
+  background: #f2edf0;
+  color: #5c4b56;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.scope-status-active { background: #e8f5ed; color: #216440; }
+.scope-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: .8rem;
+  margin-block-start: 1rem;
+}
+.scope-record {
+  min-inline-size: 0;
+  padding: 1rem;
+  border: 1px solid var(--scope-border);
+  border-radius: 12px;
+  align-self: start;
+}
+.scope-record h3 { font-size: 1rem; }
+.scope-record dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-block-start: .8rem;
+}
+.scope-record dt { color: var(--scope-muted); font-size: .78rem; }
+.scope-record dd { overflow-wrap: anywhere; }
+.scope-revoke { margin-block-start: .85rem; border-block-start: 1px solid var(--scope-border); }
+.scope-revoke summary { cursor: pointer; color: var(--scope-brand); padding-block: .6rem; }
+.scope-revoke form { margin-block-start: .55rem; }
+.scope-workspace .scope-empty { margin-block-start: 1rem; }
+.scope-workspace :is(button, input, select, summary):focus-visible {
+  outline: 2px solid #326b9e;
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .scope-fields { grid-template-columns: minmax(0, 1fr); }
+  .scope-workspace button.scope-save { width: 100%; }
+}

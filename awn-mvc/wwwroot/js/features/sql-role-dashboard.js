@@ -1,7 +1,7 @@
 import "./principal-teaching.js?v=workload-configuration";
 import "./workload-configuration.js?v=1";
-import "./principal-absences.js";
-import "./principal-schedule.js?v=principal-schedule-compact";
+import "./principal-absences.js?v=absence-table";
+import "./principal-schedule.js?v=principal-schedule-days-v2";
 import "./principal-home.js?v=principal-decisions";
 import "./teacher-communication.js";
 import "./teacher-leave.js";
@@ -15,11 +15,12 @@ import "./learning-workspace.js";
 import "./assessment-workspace.js";
 import "./finance-workspace.js?v=principal-finance-review";
 import "./behavior-workspace.js?v=operations-20261102";
-import "./communication-workspace.js?v=shared-messages";
+import "./principal-video-meetings.js?v=1";
+import "./communication-workspace.js?v=video-meetings";
 import "./payroll-workspace.js?v=operations-20261102";
 import "./session-contexts.js?v=operations-20261101";
 import "./term-plan.js";
-import "./school-workflows.js?v=principal-leave-review";
+import "./school-workflows.js?v=supervision-layout";
 import "./teacher-week.js";
 import "./teacher-home.js";
 import "./schedule-view.js?v=teacher-week-20261104";
@@ -35,7 +36,7 @@ const role = main.dataset.sqlRole,
 if (["principal", "supervisor", "parent", "student"].includes(role) && !document.querySelector('link[href*="/assets/css/principal-dashboard.css"]')) {
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = "/assets/css/principal-dashboard.css?v=principal-composers";
+  stylesheet.href = "/assets/css/principal-dashboard.css?v=video-meetings";
   document.head.append(stylesheet);
   await new Promise(resolve => {
     stylesheet.addEventListener("load", resolve, { once: true });

@@ -12,6 +12,18 @@
         "Frontend__DemoMode": "false",
         "AcademicQA__Enabled": "false"
       }
+    },
+    "Awn MVC": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "index.html",
+      "applicationUrl": "http://localhost:5063",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Frontend__DemoMode": "true",
+        "AcademicQA__Enabled": "false"
+      }
     }
   }
 }

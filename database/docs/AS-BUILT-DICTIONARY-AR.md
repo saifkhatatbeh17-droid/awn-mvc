@@ -1,6 +1,6 @@
-# قاموس البيانات الفعلي — إصدار 039
+# قاموس البيانات الفعلي — إصدار 056
 
-127 جدولًا، 1050 عمودًا، 289 علاقة FK. مستخرج من localhost/Awn بعد التحقق من النسخة المستعادة. SQL والترحيلات مرجع القيود والإجراءات؛ الأعداد لا تعني اكتمال ربط جميع الوحدات.
+134 جدولًا، 1116 عمودًا، 308 علاقة FK. مستخرج من localhost/Awn بعد التحقق من النسخة المستعادة. SQL والترحيلات مرجع القيود والإجراءات؛ الأعداد لا تعني اكتمال ربط جميع الوحدات.
 
 ## academic.Building
 
@@ -57,6 +57,26 @@
 
 - FK_GradeLevel_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 - FK_GradeLevel_Stage → `academic.Stage`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"StageId","parentColumn":"StageId","nullable":false}]
+
+## academic.HomeroomAssignment
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `HomeroomAssignmentId` | `uniqueidentifier` | لا | نعم |
+| `SchoolId` | `uniqueidentifier` | لا | — |
+| `SchoolYearId` | `uniqueidentifier` | لا | — |
+| `ClassSectionId` | `uniqueidentifier` | لا | — |
+| `EmployeeId` | `uniqueidentifier` | لا | — |
+| `Status` | `varchar(12)` | لا | — |
+| `AssignedByUserId` | `uniqueidentifier` | لا | — |
+| `AssignedAtUtc` | `datetime2(3)` | لا | — |
+| `EndedAtUtc` | `datetime2(3)` | نعم | — |
+| `RowVersion` | `timestamp` | لا | — |
+
+- FK__HomeroomA__Assig__330B79E8 → `security.UserAccount`: [{"childColumn":"AssignedByUserId","parentColumn":"UserId","nullable":false}]
+- FK_Homeroom_Class → `academic.ClassSection`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"ClassSectionId","parentColumn":"ClassSectionId","nullable":false}]
+- FK_Homeroom_Employee → `people.EmployeeProfile`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"EmployeeId","parentColumn":"EmployeeId","nullable":false}]
+- FK_Homeroom_Year → `core.SchoolYear`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SchoolYearId","parentColumn":"SchoolYearId","nullable":false}]
 
 ## academic.PeriodDefinition
 
@@ -130,6 +150,21 @@
 - FK_Subject_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 - FK_Subject_Stage → `academic.Stage`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"StageId","parentColumn":"StageId","nullable":true}]
 
+## academic.SubjectWeeklyRequirement
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `TermId` | `uniqueidentifier` | لا | نعم |
+| `GradeLevelId` | `uniqueidentifier` | لا | نعم |
+| `SubjectId` | `uniqueidentifier` | لا | نعم |
+| `WeeklyPeriods` | `int` | لا | — |
+| `RowVersion` | `timestamp` | لا | — |
+
+- FK__SubjectWeeklyReq__5748DA5E → `core.AcademicTerm`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"TermId","parentColumn":"TermId","nullable":false}]
+- FK__SubjectWeeklyReq__583CFE97 → `academic.GradeLevel`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradeLevelId","parentColumn":"GradeLevelId","nullable":false}]
+- FK__SubjectWeeklyReq__593122D0 → `academic.Subject`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SubjectId","parentColumn":"SubjectId","nullable":false}]
+
 ## academic.SupervisionScope
 
 | العمود | النوع | NULL | PK |
@@ -151,6 +186,23 @@
 - FK_SupervisionScope_Subject → `academic.Subject`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SubjectId","parentColumn":"SubjectId","nullable":true}]
 - FK_SupervisionScope_User → `security.UserAccount`: [{"childColumn":"SupervisorUserId","parentColumn":"UserId","nullable":false}]
 
+## academic.TeacherWeeklyCapacity
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `TermId` | `uniqueidentifier` | لا | نعم |
+| `EmployeeId` | `uniqueidentifier` | لا | نعم |
+| `SubjectId` | `uniqueidentifier` | لا | — |
+| `BasePeriods` | `int` | لا | — |
+| `ReductionPeriods` | `int` | لا | — |
+| `ReductionReason` | `nvarchar(500)` | نعم | — |
+| `RowVersion` | `timestamp` | لا | — |
+
+- FK__TeacherWeeklyCap__5FDE205F → `core.AcademicTerm`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"TermId","parentColumn":"TermId","nullable":false}]
+- FK__TeacherWeeklyCap__60D24498 → `people.EmployeeProfile`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"EmployeeId","parentColumn":"EmployeeId","nullable":false}]
+- FK__TeacherWeeklyCap__61C668D1 → `academic.Subject`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SubjectId","parentColumn":"SubjectId","nullable":false}]
+
 ## academic.TeachingAssignment
 
 | العمود | النوع | NULL | PK |
@@ -165,6 +217,7 @@
 | `Status` | `varchar(20)` | لا | — |
 | `CreatedAtUtc` | `datetime2(3)` | لا | — |
 | `RowVersion` | `timestamp` | لا | — |
+| `WeeklyPeriods` | `int` | نعم | — |
 
 - FK_TeachingAssignment_Class → `academic.ClassSection`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SchoolYearId","parentColumn":"SchoolYearId","nullable":false},{"childColumn":"ClassSectionId","parentColumn":"ClassSectionId","nullable":false}]
 - FK_TeachingAssignment_Employee → `people.EmployeeProfile`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"EmployeeId","parentColumn":"EmployeeId","nullable":false}]
@@ -262,6 +315,7 @@
 | `OpensOnSchoolDate` | `date` | نعم | — |
 | `ResultsReleasedAtUtc` | `datetime2(3)` | نعم | — |
 | `Revision` | `timestamp` | لا | — |
+| `ExamKind` | `varchar(20)` | لا | — |
 
 - FK_Exam_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 - FK_Exam_Teaching → `academic.TeachingAssignment`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"TeachingAssignmentId","parentColumn":"TeachingAssignmentId","nullable":false}]
@@ -413,11 +467,13 @@
 | `UpdatedByUserId` | `uniqueidentifier` | لا | — |
 | `UpdatedAtUtc` | `datetime2(3)` | لا | — |
 | `RowVersion` | `timestamp` | لا | — |
+| `SourceExamId` | `uniqueidentifier` | نعم | — |
 
 - FK_GradeItem_Component → `assessment.GradingComponent`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradingComponentId","parentColumn":"GradingComponentId","nullable":false}]
 - FK_GradeItem_Enrollment → `people.StudentEnrollment`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"EnrollmentId","parentColumn":"EnrollmentId","nullable":false}]
 - FK_GradeItem_Gradebook → `assessment.Gradebook`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradebookId","parentColumn":"GradebookId","nullable":false}]
 - FK_GradeItem_Roster → `assessment.GradebookEnrollment`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradebookId","parentColumn":"GradebookId","nullable":false},{"childColumn":"EnrollmentId","parentColumn":"EnrollmentId","nullable":false}]
+- FK_GradeItem_SourceExam → `assessment.Exam`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SourceExamId","parentColumn":"ExamId","nullable":true}]
 - FK_GradeItem_Updater → `security.UserAccount`: [{"childColumn":"UpdatedByUserId","parentColumn":"UserId","nullable":false}]
 
 ## assessment.GradeItemRevision
@@ -472,6 +528,7 @@
 | `WeightPercent` | `decimal(7,4)` | نعم | — |
 | `SortOrder` | `smallint` | لا | — |
 | `IsRequired` | `bit` | لا | — |
+| `RegistrySlot` | `varchar(20)` | نعم | — |
 
 - FK_GradingComponent_Policy → `assessment.GradingPolicy`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradingPolicyId","parentColumn":"GradingPolicyId","nullable":false}]
 
@@ -517,6 +574,23 @@
 - FK_GradingPolicy_Subject → `academic.Subject`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SubjectId","parentColumn":"SubjectId","nullable":true}]
 - FK_GradingPolicy_Term → `core.AcademicTerm`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SchoolYearId","parentColumn":"SchoolYearId","nullable":false},{"childColumn":"TermId","parentColumn":"TermId","nullable":false}]
 - FK_GradingPolicy_Year → `core.SchoolYear`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SchoolYearId","parentColumn":"SchoolYearId","nullable":false}]
+
+## assessment.HomeroomGradeReview
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `HomeroomGradeReviewId` | `uniqueidentifier` | لا | نعم |
+| `SchoolId` | `uniqueidentifier` | لا | — |
+| `GradebookId` | `uniqueidentifier` | لا | — |
+| `SubmissionRevision` | `int` | لا | — |
+| `HomeroomAssignmentId` | `uniqueidentifier` | لا | — |
+| `ReviewedByUserId` | `uniqueidentifier` | لا | — |
+| `Note` | `nvarchar(1000)` | لا | — |
+| `ReviewedAtUtc` | `datetime2(3)` | لا | — |
+
+- FK__HomeroomG__Homer__3F7150CD → `academic.HomeroomAssignment`: [{"childColumn":"HomeroomAssignmentId","parentColumn":"HomeroomAssignmentId","nullable":false}]
+- FK__HomeroomG__Revie__40657506 → `security.UserAccount`: [{"childColumn":"ReviewedByUserId","parentColumn":"UserId","nullable":false}]
+- FK_HomeroomReview_Book → `assessment.Gradebook`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradebookId","parentColumn":"GradebookId","nullable":false}]
 
 ## assessment.PolicyReview
 
@@ -631,7 +705,7 @@
 |---|---|---|---|
 | `CoverAssignmentId` | `uniqueidentifier` | لا | نعم |
 | `SchoolId` | `uniqueidentifier` | لا | — |
-| `LeaveRequestId` | `uniqueidentifier` | لا | — |
+| `LeaveRequestId` | `uniqueidentifier` | نعم | — |
 | `TimetableLessonId` | `uniqueidentifier` | لا | — |
 | `SubstituteEmployeeId` | `uniqueidentifier` | لا | — |
 | `CoverDate` | `date` | لا | — |
@@ -641,7 +715,7 @@
 | `CreatedAtUtc` | `datetime2(3)` | لا | — |
 
 - FK_Cover_Assigner → `security.UserAccount`: [{"childColumn":"AssignedByUserId","parentColumn":"UserId","nullable":false}]
-- FK_Cover_Leave → `attendance.LeaveRequest`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"LeaveRequestId","parentColumn":"LeaveRequestId","nullable":false}]
+- FK_Cover_Leave → `attendance.LeaveRequest`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"LeaveRequestId","parentColumn":"LeaveRequestId","nullable":true}]
 - FK_Cover_Lesson → `academic.TimetableLesson`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"TimetableLessonId","parentColumn":"TimetableLessonId","nullable":false}]
 - FK_Cover_Substitute → `people.EmployeeProfile`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SubstituteEmployeeId","parentColumn":"EmployeeId","nullable":false}]
 
@@ -711,6 +785,7 @@
 | `RowVersion` | `timestamp` | لا | — |
 | `StartTimeLocal` | `time(0)` | نعم | — |
 | `EndTimeLocal` | `time(0)` | نعم | — |
+| `ReviewRoleCode` | `varchar(30)` | لا | — |
 
 - FK_LeaveRequest_Employee → `people.EmployeeProfile`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"EmployeeId","parentColumn":"EmployeeId","nullable":false}]
 - FK_LeaveRequest_File → `core.FileObject`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"AttachmentFileObjectId","parentColumn":"FileObjectId","nullable":true}]
@@ -882,6 +957,17 @@
 | `RowVersion` | `timestamp` | لا | — |
 
 - FK_SchoolYear_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+
+## dbo.sysdiagrams
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `name` | `sysname` | لا | — |
+| `principal_id` | `int` | لا | — |
+| `diagram_id` | `int` | لا | نعم |
+| `version` | `int` | نعم | — |
+| `definition` | `varbinary(max)` | نعم | — |
+
 
 ## finance.ApprovalRequest
 
@@ -1236,6 +1322,10 @@
 | `ExpiresOn` | `date` | نعم | — |
 | `CreatedAtUtc` | `datetime2(3)` | لا | — |
 | `RowVersion` | `timestamp` | لا | — |
+| `EventKind` | `varchar(20)` | لا | — |
+| `EventStartsAtUtc` | `datetime2(3)` | نعم | — |
+| `EventEndsAtUtc` | `datetime2(3)` | نعم | — |
+| `EventLocation` | `nvarchar(250)` | نعم | — |
 
 - FK_Circular_Creator → `security.UserAccount`: [{"childColumn":"CreatedByUserId","parentColumn":"UserId","nullable":false}]
 - FK_Circular_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
@@ -1549,6 +1639,18 @@
 - FK_SupervisoryVisit_Supervisor → `security.UserAccount`: [{"childColumn":"SupervisorUserId","parentColumn":"UserId","nullable":false}]
 - FK_Visit_Supersedes → `learning.SupervisoryVisit`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SupersedesVisitId","parentColumn":"SupervisoryVisitId","nullable":true}]
 
+## learning.TeacherVisitReceipt
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `SupervisoryVisitId` | `uniqueidentifier` | لا | نعم |
+| `UserId` | `uniqueidentifier` | لا | نعم |
+| `ViewedAtUtc` | `datetime2(3)` | لا | — |
+
+- FK__TeacherVi__UserI__4FA7B896 → `security.UserAccount`: [{"childColumn":"UserId","parentColumn":"UserId","nullable":false}]
+- FK_TeacherVisitReceipt_Visit → `learning.SupervisoryVisit`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SupervisoryVisitId","parentColumn":"SupervisoryVisitId","nullable":false}]
+
 ## learning.VisitRating
 
 | العمود | النوع | NULL | PK |
@@ -1577,6 +1679,8 @@
 | `Reason` | `nvarchar(1000)` | لا | — |
 | `Status` | `varchar(20)` | لا | — |
 | `CreatedAtUtc` | `datetime2(3)` | لا | — |
+| `DecisionNote` | `nvarchar(1000)` | نعم | — |
+| `Revision` | `timestamp` | لا | — |
 
 - FK_Appointment_Guardian → `people.GuardianProfile`: [{"childColumn":"GuardianId","parentColumn":"GuardianId","nullable":false}]
 - FK_Appointment_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
@@ -1719,6 +1823,28 @@
 - FK_OfficeHourSlot_Employee → `people.EmployeeProfile`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"EmployeeId","parentColumn":"EmployeeId","nullable":false}]
 - FK_OfficeHourSlot_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 
+## operations.PrincipalVideoMeeting
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `MeetingId` | `uniqueidentifier` | لا | نعم |
+| `SchoolId` | `uniqueidentifier` | لا | — |
+| `ParentUserId` | `uniqueidentifier` | لا | — |
+| `PrincipalUserId` | `uniqueidentifier` | لا | — |
+| `Subject` | `nvarchar(200)` | لا | — |
+| `Reason` | `nvarchar(1000)` | لا | — |
+| `Status` | `varchar(20)` | لا | — |
+| `StartsAtUtc` | `datetime2(3)` | نعم | — |
+| `EndsAtUtc` | `datetime2(3)` | نعم | — |
+| `DecisionNote` | `nvarchar(1000)` | نعم | — |
+| `CreatedAtUtc` | `datetime2(3)` | لا | — |
+| `Revision` | `timestamp` | لا | — |
+| `ZoomJoinUrl` | `nvarchar(2000)` | نعم | — |
+
+- FK__Principal__Paren__6C43F744 → `security.UserAccount`: [{"childColumn":"ParentUserId","parentColumn":"UserId","nullable":false}]
+- FK__Principal__Princ__6D381B7D → `security.UserAccount`: [{"childColumn":"PrincipalUserId","parentColumn":"UserId","nullable":false}]
+- FK__Principal__Schoo__6B4FD30B → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+
 ## operations.VisitorLog
 
 | العمود | النوع | NULL | PK |
@@ -1749,6 +1875,7 @@
 | `TerminationDate` | `date` | نعم | — |
 | `CreatedAtUtc` | `datetime2(3)` | لا | — |
 | `RowVersion` | `timestamp` | لا | — |
+| `Specialization` | `nvarchar(160)` | نعم | — |
 
 - FK_Employee_Person → `people.Person`: [{"childColumn":"PersonId","parentColumn":"PersonId","nullable":false}]
 - FK_Employee_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]

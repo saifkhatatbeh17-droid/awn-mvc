@@ -5,6 +5,29 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Environment.IsDevelopment())
+{
+    // Local convenience only: read the assistant key from a .env file in the project or repository root.
+    var local = new Dictionary<string, string?>();
+    foreach (var path in new[] { Path.Combine(builder.Environment.ContentRootPath, "..", ".env"), Path.Combine(builder.Environment.ContentRootPath, ".env") })
+    {
+        if (!File.Exists(path))
+            continue;
+        foreach (var line in File.ReadAllLines(path))
+        {
+            var trimmed = line.Trim();
+            var index = trimmed.IndexOf('=');
+            if (trimmed.StartsWith('#') || index < 1)
+                continue;
+            var key = trimmed[..index].Trim();
+            var value = trimmed[(index + 1)..].Trim().Trim('"', '\'');
+            if (key is "GEMINI_API_KEY" or "SmartAssistant__ApiKey" && value.Length > 0 && !value.StartsWith("ضع_", StringComparison.Ordinal))
+                local[key == "GEMINI_API_KEY" ? "GEMINI_API_KEY" : "SmartAssistant:ApiKey"] = value;
+        }
+    }
+    // Environment variables and User Secrets keep priority over the .env file.
+    builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Memory.MemoryConfigurationSource { InitialData = local });
+}
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<awn_mvc.SchoolOperations.HomeroomService>();
 builder.Services.AddScoped<awn_mvc.Files.PrivateFileService>();
@@ -66,6 +89,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+    options.AddPolicy("public-verify", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
     options.AddPolicy("smart-assistant", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 6, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
@@ -96,6 +122,18 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
+    headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; " +
+        "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    return next();
+});
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = app.Environment.IsDevelopment() ? "no-store" : "no-cache, must-revalidate"

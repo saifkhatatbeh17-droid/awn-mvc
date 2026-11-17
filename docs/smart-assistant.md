@@ -5,7 +5,7 @@
 ## التفعيل
 
 الموديل الافتراضي `gemini-3.8-flash` (بديل أحدث وأسرع من `gemini-2.5-flash` المتقادم)، ويمكن تغييره في `SmartAssistant:Model`.
-ضع مفتاح Google AI Studio (`GEMINI_API_KEY`) في User Secrets أو في ملف `.env` المحلي أو متغير البيئة `GEMINI_API_KEY` / `SmartAssistant__ApiKey` على الخادم. لا تضعه في JavaScript أو ملفات Git أو المحادثة.
+ضع مفتاح Google AI Studio (`GEMINI_API_KEY`) في User Secrets أو في ملف `.env` المحلي (يُقرأ في بيئة Development فقط) أو متغير البيئة `GEMINI_API_KEY` / `SmartAssistant__ApiKey` على الخادم. لا تضعه في JavaScript أو ملفات Git أو المحادثة.
 
 من مجلد المشروع، شغّل بنفسك باستخدام مفتاحك:
 

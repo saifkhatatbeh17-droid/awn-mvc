@@ -5078,6 +5078,45 @@ BEGIN
 END;
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(54,N''054_six_role_administration.sql'',0x183890a6c67c9e062dd06647651ef5452470120ca4571c07e9270fba9ddfdc82,''executed'');';
+ -- BEGIN 055_principal_video_meetings.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+CREATE TABLE operations.PrincipalVideoMeeting (
+ MeetingId uniqueidentifier NOT NULL CONSTRAINT PK_PrincipalVideoMeeting PRIMARY KEY,
+ SchoolId uniqueidentifier NOT NULL REFERENCES core.School(SchoolId),
+ ParentUserId uniqueidentifier NOT NULL REFERENCES security.UserAccount(UserId),
+ PrincipalUserId uniqueidentifier NOT NULL REFERENCES security.UserAccount(UserId),
+ Subject nvarchar(200) NOT NULL,
+ Reason nvarchar(1000) NOT NULL,
+ Status varchar(20) NOT NULL CONSTRAINT DF_PrincipalVideoMeeting_Status DEFAULT ''requested'',
+ StartsAtUtc datetime2(3) NULL,
+ EndsAtUtc datetime2(3) NULL,
+ RoomToken varchar(64) NULL,
+ DecisionNote nvarchar(1000) NULL,
+ CreatedAtUtc datetime2(3) NOT NULL CONSTRAINT DF_PrincipalVideoMeeting_Created DEFAULT SYSUTCDATETIME(),
+ Revision rowversion NOT NULL,
+ CONSTRAINT CK_PrincipalVideoMeeting_State CHECK(Status IN(''requested'',''approved'',''rejected'',''cancelled'')),
+ CONSTRAINT CK_PrincipalVideoMeeting_Parties CHECK(ParentUserId<>PrincipalUserId),
+ CONSTRAINT CK_PrincipalVideoMeeting_Time CHECK((StartsAtUtc IS NULL AND EndsAtUtc IS NULL) OR(StartsAtUtc IS NOT NULL AND EndsAtUtc>StartsAtUtc)),
+ CONSTRAINT CK_PrincipalVideoMeeting_Approved CHECK(Status<>''approved'' OR(StartsAtUtc IS NOT NULL AND EndsAtUtc IS NOT NULL AND RoomToken IS NOT NULL))
+);
+CREATE INDEX IX_PrincipalVideoMeeting_Parties ON operations.PrincipalVideoMeeting(SchoolId,PrincipalUserId,ParentUserId,Status);
+GRANT SELECT,INSERT,UPDATE ON operations.PrincipalVideoMeeting TO awn_backend;
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(55,N''055_principal_video_meetings.sql'',0xcb0e81b5b1b01dcd64522e953dd1fcbe074495faffa4ff78aad08f265fdc6eae,''executed'');';
+ -- BEGIN 056_zoom_manual_meetings.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+ALTER TABLE operations.PrincipalVideoMeeting ADD ZoomJoinUrl nvarchar(2000) NULL;
+-- Existing public Jitsi rooms must never become Zoom meetings implicitly.
+UPDATE operations.PrincipalVideoMeeting SET Status=''cancelled'',DecisionNote=N''تم الانتقال إلى Zoom؛ يرجى تقديم طلب جديد برابط Zoom.'' WHERE Status=''approved'';
+ALTER TABLE operations.PrincipalVideoMeeting DROP CONSTRAINT CK_PrincipalVideoMeeting_Approved;
+EXEC(N''ALTER TABLE operations.PrincipalVideoMeeting ADD CONSTRAINT CK_PrincipalVideoMeeting_Approved CHECK(Status<>''''approved'''' OR(StartsAtUtc IS NOT NULL AND EndsAtUtc IS NOT NULL AND ZoomJoinUrl IS NOT NULL));'');
+ALTER TABLE operations.PrincipalVideoMeeting DROP COLUMN RoomToken;
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(56,N''056_zoom_manual_meetings.sql'',0x2394f0ea1566cef1040051a12aefd01c21ca9d9566df0910f66845fcf530f4fe,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

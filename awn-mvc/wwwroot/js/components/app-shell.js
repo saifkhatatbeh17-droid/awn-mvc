@@ -28,7 +28,7 @@
     if (window.AwnHeaderNotifications) window.AwnHeaderNotifications.mount(header);
     else {
       let script=document.querySelector('[data-header-notifications-script]');
-      if(!script){script=document.createElement('script');script.src='/js/components/header-notifications.js?v=1';script.dataset.headerNotificationsScript='';document.head.append(script);}
+      if(!script){script=document.createElement('script');script.src='/js/components/header-notifications.js?v=2';script.dataset.headerNotificationsScript='';document.head.append(script);}
       script.addEventListener('load',()=>window.AwnHeaderNotifications?.mount(header),{once:true});
     }
     document.querySelector('[data-shell-search]').addEventListener('keydown',(event)=>{

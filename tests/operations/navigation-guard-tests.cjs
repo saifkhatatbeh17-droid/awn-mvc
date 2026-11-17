@@ -38,6 +38,7 @@ function fixture({deny=null,initial='view-assessment',sidebar=false,mobile=false
  const main=document.querySelector('main');
  const descriptors=new Map([${JSON.stringify(initial)},'view-dashboard','view-calendar','view-schedule','view-leave-requests'].map(id=>[id,{label:id}]));
  const panel=id=>document.getElementById(id),card=(title,body)=>'<section>'+body+'</section>',esc=String;
+ const principalDescriptions={},supervisorDescriptions={},parentDescriptions={},studentDescriptions={},navigationGroups=[];
  const renderContent=async id=>{window.__calls.push('render:'+id);return '<p>Loaded</p>';};
  const loadChildren=async()=>{};
  ${navigate}

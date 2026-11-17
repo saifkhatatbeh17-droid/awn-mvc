@@ -1,17 +1,17 @@
 {
-  "verifiedAt": "2026-11-02T16:50:19.726856+00:00",
-  "scope": "Reviewed learning release 027: assignment drafts/publication, immutable submission history, late policy, teacher grading and explicit result announcement, scoped assignment resources and private file access. Original eight demo DOM fingerprints retained.",
+  "verifiedAt": "2026-11-17T18:51:21.931Z",
+  "scope": "Re-baselined 2026-11-17 after migrations 055-056 (principal Zoom meetings) were applied to localhost/Awn and verified with verify-live-release.ps1. Legacy line-ending check shared by migrate.ps1 and release verification.",
   "database": "Awn",
   "counts": {
-    "tables": 123,
-    "columns": 1016,
-    "foreignKeys": 279,
-    "migrations": 27
+    "tables": 134,
+    "columns": 1116,
+    "foreignKeys": 308,
+    "migrations": 56
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
   "invalidChecks": 0,
-  "liveColumnsCompared": 1016,
+  "liveColumnsCompared": 1116,
   "files": [
     {
       "path": "database/README-AR.md",
@@ -19,11 +19,11 @@
     },
     {
       "path": "database/catalog/erd-metadata.json",
-      "sha256": "78a84c0123cbe1d0cc2232d8568dbd80adc7ecf8e5e2513f7f7d7ab020b77395"
+      "sha256": "4a90b4461945fb2d464888db0de2e78c8d12c762b32f4ef405b602479434f290"
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
-      "sha256": "749aa633d77b06927626fd715fc526cdc3e6ed3968dfe98bc37cb8bef1f47bda"
+      "sha256": "4fadb62626e1a55c8601ac43eb1fe69f0bf1f4bd8c3f004966df36f9859359fc"
     },
     {
       "path": "database/docs/DATABASE-DDL-IMPLEMENTATION-INVENTORY-AR.md",
@@ -147,11 +147,11 @@
     },
     {
       "path": "database/release-status.json",
-      "sha256": "4fba7bb3c2b26aa9b19e5c4f61563d2e54010f887d8b577e464aa36fbfd11fe1"
+      "sha256": "3707e602c5c811ddf9519be3e2f0da2a7c8a30128668aefdb1cff1534cc0054a"
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "dbf18a2ad20bfaff5baf08c5bd0cf8fd22fea533c85dbf7803ffaba1ae5f4e45"
+      "sha256": "a75389e07232a043e95f2e612a358877aec32e413b87401e4de5b6e63ab034d3"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -235,7 +235,7 @@
     },
     {
       "path": "scripts/database/build-install.cjs",
-      "sha256": "e615d40a93ba77c7dc4400a71724090c6000675d6d661ba2dd0c42803429b760"
+      "sha256": "a00c8de43f27f4f7d951628f164d302218cb4f34d7b1af578cdcf73568435927"
     },
     {
       "path": "scripts/database/domain-rules.cjs",
@@ -243,7 +243,7 @@
     },
     {
       "path": "scripts/database/migrate.ps1",
-      "sha256": "05b37ea189607fb7e01b667885659ec569f82404f7e2a0f0b8e8a0aba8332afb"
+      "sha256": "8ee161164c35ce131008ddc1d16f236294db1fe2f92cb525ad82c41add29f70d"
     },
     {
       "path": "scripts/database/package-release.ps1",
@@ -251,15 +251,15 @@
     },
     {
       "path": "scripts/qa/role-boundaries-qa.ps1",
-      "sha256": "fb1e95b7146784b7b0be478cb2e98bd09be8fe5358876d481a6deb9d23b39c91"
+      "sha256": "80ca4628106694edc07866a7adc89a5e872f03048c472be1d5a30c0c534ba633"
     },
     {
       "path": "scripts/qa/verify-live-release.ps1",
-      "sha256": "bc619e50880e6b09755b19709e22cf6f71b4af4e9c25b2a7ed066b277e40146c"
+      "sha256": "ad54f6a9c788b7b268055819141f9aaeeeee1903238ce6d39bb0a63349b8cf51"
     },
     {
       "path": "scripts/qa/verify-operations-install.ps1",
-      "sha256": "1ae05bbd2691327498e04802c73532816d856eacf043d741fe0b7c7f2798e5b1"
+      "sha256": "10f5bddf39ff7ed1c965d6533244579078f996660ebf6440fbffd7a3c48fae5b"
     },
     {
       "path": "scripts/qa/verify-role-release.ps1",
@@ -275,7 +275,7 @@
     },
     {
       "path": "scripts/qa/verify-finance-runtime.ps1",
-      "sha256": "cd81372ba3b7c016ffd68707edc6024db932f8cf757ccc4546a1688c59186190"
+      "sha256": "49550f9fc7f8daac3d2ddcc8e9e55dd737b5c9c5fd497a67471fd2de9093d4ad"
     },
     {
       "path": "database/migrations/026_assessment_workflows.sql",
@@ -311,11 +311,131 @@
     },
     {
       "path": "database/catalog/schema-baseline.json",
-      "sha256": "b7211780d2d82b0cc6fcbb26517d9b459b8ca8e0251a7191e30bdf0fc1b22e56"
+      "sha256": "a1a45d1b386cfd0a9249e7108918bb768106d6ef7143023f31abc6757456d08e"
+    },
+    {
+      "path": "database/migrations/028_grading_workflows.sql",
+      "sha256": "e29dd305b8338ccea448a8a96f454e88febcd5c3f5ce33b4ea2fcba7b4263991"
+    },
+    {
+      "path": "database/migrations/029_behavior_workflows.sql",
+      "sha256": "06a1a10ee6cb4fca8eb58583fa8613c6ef28a4311d0a3904441d303e26b361fb"
+    },
+    {
+      "path": "database/migrations/030_communication_workflows.sql",
+      "sha256": "04b1127b05d4ad3b6db2e41a0d96b104704d48ee352a95c6a69eba0c1d91c011"
+    },
+    {
+      "path": "database/migrations/031_payroll_workflows.sql",
+      "sha256": "73d05a075db226be35f9622e053f6a34a3348d7bfaae7b77458bd9d7fec887fd"
+    },
+    {
+      "path": "database/migrations/032_admissions_workflows.sql",
+      "sha256": "2ca9c6111cadad962ad286a6fa10821d8b8f628ddda0b46126aa26937169ced2"
+    },
+    {
+      "path": "database/migrations/033_transport_workflows.sql",
+      "sha256": "9ddcfb3c7f44472de9042caa886e50809938e9d4a4b3c20cfcae103c974064a4"
+    },
+    {
+      "path": "database/migrations/034_clinic_workflows.sql",
+      "sha256": "134c4b470a027cf053740d7eb818e64e7f44d095481ab07cc70f1d75605c36f9"
+    },
+    {
+      "path": "database/migrations/035_platform_tenancy_workflows.sql",
+      "sha256": "0eb51f1020309c916f58a0cd24e39f3100d78629e54f85ec046c4fdd98c2f5f6"
+    },
+    {
+      "path": "database/migrations/036_integrations_delivery_workflows.sql",
+      "sha256": "ca67521b24d9714c67274e4c8ff80bb5d2da1f6d98c95f1a5044cb2ff76d5386"
+    },
+    {
+      "path": "database/migrations/037_communications_and_platform_permissions.sql",
+      "sha256": "44e5b7d90c4b6cf1234f5e53017f2723d64ee4010e745d429b7bec20ae661351"
+    },
+    {
+      "path": "database/migrations/038_import_completion_status.sql",
+      "sha256": "722ebdbe19df17267c028a6b08940cc95ee42c707fae6f6f2d7adecc4bcc5fc3"
+    },
+    {
+      "path": "database/migrations/039_department_data_permissions.sql",
+      "sha256": "5e913e1552aeb53e1738735f5f49820b9c46f81a453a9a3163db8e7476fb2a5a"
+    },
+    {
+      "path": "database/migrations/040_homeroom_registry.sql",
+      "sha256": "98c78a36670a569a52d3fccaca0f075afc65f3a79faf2767e35414d0372eb533"
+    },
+    {
+      "path": "database/migrations/041_homeroom_grade_review.sql",
+      "sha256": "5286d99bd2873dbaf0b4c9d823404704d095515e64f9c5be598546b2d260a692"
+    },
+    {
+      "path": "database/migrations/042_teacher_grade_sheet.sql",
+      "sha256": "03f45829bcd4261647b9d9365bba7b23e6a8882373c6c2baa63064c947943be5"
+    },
+    {
+      "path": "database/migrations/043_teacher_communication.sql",
+      "sha256": "c6962e920cad51087937331abcfc3228d1ceee7b0a858d01daae6d95fe459a39"
+    },
+    {
+      "path": "database/migrations/044_cover_recorded_absence.sql",
+      "sha256": "86ef22eb2b3a0e277dfa724abd5472cbc1b449c35ed91c6399d4246f4dc118bd"
+    },
+    {
+      "path": "database/migrations/045_department_export_ownership.sql",
+      "sha256": "bf4503e0ca58a9e0314b146a343d2dfc93f940e04494f6433b52e6a20ab8b0d7"
+    },
+    {
+      "path": "database/migrations/046_principal_teaching_load.sql",
+      "sha256": "66e3010b0275e241046f60a8a9611a63b1c452152fb235fd4eea0a67381d02d4"
+    },
+    {
+      "path": "database/migrations/047_principal_employment_boundary.sql",
+      "sha256": "84956eb5400df7de49242ee18d15ed558baa0a146fbee3a3d05000746d20474e"
+    },
+    {
+      "path": "database/migrations/048_school_workload_configuration.sql",
+      "sha256": "8e1baf836d035d2a0dcd14817cbc8c161d60acd32f4efcd36716304028f39948"
+    },
+    {
+      "path": "database/migrations/049_principal_leave_hr_review.sql",
+      "sha256": "57de0161fe5e6c66b27a2cb6c0d89b7f912fbad2cde905473300709e670b64ae"
+    },
+    {
+      "path": "database/migrations/050_finance_independent_review.sql",
+      "sha256": "ab9912e3edb3b5ad603c478cb160de2048d4405ef47eef17710c1d5fd55ab5e1"
+    },
+    {
+      "path": "database/migrations/051_descriptive_homeroom_review.sql",
+      "sha256": "c3472c4b085dead87c328a4ac5cdb816b8e0777ef3b78f66f551a72c13a31297"
+    },
+    {
+      "path": "database/migrations/052_admin_finance_ownership.sql",
+      "sha256": "20cea36b20cfd4865517a189e9b5b8cf49b51f5293d399c22cab2be0e014d8f8"
+    },
+    {
+      "path": "database/migrations/053_principal_leave_admin_review.sql",
+      "sha256": "86efb359bfaa69dfd81681cbb11234176cb25a3bcd75dbacd958adaf6044fb91"
+    },
+    {
+      "path": "database/migrations/054_six_role_administration.sql",
+      "sha256": "183890a6c67c9e062dd06647651ef5452470120ca4571c07e9270fba9ddfdc82"
+    },
+    {
+      "path": "database/migrations/055_principal_video_meetings.sql",
+      "sha256": "cb0e81b5b1b01dcd64522e953dd1fcbe074495faffa4ff78aad08f265fdc6eae"
+    },
+    {
+      "path": "database/migrations/056_zoom_manual_meetings.sql",
+      "sha256": "2394f0ea1566cef1040051a12aefd01c21ca9d9566df0910f66845fcf530f4fe"
+    },
+    {
+      "path": "scripts/database/legacy-migration-hashes.ps1",
+      "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
     }
   ],
-  "evidence": "../تقارير عون/qa/learning-027/live-learning-release.json",
-  "updatedAt": "2026-11-05T18:00:24.457Z",
-  "previousManifestSha256": "d2787be63cb8889b9bfe8c6e8ac240b33c9370720f7fcf8aefbf164148da4460",
+  "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
+  "updatedAt": "2026-11-17T18:52:03.168Z",
+  "previousManifestSha256": "6e6747c80949011b4de841067c159527d4302cd834549a8441b0a29eb12c41f9",
   "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram"
 }

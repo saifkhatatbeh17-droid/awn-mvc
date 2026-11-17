@@ -12,12 +12,23 @@
       .map(([id,name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("");
   }
 
+  function weeklyTable(state, rows) {
+    if (!rows.length) return '<p class="ps-empty">لا توجد حصص مطابقة في هذا الأسبوع.</p>';
+    const slots=[...new Map(state.rows.map(r=>[r.startTime+'|'+r.endTime,{start:r.startTime,end:r.endTime}])).values()].sort((a,b)=>a.start.localeCompare(b.start));
+    const classes=[...new Map(rows.map(r=>[r.classId,r.className])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ar',{numeric:true}));
+    const first=new Date(state.from+'T00:00:00Z');first.setUTCDate(first.getUTCDate()-first.getUTCDay());
+    const dates=Array.from({length:5},(_,i)=>{const d=new Date(first);d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);});
+    const cell=r=>'<article class="ps-grid-lesson '+(needsCover(r)?'ps-warning':'')+'"><strong>'+esc(r.subjectName)+'</strong><span class="ps-grid-teacher">'+esc(r.originalTeacherName||r.teacherName)+'</span>'+(r.roomName?'<small>'+esc(r.roomName)+'</small>':'')+(r.absenceStatus?'<span class="ps-alert">'+(r.absenceStatus==='absent'?'المعلم غائب':'إجازة معتمدة')+'</span>':'')+(r.isCover?'<span class="ps-covered">إشغال: '+esc(r.teacherName)+'</span>':'')+(needsCover(r)?'<button type="button" class="ps-primary" data-ps-cover="'+state.rows.indexOf(r)+'">إسناد إشغال</button>':'')+'</article>';
+    return '<p class="ps-grid-hint">الأحد إلى الخميس · المادة واسم المعلم لكل شعبة · مرّر الجدول أفقيًا لرؤية بقية الحصص.</p><div class="ps-grid-scroll" tabindex="0" role="region" aria-label="الجدول الأسبوعي للمدرسة"><table class="ps-week-grid"><caption>الجدول الأسبوعي للحصص حسب الأيام والشعب</caption><thead><tr><th scope="col">اليوم</th><th scope="col">الشعبة</th>'+slots.map((v,i)=>'<th scope="col">الحصة '+(i+1)+'<small dir="ltr">'+time(v.start)+' – '+time(v.end)+'</small></th>').join('')+'</tr></thead><tbody>'+dates.map(date=>classes.map(([id,name],i)=>'<tr class="'+(i===0?'ps-day-start':'')+'">'+(i===0?'<th scope="rowgroup" rowspan="'+classes.length+'" class="ps-grid-day">'+'<div class="ps-day-label"><strong>'+new Intl.DateTimeFormat('ar-JO',{weekday:'long',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'))+'</strong><span>'+new Intl.DateTimeFormat('ar-JO',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'))+'</span></div></th>':'')+'<th scope="row" class="ps-grid-class">'+esc(name)+'</th>'+slots.map(v=>{const lessons=rows.filter(r=>r.date===date&&r.classId===id&&r.startTime===v.start&&r.endTime===v.end);return '<td>'+ (lessons.length?lessons.map(cell).join(''):'<span class="ps-grid-free" aria-label="لا توجد حصة">—</span>')+'</td>';}).join('')+'</tr>').join('')).join('')+'</tbody></table></div>';
+  }
+
   function list(state) {
     const form = state.host.querySelector("[data-ps-filters]");
     const filters = form ? new FormData(form) : null;
     const rows = state.rows.filter(row =>
       !filters ? needsCover(row) :
         ["employeeId","subjectId","classId","buildingName"].every(key => !filters.get(key) || filters.get(key) === row[key]));
+    if(filters){state.host.querySelector("[data-ps-results]").innerHTML=weeklyTable(state,rows);state.host.querySelector("[data-ps-count]").textContent=`${rows.length} حصة أسبوعية · ${new Set(rows.map(r=>r.classId)).size} شعب`;return;}
     const days = Map.groupBy(rows, row => row.date);
     state.host.querySelector("[data-ps-count]").textContent = filters
       ? rows.length === state.rows.length ? "" : `عرض ${rows.length} من ${state.rows.length} حصة`
@@ -168,7 +179,8 @@
     } else host.innerHTML = '<p role="status">جارٍ تحميل الحصص…</p>';
     host.classList.add("principal-schedule");
     try {
-      const params = new URLSearchParams({days:"7",limit:"200"});
+      if(!state.coverage){const selected=from||state.from||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const d=new Date(selected+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-d.getUTCDay());from=d.toISOString().slice(0,10);}
+      const params = new URLSearchParams({days:state.coverage?"7":"5",limit:"200"});
       if (state.school) params.set("schoolId",state.school);
       if (from || state.from) params.set("from",from || state.from);
       const rows = [];

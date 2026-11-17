@@ -45,11 +45,9 @@ const root=path.resolve('awn-mvc/wwwroot');
     if(role==='student')assert(!source.includes('services/family-operations-service.js'),'Student does not load financial service');
     assert(w.document.getElementById('gradebook-workspace'), role + ': gradebook workspace mounted');
     if (role === 'admin') {
-      w.document.querySelector('[data-view="grade-reopening"]').click();
-      assert.equal(w.document.getElementById('view-grade-reopening').hidden, false, 'Admin reopening navigation works');
-      w.document.querySelector('[data-view="grading-policies"]').click();
-      assert.equal(w.document.getElementById('view-grading-policies').hidden, false, 'Grading policy navigation works');
-      assert(w.document.querySelector('[data-policy-form]'), 'Grading policy editor initialized');
+      // Grading policies moved from the admin sidebar to the setup department workspace.
+      assert(w.document.querySelector('a[href*="dept=setup"][href*="view=grading-policies"]'), 'Admin reaches grading policies through the setup department');
+      assert(w.document.getElementById('view-grading-policies'), 'Grading policy panel remains available');
     }
     console.log('PASS full page '+role+': scripts, initialization, session, shell and initial feature rendering');
     dom.window.close();

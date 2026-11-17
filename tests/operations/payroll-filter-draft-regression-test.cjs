@@ -17,7 +17,7 @@ const settle=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r))
    post(){throw Error('Unexpected business POST');}
   };
   w.eval(source('features/payroll-workspace.js'));const host=w.document.querySelector('[data-payroll-host]');
-  await w.AwnPayroll.mountPayroll(host,{school:'school-1',role:'payroll_officer'});
+  await w.AwnPayroll.mountPayroll(host,{school:'school-1',role:'admin'});
   host.querySelector('[data-action-toggle-create]').click();
   const form=host.querySelector('[data-form-create-run]'),filter=host.querySelector('[data-filter-status]');
   const values={periodStart:'2026-11-01',periodEnd:'2026-11-30',runNo:'17',currencyCode:'JOD'};

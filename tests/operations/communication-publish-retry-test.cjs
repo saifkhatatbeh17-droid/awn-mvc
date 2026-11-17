@@ -17,7 +17,7 @@ const settle=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r))
    async post(url,body){
     writes.push({url,body:{...body}});
     if(url==='/api/communication/school-1/circulars'){
-     const allowed=['id','title','body','expiresOn','audiences'];
+     const allowed=['id','title','body','expiresOn','audiences','eventKind','eventStartsAt','eventEndsAt','eventLocation'];
      for(const key of Object.keys(body))assert(allowed.includes(key),'CircularInput rejects unknown field: '+key);
      assert.equal(body.audiences[0].audienceType,'all_school','UI uses the database canonical school audience');
      if(!body.id)newDrafts++;
@@ -29,7 +29,7 @@ const settle=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r))
    }
   };
   w.eval(source);const host=w.document.querySelector('[data-circulars-host]');
-  await w.AwnCommunication.mountCirculars(host,{school:'school-1',role:'school_admin'});
+  await w.AwnCommunication.mountCirculars(host,{school:'school-1',role:'admin'});
   host.querySelector('[data-action-toggle-create]').click();
   const form=host.querySelector('[data-form-create-circular]');
   form.elements.title.value='Retry keeps the same draft';form.elements.body.value='QA circular body';

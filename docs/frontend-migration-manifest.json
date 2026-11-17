@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Reviewed learning release 027: assignment drafts/publication, immutable submission history, late policy, teacher grading and explicit result announcement, scoped assignment resources and private file access. Original eight demo DOM fingerprints retained.",
+  "scope": "Reviewed baseline refresh 2026-11-17: principal Zoom meetings, notification pagination and read-all, absence table, weekly schedule grid, supervision scope layout, security headers.",
   "pages": [
     {
       "source": "index.html",
@@ -15,49 +15,49 @@
       "view": "Views/Home/About.cshtml",
       "route": "/about.html",
       "sha256": "1826ee936e7c9e2b435dce0c0e24a73fa80a8d8f5f83484aad7d6bef70da24fc",
-      "domSha256": "59889cc7e581d71a1ba6e3964219c0a08a2a6deb5fd29cd3a9859c22272e1a53"
+      "domSha256": "0ca6c49f7f200ff820746c9cab7e11a7e5f25839c3f92568fc726e0a0ea35087"
     },
     {
       "source": "admin-dashboard.html",
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "fe68c2d3c8d16ee6c86450ee187ac2754eaf37ca615e6c4bfb1f153bc7257430"
+      "domSha256": "638d659882afc36e4be6f001af7b22bc4e4e4454a486894271d83058bd4dd4f0"
     },
     {
       "source": "principal-dashboard.html",
       "view": "Views/Dashboard/Principal.cshtml",
       "route": "/principal-dashboard.html",
       "sha256": "55b6cf3a7d6d2eef3d0d6ee0bc874582e5c5ff9a2304adac76efccb6f7ce35cd",
-      "domSha256": "67a4a52aa205815bdb487b7ab6c46783f913f97a84991637341eeeeccf07d04b"
+      "domSha256": "2a2fd5b7f4742bf01b9da275a646f8bc49c6aedb9b708c6077c9411823e9e129"
     },
     {
       "source": "supervisor-dashboard.html",
       "view": "Views/Dashboard/Supervisor.cshtml",
       "route": "/supervisor-dashboard.html",
       "sha256": "d6d5cbafadd6bb5f20b4971645c9586df7522eb4f1ad0ab40f81c43cebc9a825",
-      "domSha256": "30b2c3ff9fd33c84460386daab0fbea9d9f5c6d3532e49fadae301320c25c3e2"
+      "domSha256": "cdaf22f19c7f798e567a5602073cafb0f3345cec10c4548489df7a4bcc10d07f"
     },
     {
       "source": "teacher-dashboard.html",
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "57bac99bb464f3ca436856f050153d335644439073db708f5c032d5c899485fb"
+      "domSha256": "a7c3e10d96a74f62e33557899724eb822848a2e6cb687e854cc59f66aa7273e7"
     },
     {
       "source": "student-dashboard.html",
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "6476c3456caf40e42ea3666ff25d16557382f23ec80810df805abceda12bb046"
+      "domSha256": "8c564833bb5edca7f6153723b49fb3f12a50294eba1c94f6cd9d7d2bdc55447a"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "a7f42a772b5d5eb1c9a4ba0a8c0d07f04f59f9643012fa5e697f8c760f32cae8"
+      "domSha256": "6cb28f81a8e85167afbb46fd6a30bd7e20d0127d2f204049ac203231654a01a6"
     }
   ],
   "assets": [
@@ -79,7 +79,7 @@
     },
     {
       "path": "assets/css/admin-dashboard.css",
-      "sha256": "b31343a5a5049bd3ec4b9dc05908d6195e42854d301c021897c8482d632409c6"
+      "sha256": "bbb358ef6cac677e4b43388aaf6c3bcaff4375b2597a934cbd9297bc86b792d4"
     },
     {
       "path": "assets/css/app-shell.css",
@@ -99,7 +99,7 @@
     },
     {
       "path": "assets/css/components.css",
-      "sha256": "5b6374a98aa0849ea5cd373ee5c117d5b820ac67e8ed4717a29f02846c1d4d94"
+      "sha256": "74c690e954cc53bbba1f03eded2e1103301098d429a2c3d133397889be028104"
     },
     {
       "path": "assets/css/daily-plan-editor.css",
@@ -135,11 +135,11 @@
     },
     {
       "path": "assets/css/school-administration.css",
-      "sha256": "46200721ec765aee1815a363b4db87b094be708a5c1003c848d7f4226628615a"
+      "sha256": "6041d74bbcf56330e8da5693a6c967e50af3b9bab3c0ea216bc931c533699a4e"
     },
     {
       "path": "assets/css/sidebar.css",
-      "sha256": "1c9463c899243f117b26a9d155817a814056196a7eafe08ddbe44d9f4f5a81b3"
+      "sha256": "e6cac1f7e30dfb972b1cdcb1122c62656bdb6b2172b83eae9f5ba16a0a4a95cf"
     },
     {
       "path": "assets/css/student-learning.css",
@@ -151,11 +151,11 @@
     },
     {
       "path": "assets/css/teacher-assistant.css",
-      "sha256": "e1ac908a05a91531631abfe82fd3b628fadc4ab9bdb9417f53258d7517717837"
+      "sha256": "a31486549888c6bc457ebae872a205248f0a84e6eaf99f07ac14d51b17bc2213"
     },
     {
       "path": "assets/css/variables.css",
-      "sha256": "7d7a24a8000f5dc3214664738371523354a4b81c3b598db37ad0b0c0abeab594"
+      "sha256": "6fc456f826290846fbc3140039c703aab0bad720138f8f76bfcef8b7fd92ed12"
     },
     {
       "path": "assets/data/assignments.json",
@@ -179,7 +179,7 @@
     },
     {
       "path": "js/components/app-shell.js",
-      "sha256": "d37f196bf27379138d1dc6ca47658e774918ac273adc9a28514b0f6cd79f5235"
+      "sha256": "c4c3b9e5536f31fca8f95476cff825e3eb66e1ce3e3cef2b63ffded05da365ef"
     },
     {
       "path": "js/components/brand.js",
@@ -199,15 +199,15 @@
     },
     {
       "path": "js/components/sidebar.js",
-      "sha256": "4a4776d0a5e73983e4c316a5905855d96716e57804e4198a0a3fc02140edc957"
+      "sha256": "00465ffcf9781ad218ad44d4df0306fdeb37bed681e3817308464079d0ce77e6"
     },
     {
       "path": "js/components/teacher-assistant.js",
-      "sha256": "42ae4a85f6a4bc0505cfdcdcd6ba34ba63170b7f7cd0aac5cf328dd220894c5e"
+      "sha256": "d2ccfb5fc44200390fe0476fc8220b2b68b94c49c3729a21fdb529aa06b3fdf6"
     },
     {
       "path": "js/components/ui.js",
-      "sha256": "47678052f43a180add573df2d6ce7d8ea743f3c240721d8d9da0dd57fd285b92"
+      "sha256": "88e084afdf7ae47e22bdcda890a456cbe4dcb60b2bfefcf11c2b4a12d48cbf6b"
     },
     {
       "path": "js/config/app-config.js",
@@ -215,7 +215,7 @@
     },
     {
       "path": "js/config/roles.js",
-      "sha256": "a17b41c64ce0e0d7580b610bfc4116389b4659ddbfd60d967e7b59a44116d9c5"
+      "sha256": "a1e14cef6389466dc5ca2d787876a9f04f443143ec8118090ee95c64c174d6cd"
     },
     {
       "path": "js/config/tailwind.js",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "62e3c7932964f3323e2d70c1fe4e4cb892950e13b874c2fa55fe26d98d9aeaef",
+      "sha256": "151f569a0de15955dfca6c22216df6aa273bd0600a363f06ecbebb6f085922ab",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -292,10 +292,6 @@
       "sha256": "059f41b140d4c0ef83e46424fe3c699f32b7d7e6bca557a1d484861b1f67bfd7"
     },
     {
-      "path": "js/features/principal.js",
-      "sha256": "847979477167f901aa80ce92fc90a384f94d9970b0aef9dadfe0044e2f6ff94a"
-    },
-    {
       "path": "js/features/school-administration.js",
       "sha256": "9bf968396f7d5e5c5528c83ea52c2dcb9709616afcb4defbb3c9ec5a7e6316b6",
       "originalSha256": "2eb1a1e705cee260ef99741eab11bb60c03fb44e72bf3c3942153db80fc4b719",
@@ -304,10 +300,6 @@
     {
       "path": "js/features/student.js",
       "sha256": "c277fd9e5048e450783519e9caf5537c049babe67113a10bf9ad8d1eb10eea82"
-    },
-    {
-      "path": "js/features/supervisor.js",
-      "sha256": "a4a713f9b08c982e2ed29158e66963eead6d9e04fa9a6d3c06a3f4e41d75b4eb"
     },
     {
       "path": "js/features/teacher-enhancements.js",
@@ -373,7 +365,7 @@
     },
     {
       "path": "js/services/http-client.js",
-      "sha256": "fedfa2806f291852d447a3e273c68b7428eb5af07d6c5fceaaca708e52b77615",
+      "sha256": "0b48af1057f1bd824b3355299926af860ab660c7e53f3426145d060afc916019",
       "originalSha256": "5c7233e5427479c841b2ea7049a145f875ea25cbd2c143571aaef1d04c426012",
       "changeReason": "Rotate CSRF token after real SQL login; original demo behavior retained."
     },
@@ -395,7 +387,7 @@
     },
     {
       "path": "js/services/session.js",
-      "sha256": "be2944a777497c422252989ff22eda5b9b799ef13e921e2f2393d0c4862572df"
+      "sha256": "1ba2dfd026106dc1e94b3bf027fc057e83d12b7f4ce4cdcb4e804e93ad03df3c"
     },
     {
       "path": "js/services/teacher-assistant-service.js",
@@ -419,45 +411,41 @@
     },
     {
       "path": "js/features/academic-setup.js",
-      "sha256": "3b39042e70e1d5c22abc3377417f485469569ba1baf3df32330d5f7f8ebbc8f1",
+      "sha256": "f6a7ff73fdc44a61a993b281567916c77b9708a4b42bd67130d94e50d01ffd6d",
       "source": "New MVC academic integration module",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
     {
       "path": "js/features/people-management.js",
-      "sha256": "6855726197ec1ea6a44d93def9e45bb13854624c9e6349ff94e9ccb9d7982f88"
+      "sha256": "e263c2a122df6feedf0f4fd2a90a25c3db870f57987e7419624b67365ee33700"
     },
     {
       "path": "js/features/enrollments.js",
-      "sha256": "f40a5065c3d7124a8094a91ea6b5f2f9a3a095905bb7201c782915dc265426da"
+      "sha256": "b79fe4c38002a2873a7207eaf8d1fa7bebf4b733467e65d647406428c65d3cb7"
     },
     {
       "path": "js/features/school-links.js",
-      "sha256": "e78e92fd3340e4631faaa7939c532fcbe44531e57565adbbaad504e86e1eb303"
-    },
-    {
-      "path": "js/features/connected-links.js",
-      "sha256": "8016e51be858d86d3d6f3cdb406a516128129fa150c0ac1d7560a74e70532269"
+      "sha256": "ef07879ec1b74164f3d59be9658f26606ce8689997bf779797a3e89a098e35bc"
     },
     {
       "path": "js/features/timetable.js",
-      "sha256": "0291385da0f7d2c2b665cb95e4fc90fdd245b38ab3a7fee4096d27c750231024"
+      "sha256": "50a2da852aefd65ddf8c6395283b359a6bf115e812f5200e5df751bef5556365"
     },
     {
       "path": "js/features/schedule-view.js",
-      "sha256": "d4b92ff19a3d54b8c91d9d5a47e4e71e5638d943869913275668606ff0dedd06"
+      "sha256": "284705f48cc5270678e791c275c366518a3ae6c6d0b04210c6f408ebd491832f"
     },
     {
       "path": "js/features/sql-role-dashboard.js",
-      "sha256": "31ddb5a7fc08a7064d816ce3f585bdf3ecc1c34ccfe481c6157fb29710dc3601"
+      "sha256": "39b232cfaffa720281308137dcc03110df39d30d93b6f054f08f0163d47c07a7"
     },
     {
       "path": "assets/css/sql-role-dashboard.css",
-      "sha256": "01f9dd83d25286ee255710b362681ecd42da0797fccf7160ed703e7039b6c58b"
+      "sha256": "b4882878e112d395e9006413e0248b502cad7235873ff1e15117a45dc485c555"
     },
     {
       "path": "js/features/school-workflows.js",
-      "sha256": "a307709a4d14f0cd6041b07aac8f7bb275ffaa6448f8687e423567ca4b3979fd"
+      "sha256": "b4346d8dceb5b3323d78ee4d5c29d479a8aaf55d81b2a87966dfdaa90f475a5f"
     },
     {
       "path": "js/features/session-contexts.js",
@@ -465,37 +453,37 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "4bfec83d2432e749992b262ce3b4d8ccdf19a13da4580afafbcddc496f26e558"
+      "sha256": "3a13356f6701e2779f183ea90708c8d005d639a8021bdbf96fba0c32b78d7858"
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "24057b9aaf1d9aa9c10c266c32bf615b64b0376b0e5a90bd1acb6945c1af8f47"
+      "sha256": "687446fb3dee101ae6d9b27ce50f4ac1bef254422d01455483cacf89df69cb4d"
     },
     {
       "path": "js/features/finance-workspace.js",
-      "sha256": "28167aede85b46eb771ae4181c84f8b803947ee3a926810de418d01dd2b3f788"
+      "sha256": "00d054e1c96f2e467ef9fc944ce880a7cecbd6ec1a821d7e237da743766a755d"
     },
     {
       "path": "assets/css/finance-workspace.css",
-      "sha256": "337e388c3f84ec74e082744900854aca8c7f8118d1271787f9c340e141c7074e"
+      "sha256": "7e7cfd88dc2297e62d473d8f4eb26c12c6dde8b52a261569c3230274ab1128bb"
     },
     {
       "path": "js/features/assessment-workspace.js",
-      "sha256": "a3b79f50dfbf58eb6ae817c6b033506c6addce9a514e766ecbcde31f57cdf823"
+      "sha256": "99c9649e4f59a1679c91ef9d940ec5ae20a3feca62c45e6e4d369b422c9bacb3"
     },
     {
       "path": "assets/css/assessment-workspace.css",
-      "sha256": "4a01550771bfc3d1bb58983a84bc00558bda89a500452950f5dbd05dd4fa3a26"
+      "sha256": "8c8eaa11998152a5332dc45f9c18b3f83be85a49cb7b0e1b911ecee9291722e8"
     },
     {
       "path": "js/features/learning-workspace.js",
-      "sha256": "4056f5955effaaa3dbbe6c3bb3bc67c37a56e663401527e8a54dfb778c741140"
+      "sha256": "b50494484f1aa58a80807c02310afc55d24014655eb5b43020019e56d1999b11"
     },
     {
       "path": "assets/css/learning-workspace.css",
-      "sha256": "f1395d345fcaf882d4a527207449ce5c546dffc8a9792224eade5639d240abb7"
+      "sha256": "ad1f78e522012fafa5b13cd3150dec69fc2942f13cabb8b8528dbe189a5911e5"
     }
   ],
-  "updatedAt": "2026-11-02T17:04:38.783997+00:00",
-  "previousManifestSha256": "a959eadfbf9c3a0926889ff0c6c0c24760787a4895ed837fcddf4b911de47386"
+  "updatedAt": "2026-11-17T18:49:12.968Z",
+  "previousManifestSha256": "a837a0305f41b10c610340b5cb3329f7b9a5bf1ef1ab16c43d746092e94acd83"
 }

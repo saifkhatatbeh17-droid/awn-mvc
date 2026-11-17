@@ -486,13 +486,71 @@
   async function scopes(s) {
     const data = await AwnHttp.data(api(s, "supervision-scopes"));
     s.rows = data.records;
-    shell(
-      s,
-      box(
-        "إسناد نطاق الإشراف",
-        `<p>يُحدد المعلم أو المادة. اختيار الاثنين يقيد النطاق بهما معًا. سحب النطاق يمنع الوصول إلى الخطط والزيارات ومرفقاتها فورًا.</p><form data-wf-form="scope-create"><label>المشرف<select name="supervisorId" required><option value="">اختر المشرف</option>${data.supervisors.map((r) => option(r.id, r.name, "")).join("")}</select></label><label>المعلم<select name="employeeId"><option value="">بحسب المادة المختارة</option>${data.employees.map((r) => option(r.id, r.name, "")).join("")}</select></label><label>المادة<select name="subjectId"><option value="">جميع مواد المعلم المختار</option>${data.subjects.map((r) => option(r.id, r.name, "")).join("")}</select></label>${field("validFrom", "ساري من", "date", data.today)}${field("validTo", "ساري حتى — اختياري", "date", "", false)}${field("note", "سبب إسناد النطاق")}<button>حفظ نطاق الإشراف</button></form>${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.supervisor)}</h3><p>${esc(r.employeeName?.trim() || "بحسب المادة")} / ${esc(r.subjectName || "كل مواد المعلم")} · ${text(r.status)}</p><p>${esc(r.validFrom)} — ${esc(r.validTo || "مفتوح")}</p>${r.status === "active" ? `<form data-wf-form="scope-revoke" data-wf-id="${r.id}">${field("note", "سبب سحب النطاق")}<button>سحب النطاق</button></form>` : ""}</article>`).join("") : "<p>لا توجد نطاقات إشراف مسندة بعد.</p>"}`,
-      ),
-    );
+    const records = data.records.map((record) => `
+      <article class="scope-record">
+        <header>
+          <h3>${esc(record.supervisor)}</h3>
+          <span class="scope-status ${record.status === "active" ? "scope-status-active" : ""}">${text(record.status)}</span>
+        </header>
+        <dl>
+          <div><dt>المعلم</dt><dd>${esc(record.employeeName?.trim() || "جميع معلمي المادة")}</dd></div>
+          <div><dt>المادة</dt><dd>${esc(record.subjectName || "جميع مواد المعلم")}</dd></div>
+          <div><dt>ساري من</dt><dd><bdi>${esc(record.validFrom)}</bdi></dd></div>
+          <div><dt>ساري حتى</dt><dd><bdi>${esc(record.validTo || "دون تاريخ انتهاء")}</bdi></dd></div>
+        </dl>
+        ${record.status === "active" ? `
+          <details class="scope-revoke">
+            <summary>سحب النطاق</summary>
+            <p>يفقد المشرف فورًا الوصول الذي يمنحه هذا النطاق إلى الخطط والزيارات ومرفقاتها.</p>
+            <form data-wf-form="scope-revoke" data-wf-id="${esc(record.id)}">
+              ${field("note", "سبب سحب النطاق")}
+              <button type="submit">تأكيد سحب النطاق</button>
+            </form>
+          </details>` : ""}
+      </article>`).join("");
+
+    shell(s, `
+      <div class="scope-workspace">
+        <section class="sql-card scope-panel">
+          <header class="scope-panel-heading"><h2>إسناد نطاق الإشراف</h2></header>
+          <form data-wf-form="scope-create" class="scope-create">
+            <fieldset>
+              <legend>المشرف والنطاق</legend>
+              <p id="scope-selection-help">اختر معلمًا أو مادة على الأقل. عند اختيارهما معًا، يقتصر الإشراف على المادة لدى ذلك المعلم.</p>
+              <div class="scope-fields scope-targets">
+                <label>المشرف<select name="supervisorId" required>
+                  <option value="">اختر المشرف</option>
+                  ${data.supervisors.map((r) => option(r.id, r.name, "")).join("")}
+                </select></label>
+                <label>المعلم<select name="employeeId" aria-describedby="scope-selection-help">
+                  <option value="">جميع معلمي المادة المختارة</option>
+                  ${data.employees.map((r) => option(r.id, r.name, "")).join("")}
+                </select></label>
+                <label>المادة<select name="subjectId" aria-describedby="scope-selection-help">
+                  <option value="">جميع مواد المعلم المختار</option>
+                  ${data.subjects.map((r) => option(r.id, r.name, "")).join("")}
+                </select></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>مدة الإسناد وسببه</legend>
+              <div class="scope-fields scope-duration">
+                ${field("validFrom", "ساري من", "date", data.today)}
+                ${field("validTo", "ساري حتى (اختياري)", "date", "", false)}
+                ${field("note", "سبب إسناد النطاق")}
+              </div>
+            </fieldset>
+            <footer><button type="submit" class="scope-save">حفظ نطاق الإشراف</button></footer>
+          </form>
+        </section>
+        <section class="sql-card scope-panel" aria-labelledby="scope-records-title">
+          <header class="scope-panel-heading">
+            <h2 id="scope-records-title">النطاقات المسندة</h2>
+            <span class="scope-count">${new Intl.NumberFormat("ar-JO").format(data.records.length)}</span>
+          </header>
+          ${records ? `<div class="scope-records">${records}</div>` : '<p class="scope-empty">لا توجد نطاقات إشراف مسندة بعد.</p>'}
+        </section>
+      </div>`);
   }
   async function access(s) {
     const data = await AwnHttp.data(

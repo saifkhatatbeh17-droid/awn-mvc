@@ -1,4 +1,5 @@
 ﻿. (Join-Path $PSScriptRoot '../output-paths.ps1')
+. (Join-Path $PSScriptRoot '../database/legacy-migration-hashes.ps1')
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $migrationFiles=@(Get-ChildItem (Join-Path $root 'database/migrations') -File -Filter '*.sql' | Sort-Object Name)
@@ -28,7 +29,7 @@ try{
  $source=Connect 'Awn'
  $cmd=Command $source 'SELECT COUNT(*) FROM core.SchemaMigration;';if([int]$cmd.ExecuteScalar() -ne $migrationCount){throw 'Real Awn migration count differs from current source.'}
  foreach($f in $migrationFiles){
-  $cmd=Command $source 'SELECT CONVERT(varchar(64),FileHash,2) FROM core.SchemaMigration WHERE Version=@v;';[void]$cmd.Parameters.AddWithValue('@v',[int]$f.Name.Substring(0,3));if([string]$cmd.ExecuteScalar() -ne (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash){throw ('Migration history differs: '+$f.Name)}
+  $cmd=Command $source 'SELECT CONVERT(varchar(64),FileHash,2) FROM core.SchemaMigration WHERE Version=@v;';[void]$cmd.Parameters.AddWithValue('@v',[int]$f.Name.Substring(0,3));$recorded=[string]$cmd.ExecuteScalar();if($recorded -ne (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash -and -not (Test-AwnLegacyLineEndingHash $f.Name $recorded ([IO.File]::ReadAllBytes($f.FullName)))){throw ('Migration history differs: '+$f.Name)}
  }
  $cmd=Command $source 'DBCC CHECKDB WITH NO_INFOMSGS,ALL_ERRORMSGS;';$r=$cmd.ExecuteReader();if($r.HasRows){throw 'Awn CHECKDB failed'};$r.Close()
  $cmd=Command $source 'SELECT (SELECT COUNT(*) FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1)+(SELECT COUNT(*) FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1);';if([int]$cmd.ExecuteScalar() -ne 0){throw 'Awn has disabled or untrusted constraints'}
@@ -54,5 +55,6 @@ try{
  if($created){if($restore -notmatch '^Awn_AcademicQA_\d{8}_\d{6}_[a-f0-9]{6}$'){throw 'Refusing invalid cleanup'};$cmd=Command $master ('IF NOT EXISTS(SELECT 1 FROM ['+$restore+'].sys.extended_properties WHERE class=0 AND name=N''Awn.QaRunToken'' AND CONVERT(nvarchar(100),value)='+(Literal $token)+') THROW 52573,''Restore ownership token missing.'',1;ALTER DATABASE ['+$restore+'] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;DROP DATABASE ['+$restore+'];');[void]$cmd.ExecuteNonQuery();if($report){$report.temporaryDatabaseRemoved=$true}}
  $master.Dispose()
 }
+[void](New-Item -ItemType Directory -Force (Join-Path (Get-AwnReportRoot) 'artifacts'))
 $report|ConvertTo-Json -Depth 6|Set-Content (Join-Path (Get-AwnReportRoot) 'artifacts/live-workflows-release.json') -Encoding utf8
 [pscustomobject]$report|Select-Object verifiedAt,database,migrations,checkDb,constraintTrust,backup,restore,allTableDataHashes,result,temporaryDatabaseRemoved|ConvertTo-Json

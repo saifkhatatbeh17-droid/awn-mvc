@@ -980,6 +980,11 @@
         </div>
       `;
 
+      if (["principal", "parent"].includes(window.AwnSession?.current()?.role)) {
+        const videoHost = document.createElement('div');
+        host.querySelector('.msg-toolbar').after(videoHost);
+        window.AwnPrincipalVideo?.mount(videoHost, { school });
+      }
       host.querySelectorAll("[data-msg-tab]").forEach(btn => {
         btn.addEventListener("click", () => {
           if (activeTab === btn.dataset.msgTab || !canReplace()) return;

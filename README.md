@@ -5,7 +5,7 @@ School management application built with **ASP.NET Core MVC (.NET 10), C#, SQL S
 ## Project structure
 
 - `awn-mvc/` — application, controllers, services, Razor views, and frontend assets.
-- `database/migrations/` — SQL schema and incremental migrations 001–039.
+- `database/migrations/` — SQL schema and incremental migrations 001–056.
 - `database/scripts/INSTALL-AWN.sql` — complete installer for a new, empty database.
 - `database/docs/` — schema documentation and data dictionaries.
 - `scripts/` — database, account setup, and verification utilities.
@@ -27,7 +27,7 @@ dotnet build awn-mvc.slnx
 dotnet run --project awn-mvc/awn-mvc.csproj --launch-profile "Awn SQL"
 ```
 
-The local SQL launch profile uses `http://localhost:5065`. Account initialization and private file storage are described in the project documentation. The repository includes frontend demo fixtures; these are separate from SQL-backed accounts.
+The local SQL launch profile ("Awn SQL") uses `http://localhost:5065`; the "Awn MVC" demo profile on `http://localhost:5063` serves the demo fixtures used by `npm test`. Account initialization and private file storage are described in the project documentation. The repository includes frontend demo fixtures; these are separate from SQL-backed accounts.
 
 ## SQL and schema diagram
 

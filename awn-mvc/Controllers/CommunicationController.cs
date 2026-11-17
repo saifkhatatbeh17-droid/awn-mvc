@@ -56,6 +56,14 @@ public sealed class CommunicationController(CommunicationService service, ILogge
         }
     }
 
+    [HttpGet("video-meetings")]
+    public Task<IActionResult> VideoMeetings(Guid school,CancellationToken ct)=>Execute(a=>service.VideoMeetings(a,school,ct));
+    [HttpPost("video-meetings")]
+    public Task<IActionResult> RequestVideo(Guid school,VideoMeetingRequest x,CancellationToken ct)=>Execute(a=>service.RequestVideo(a,school,x,ct),201);
+    [HttpPost("video-meetings/{id:guid}/decision")]
+    public Task<IActionResult> DecideVideo(Guid school,Guid id,VideoMeetingDecision x,CancellationToken ct)=>Execute(a=>service.DecideVideo(a,school,id,x,ct));
+    [HttpPost("video-meetings/{id:guid}/join")]
+    public Task<IActionResult> JoinVideo(Guid school,Guid id,CancellationToken ct)=>Execute(a=>service.JoinVideo(a,school,id,ct));
     // 1. Circulars
     [HttpGet("circulars")]
     public Task<IActionResult> Circulars(

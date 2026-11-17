@@ -107,6 +107,10 @@ public sealed class IntegrationController(IntegrationService service, ILogger<In
     public Task<IActionResult> SendNotification(Guid school, SendNotificationInput input, CancellationToken cancellation) =>
         Execute(a => service.SendNotification(a, school, input, cancellation), 201);
 
+    [HttpPost("notifications/read-all")]
+    public Task<IActionResult> MarkAllRead(Guid school,CancellationToken cancellation) =>
+        Execute(a => service.MarkAllNotificationsAsRead(a,school,cancellation));
+
     [HttpPost("notifications/{id:guid}/read")]
     public Task<IActionResult> MarkRead(Guid school, Guid id, CancellationToken cancellation) =>
         Execute(a => service.MarkNotificationAsRead(a, school, id, cancellation));

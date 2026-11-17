@@ -7,19 +7,27 @@ namespace awn_mvc.AccountManagement;
 public static class SqlPermissionGate
 {
     public static async Task<bool> AllowsAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, string permission, CancellationToken cancellation)
+        => (await AllowedAsync(connection, transaction, actor, [permission], cancellation)).Contains(permission);
+
+    // Checks several permission codes in one round trip and returns the allowed ones.
+    public static async Task<HashSet<string>> AllowedAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, IReadOnlyCollection<string> permissions, CancellationToken cancellation)
     {
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        if (permissions.Count == 0)
+            return allowed;
         var schoolToday = DateOnly.FromDateTime(DateTime.UtcNow);
         if (actor.SchoolId is Guid school)
         {
             await using var zone = new SqlCommand("SELECT TimeZoneId FROM core.School WHERE SchoolId=@s;", connection, transaction);
             zone.Parameters.Add("@s", SqlDbType.UniqueIdentifier).Value = school;
             if (await zone.ExecuteScalarAsync(cancellation) is not string zoneId || !AccountRules.TrySchoolToday(zoneId, out schoolToday))
-                return false;
+                return allowed;
         }
         await using var command = new SqlCommand("""
-            SELECT CONVERT(bit,CASE WHEN EXISTS(
+            SELECT DISTINCT CONVERT(varchar(120),j.value) FROM security.Permission p JOIN OPENJSON(@permissions) j ON j.value=p.Code
+            WHERE EXISTS(
                 SELECT 1 FROM security.UserRole ur JOIN security.UserAccount u ON u.UserId=ur.UserId
-                JOIN security.Role r ON r.RoleId=ur.RoleId JOIN security.Permission p ON p.Code=@permission
+                JOIN security.Role r ON r.RoleId=ur.RoleId
                 WHERE ur.UserRoleId=@grant AND ur.UserId=@actor AND r.Code=@role AND u.Status='active'
                 AND (u.LockedUntilUtc IS NULL OR u.LockedUntilUtc<=SYSUTCDATETIME())
                 AND ur.Status='active' AND ur.ValidFrom<=SYSUTCDATETIME() AND (ur.ValidTo IS NULL OR ur.ValidTo>SYSUTCDATETIME())
@@ -29,15 +37,18 @@ public static class SqlPermissionGate
                 AND (EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=ur.RoleId AND rp.PermissionId=p.PermissionId)
                     OR EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId AND ps.Effect='allow' AND ps.ValidFrom<=SYSUTCDATETIME() AND (ps.ValidTo IS NULL OR ps.ValidTo>SYSUTCDATETIME())))
                 AND NOT EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId AND ps.Effect='deny' AND ps.ValidFrom<=SYSUTCDATETIME() AND (ps.ValidTo IS NULL OR ps.ValidTo>SYSUTCDATETIME()))
-            )THEN 1 ELSE 0 END);
+            );
             """, connection, transaction);
-        command.Parameters.Add("@permission", SqlDbType.VarChar, 120).Value = permission;
+        command.Parameters.Add("@permissions", SqlDbType.NVarChar, -1).Value = System.Text.Json.JsonSerializer.Serialize(permissions);
         command.Parameters.Add("@grant", SqlDbType.UniqueIdentifier).Value = actor.GrantId;
         command.Parameters.Add("@actor", SqlDbType.UniqueIdentifier).Value = actor.Id;
         command.Parameters.Add("@role", SqlDbType.VarChar, 60).Value = actor.SqlRole;
         command.Parameters.Add("@org", SqlDbType.UniqueIdentifier).Value = (object?)actor.OrganizationId ?? DBNull.Value;
         command.Parameters.Add("@school", SqlDbType.UniqueIdentifier).Value = (object?)actor.SchoolId ?? DBNull.Value;
         command.Parameters.Add("@today", SqlDbType.Date).Value = schoolToday.ToDateTime(TimeOnly.MinValue);
-        return (bool)(await command.ExecuteScalarAsync(cancellation))!;
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        while (await reader.ReadAsync(cancellation))
+            allowed.Add(reader.GetString(0));
+        return allowed;
     }
 }

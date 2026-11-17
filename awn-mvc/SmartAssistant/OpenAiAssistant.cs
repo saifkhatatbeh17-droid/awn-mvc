@@ -14,66 +14,17 @@ public sealed class AssistantProblem(int status, string message) : Exception(mes
 }
 public sealed class OpenAiAssistant(HttpClient http, IConfiguration configuration, IAssistantAccess access)
 {
+    // The key comes only from configuration: User Secrets, environment variables
+    // (SmartAssistant__ApiKey or GEMINI_API_KEY) or the local .env loaded in Program.cs.
     private string? ResolveApiKey()
     {
-        var explicitKey = configuration["SmartAssistant:ApiKey"];
-        if (!string.IsNullOrWhiteSpace(explicitKey)) return explicitKey.Trim();
-        if (!string.Equals(configuration["SmartAssistant:Provider"], "Gemini", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var envKey = configuration["GEMINI_API_KEY"] ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-        if (!string.IsNullOrWhiteSpace(envKey)) return envKey.Trim();
-
-        try
-        {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var secretsPath = Path.Combine(appData, "Microsoft", "UserSecrets", "awn-mvc-20261101-local", "secrets.json");
-            if (File.Exists(secretsPath))
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(secretsPath));
-                if (doc.RootElement.TryGetProperty("SmartAssistant:ApiKey", out var k1) && !string.IsNullOrWhiteSpace(k1.GetString()))
-                    return k1.GetString()!.Trim();
-                if (doc.RootElement.TryGetProperty("GEMINI_API_KEY", out var k2) && !string.IsNullOrWhiteSpace(k2.GetString()))
-                    return k2.GetString()!.Trim();
-            }
-        }
-        catch { /* Ignore local file read errors */ }
-
-        foreach (var path in new[]
-        {
-            Path.Combine(Directory.GetCurrentDirectory(), ".env"),
-            Path.Combine(Directory.GetCurrentDirectory(), "..", ".env"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".env")
-        })
-        {
-            try
-            {
-                if (!File.Exists(path)) continue;
-                foreach (var line in File.ReadAllLines(path))
-                {
-                    var trimmed = line.Trim();
-                    if (trimmed.StartsWith('#') || !trimmed.Contains('=')) continue;
-                    var idx = trimmed.IndexOf('=');
-                    var key = trimmed[..idx].Trim();
-                    var val = trimmed[(idx + 1)..].Trim().Trim('"', '\'');
-                    if (key is "GEMINI_API_KEY" or "SmartAssistant__ApiKey" && !string.IsNullOrWhiteSpace(val) && !val.StartsWith("ضع_", StringComparison.Ordinal))
-                        return val;
-                }
-            }
-            catch { /* Ignore local file read errors */ }
-        }
-        return null;
+        var key = configuration["SmartAssistant:ApiKey"];
+        if (string.IsNullOrWhiteSpace(key) && string.Equals(configuration["SmartAssistant:Provider"], "Gemini", StringComparison.OrdinalIgnoreCase))
+            key = configuration["GEMINI_API_KEY"];
+        return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
     }
 
-    private string ResolveModel()
-    {
-        var model = configuration["SmartAssistant:Model"]?.Trim() ?? "";
-        if (model.StartsWith("gemini-2.5", StringComparison.OrdinalIgnoreCase)
-            || model.StartsWith("gemini-2.0", StringComparison.OrdinalIgnoreCase)
-            || model.StartsWith("gemini-1.5", StringComparison.OrdinalIgnoreCase))
-            return "gemini-3.8-flash";
-        return model;
-    }
+    private string ResolveModel() => configuration["SmartAssistant:Model"]?.Trim() ?? "";
 
     private bool UseGemini(string model) =>
         string.Equals(configuration["SmartAssistant:Provider"], "Gemini", StringComparison.OrdinalIgnoreCase)
