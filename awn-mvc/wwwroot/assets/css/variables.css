@@ -3,66 +3,116 @@
 :root {
   color-scheme: light;
 
-  /* Typography */
+  /* Typography — one family, a fixed scale, and two text weights for UI. */
   --font-family-base: "Cairo", system-ui, sans-serif;
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
+  --font-size-2xs: 0.75rem;   /* 12 */
+  --font-size-xs: 0.8125rem;  /* 13 */
+  --font-size-sm: 0.875rem;   /* 14 */
+  --font-size-md: 1rem;       /* 16 */
+  --font-size-lg: 1.125rem;   /* 18 */
+  --font-size-xl: 1.375rem;   /* 22 */
+  --font-size-2xl: 1.75rem;   /* 28 */
+  --font-size-3xl: 2.125rem;  /* 34 */
+  --line-height-tight: 1.45;
+  --line-height-base: 1.75;
 
-  /* Brand and status colors */
-  --color-brand: #7d2442;
-  --color-brand-hover: #641c35;
-  --color-accent: #d4a900;
-  --color-success: #16794b;
+  /* Brand scale (maroon) and accent (gold). Components use the semantic names below. */
+  --brand-50: #fbf5f7;
+  --brand-100: #f5e7ed;
+  --brand-200: #ebd2dc;
+  --brand-300: #d9afc0;
+  --brand-400: #bd7d96;
+  --brand-500: #a04b6c;
+  --brand-600: #8c3254;
+  --brand-700: #7d2442;
+  --brand-800: #621b34;
+  --brand-900: #461326;
+  --gold-50: #fdf8ea;
+  --gold-100: #f9edc8;
+  --gold-500: #c99a1a;
+  --gold-700: #7a5a00;
+
+  /* Warm neutrals */
+  --neutral-0: #ffffff;
+  --neutral-25: #fcfbfa;
+  --neutral-50: #f7f5f2;
+  --neutral-100: #f0ede9;
+  --neutral-200: #e8e3de;
+  --neutral-300: #d6d0ca;
+  --neutral-500: #8a8f98;
+  --neutral-600: #5a6371;
+  --neutral-800: #2b323d;
+  --neutral-900: #1d2430;
+
+  /* Semantic colors */
+  --color-brand: var(--brand-700);
+  --color-brand-hover: var(--brand-800);
+  --color-brand-strong: var(--brand-900);
+  --color-accent: var(--gold-500);
+  --color-accent-soft: var(--gold-50);
+  --color-accent-ink: var(--gold-700);
+  --color-success: #13744a;
   --color-danger: #b42332;
-  --color-warning: #946200;
+  --color-warning: #8a5a00;
   --color-info: #245ea8;
 
-  /* Light theme */
-  --color-background: #f6f4f1;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f2f3f5;
-  --color-brand-soft: #eee3e6;
-  --color-text: #232b36;
-  --color-text-muted: #5d6774;
-  --color-border: #e6e3df;
-  --color-control-border: #87929f;
+  --color-background: var(--neutral-50);
+  --color-surface: var(--neutral-0);
+  --color-surface-raised: var(--neutral-25);
+  --color-surface-muted: var(--neutral-100);
+  --color-brand-soft: var(--brand-100);
+  --color-brand-subtle: var(--brand-50);
+  --color-text: var(--neutral-900);
+  --color-text-secondary: var(--neutral-800);
+  --color-text-muted: var(--neutral-600);
+  --color-text-subtle: var(--neutral-500);
+  --color-border: var(--neutral-200);
+  --color-border-strong: var(--neutral-300);
+  --color-control-border: #8a929e;
   --color-focus-ring: #245ea8;
 
-  /* Shared component contract, approved with Antigravity. */
   --color-on-brand: #ffffff;
-  --color-brand-border: #d6b9c4;
-  --color-success-soft: #eaf5ef;
+  --color-brand-border: var(--brand-200);
+  --color-success-soft: #e9f5ee;
   --color-danger-soft: #fcecef;
   --color-danger-hover: #951d2a;
-  --color-warning-soft: #fff5df;
-  --color-info-soft: #edf3fc;
-  --color-overlay: rgb(25 20 28 / 45%);
+  --color-warning-soft: #fff4dc;
+  --color-info-soft: #ecf2fb;
+  --color-overlay: rgb(29 20 25 / 48%);
+
+  /* Hero surfaces used by every role home */
+  --gradient-hero: radial-gradient(120% 140% at 100% 0%, #9d3d61 0%, transparent 55%), linear-gradient(135deg, var(--brand-900) 0%, var(--brand-700) 60%, var(--brand-600) 100%);
+
+  /* Spacing (4px grid) */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  --space-10: 40px; --space-12: 48px;
   --control-height: 44px; --control-height-sm: 36px;
   --z-dialog: 100; --z-toast: 110;
-  --shadow-lg: 0 24px 64px rgb(35 43 54 / 16%);
 
   /* Shape and elevation */
+  --radius-xs: 0.375rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
-  --shadow-sm: 0 1px 3px rgb(16 24 40 / 8%);
-  --shadow-md: 0 8px 24px rgb(16 24 40 / 10%);
+  --radius-xl: 1.25rem;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgb(29 36 48 / 5%);
+  --shadow-sm: 0 1px 2px rgb(29 36 48 / 4%), 0 2px 6px rgb(29 36 48 / 5%);
+  --shadow-md: 0 4px 10px -2px rgb(29 36 48 / 7%), 0 12px 28px -8px rgb(29 36 48 / 12%);
+  --shadow-lg: 0 24px 56px -12px rgb(29 36 48 / 22%);
+  --shadow-brand: 0 14px 34px -14px rgb(98 27 52 / 55%);
 
   /* Layout */
-  --sidebar-width: 280px;
-  --topbar-height: 64px;
+  --sidebar-width: 272px;
+  --topbar-height: 68px;
   --content-max-width: 90rem;
   --page-gutter: 1rem;
 
   /* Motion */
   --duration-fast: 120ms;
-  --duration-normal: 180ms;
-  --easing-standard: ease;
+  --duration-normal: 200ms;
+  --easing-standard: cubic-bezier(.2,.7,.2,1);
 }
 
 [data-theme="dark"] {
@@ -83,6 +133,18 @@
   --color-border: #383f4a;
   --color-control-border: #687887;
   --color-focus-ring: #8dbbff;
+
+  --color-surface-raised: #252a32;
+  --color-brand-subtle: #2d2029;
+  --color-text-secondary: #dfe3e8;
+  --color-text-subtle: #8f97a3;
+  --color-border-strong: #4a525e;
+  --color-accent-soft: #3a3220;
+  --color-accent-ink: #f2cf57;
+  --color-brand-strong: #f5c2d2;
+  --gradient-hero: linear-gradient(135deg, #3a1422 0%, #5a1d36 100%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 35%);
 
   --color-brand: #e48aa5;
   --color-brand-hover: #f0a6bc;

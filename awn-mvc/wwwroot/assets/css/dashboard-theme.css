@@ -9,7 +9,7 @@
   --brand-gold-surface: #f3ead4;
   --brand-gold-soft: #f3ead4;
   --brand-green-status: #006b36;
-  --brand-red-alert: #8a1538;
+  --brand-red-alert: var(--color-brand);
   --surface-page:var(--color-background);
   --surface-card:var(--color-surface);
   --border-subtle:var(--color-border);
@@ -53,8 +53,8 @@ body.dashboard-shell {
 .dashboard-shell .bg-primary,
 .dashboard-shell button.bg-primary {
   color: #ffffff !important;
-  background-color: #8a1538 !important;
-  border-color: #8a1538 !important;
+  background-color: var(--color-brand) !important;
+  border-color: var(--color-brand) !important;
 }
 .dashboard-shell .hover\:bg-primary:hover { background-color: #72122e !important; }
 .dashboard-shell .bg-primary-50,
@@ -99,6 +99,8 @@ body.dashboard-shell {
 .dashboard-shell__main [class*="bg-blue-"],
 .dashboard-shell__main [class*="bg-indigo-"],
 .dashboard-shell__main [class*="bg-purple-"] { background-color: var(--brand-gold-soft) !important; }
+/* Solid accent buttons carry white text; keep them on the brand color so the label stays visible. */
+.dashboard-shell__main .text-white:is(.bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-indigo-500, .bg-indigo-600, .bg-indigo-700, .bg-purple-500, .bg-purple-600, .bg-purple-700) { background-color: var(--brand-primary) !important; }
 .dashboard-shell__main [class*="text-blue-"],
 .dashboard-shell__main [class*="text-indigo-"],
 .dashboard-shell__main [class*="text-purple-"] { color: var(--brand-black) !important; }
@@ -157,7 +159,7 @@ body.dashboard-shell {
   color: #171717 !important;
   background-color: #ffffff !important;
   border: 1px solid #dedbd3;
-  border-inline-start: 0.25rem solid #8a1538;
+  border-inline-start: 0.25rem solid var(--color-brand);
 }
 .dashboard-shell__main [class*="bg-slate-900"] *,
 .dashboard-shell__main [class*="bg-slate-800"] * { color: inherit !important; }

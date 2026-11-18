@@ -1,5 +1,5 @@
 .principal-home {
-  --ph-wine: #772347;
+  --ph-wine: var(--color-brand);
   --ph-ink: #17263b;
   --ph-muted: #536378;
   display: grid;

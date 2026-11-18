@@ -1,6 +1,6 @@
 /* Shared visual language for the principal's live workspace. */
 [data-sql-role="principal"] {
-  --pd-wine: #772347;
+  --pd-wine: var(--color-brand);
   --pd-ink: #1d283b;
   --pd-muted: #546176;
   --pd-line: #e7dce2;
@@ -183,7 +183,7 @@
 .pd-teaching > .school-admin-form:has([data-links-school]) { display:none; }
 .pd-teaching .school-admin-records,.pd-teaching form[data-links-form] { background:#fff; border:1px solid var(--pd-line); border-radius:16px; padding:24px; }
 .pd-teaching .school-admin-record-heading,.pd-teaching .school-admin-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-.pd-teaching .school-admin-record { margin-top:14px; padding:18px; border:1px solid var(--pd-line); border-radius:12px; background:#fcfafb; }
+.pd-teaching .school-admin-record { margin-top:14px; padding:18px; border:1px solid var(--pd-line); border-radius:12px; background:var(--color-surface-raised); }
 .pd-teaching .school-admin-record p { line-height:1.9; font-size:.86rem; color:var(--pd-muted); }
 .sql-role-dashboard .pd-teaching form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
 .pd-teaching label { display:grid; gap:8px; min-width:0; font-size:.85rem; }
@@ -202,15 +202,15 @@
 .awn-principal-nav .awn-teacher-group { border:1px solid #ece5e9; background:#fff; border-radius:12px; }
 .awn-principal-nav .awn-teacher-group>summary { min-height:48px; padding:11px 12px; gap:10px; background:#fff; }
 .awn-principal-nav .awn-teacher-group>summary>.material-symbols-outlined { color:#856677; font-size:21px; }
-.awn-principal-nav .awn-teacher-group[open]>summary { background:#f8f1f5; color:#772347; border-radius:11px 11px 0 0; }
-.awn-principal-nav .awn-teacher-group__links { padding:6px 9px 9px; gap:3px; border-top:1px solid #eee5eb; }
+.awn-principal-nav .awn-teacher-group[open]>summary { background:#f8f1f5; color:var(--color-brand); border-radius:11px 11px 0 0; }
+.awn-principal-nav .awn-teacher-group__links { padding:6px 9px 9px; gap:3px; border-top:1px solid var(--color-brand-soft); }
 .awn-sidebar .awn-principal-nav .awn-teacher-group__links [data-path] { min-height:44px; padding:9px 11px!important; line-height:1.65; }
 .awn-sidebar .awn-principal-nav .awn-teacher-group__links [data-path] .material-symbols-outlined { color:#806e7b; font-size:18px!important; }
 .awn-principal-nav .awn-teacher-group:has([aria-current=page]) { border-color:#d5b7c8; }
 
 /* Principal morning absences: scoped, readable register. */
 .sql-role-dashboard .pa-workspace { padding:26px; overflow:hidden; }
-.pa-heading { display:flex; align-items:center; gap:14px; padding-bottom:22px; border-bottom:1px solid #eee5eb; }
+.pa-heading { display:flex; align-items:center; gap:14px; padding-bottom:22px; border-bottom:1px solid var(--color-brand-soft); }
 .pa-heading h2 { margin:0 0 5px; font-size:1.2rem; }
 .pa-heading p { margin:0; color:#738095; font-size:.88rem; line-height:1.8; }
 .pa-title-icon { display:grid; place-items:center; flex:0 0 48px; height:48px; border-radius:15px; background:#f5eaf0; color:#7b234b; }
@@ -239,7 +239,7 @@
 .sql-role-dashboard .pa-table { width:100%; border-collapse:collapse; margin:0; min-width:500px; table-layout:auto; }
 .sql-role-dashboard .pa-table thead th { background:#f4edf2; color:#74304e; font-size:.82rem; font-weight:700; padding:15px 18px; text-align:start; white-space:nowrap; border-bottom:1px solid #e6dce3; }
 .sql-role-dashboard .pa-table tbody :is(td,th) { padding:15px 18px; text-align:start; border-bottom:1px solid #eee9ed; font-size:.9rem; font-weight:400; line-height:1.7; background:transparent; }
-.sql-role-dashboard .pa-table tbody tr:nth-child(even) { background:#fcfafb; }
+.sql-role-dashboard .pa-table tbody tr:nth-child(even) { background:var(--color-surface-raised); }
 .sql-role-dashboard .pa-table tbody tr:hover { background:#f8f1f5; }
 .sql-role-dashboard .pa-table tbody tr:last-child :is(td,th) { border-bottom:0; }
 .pa-student { display:flex; gap:10px; align-items:center; font-weight:600; color:#182940; }
@@ -253,8 +253,8 @@
 @media(max-width:600px){.sql-role-dashboard .pa-workspace{padding:16px}.pa-toolbar{gap:16px}.pa-search{flex:1 1 100%}.pa-toolbar form{width:100%}.pa-toolbar form label{flex:1;min-width:150px}.pa-toolbar form input{width:100%}.pa-summary{gap:6px}.pa-summary>div{padding:12px 8px;flex-direction:column;align-items:flex-start;gap:8px}.pa-summary .material-symbols-outlined{padding:6px;font-size:19px}.pa-summary strong{font-size:1.25rem}.sql-role-dashboard .pa-table tbody :is(td,th),.sql-role-dashboard .pa-table thead th{padding:12px}.pa-heading{align-items:flex-start}.pa-heading p{font-size:.8rem}}
 /* Supervision scopes */
 .scope-workspace {
-  --scope-brand: #772347;
-  --scope-border: #eadfe6;
+  --scope-brand: var(--color-brand);
+  --scope-border: var(--color-brand-soft);
   --scope-muted: #526175;
   display: grid;
   gap: 1rem;
@@ -288,7 +288,7 @@
   padding: .85rem 1rem 1rem;
   border: 1px solid var(--scope-border);
   border-radius: 12px;
-  background: #fcfafb;
+  background: var(--color-surface-raised);
 }
 .scope-create legend {
   padding-inline: .4rem;

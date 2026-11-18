@@ -1,9 +1,9 @@
 /* ==========================================================================
    AWN SMART ASSISTANT ("عون / عونك") — Interactive Brand Companion & Dialog
-   Identity: Deep Royal Burgundy (#772347 / #8a1538), Warm Antique Gold (#e9b878 / #b78157), Pearl Ivory (#fffaf0)
+   Identity: Deep Royal Burgundy (var(--color-brand) / var(--color-brand)), Warm Antique Gold (#e9b878 / #b78157), Pearl Ivory (#fffaf0)
    ========================================================================== */
 .awn-ai {
-  --ai-wine: #772347;
+  --ai-wine: var(--color-brand);
   --ai-wine-deep: #4a1129;
   --ai-wine-bright: #9e2a5b;
   --ai-gold: #e9b878;
@@ -250,7 +250,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #772347;
+  background: var(--color-brand);
 }
 
 .awn-ai-launcher small {
@@ -453,7 +453,7 @@
 }
 
 .awn-ai-prompts button:hover {
-  background: linear-gradient(135deg, #fffdf9 0%, #f9eef3 100%);
+  background: linear-gradient(135deg, var(--color-surface) 0%, #f9eef3 100%);
   border-color: #c595ad;
   transform: translateX(-3px);
   box-shadow: 0 6px 14px rgba(119, 35, 71, 0.08);
@@ -474,7 +474,7 @@
   max-width: 94%;
   padding: 13px 15px;
   border-radius: 18px 4px 18px 18px;
-  background: linear-gradient(135deg, #772347 0%, #5b1836 100%);
+  background: linear-gradient(135deg, var(--color-brand) 0%, #5b1836 100%);
   color: #fff;
   font-size: 13px;
   line-height: 1.95;
@@ -494,7 +494,7 @@
 
 .awn-ai-bubble[data-speaker="assistant"] {
   background: #ffffff;
-  color: #1f2937;
+  color: var(--color-text);
   border: 1px solid #e5d5de;
   border-radius: 4px 18px 18px 18px;
   align-self: flex-end;
@@ -533,7 +533,7 @@
   font-size: 13px;
   line-height: 1.7;
   color: #192c43;
-  background: #fcfafb;
+  background: var(--color-surface-raised);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 

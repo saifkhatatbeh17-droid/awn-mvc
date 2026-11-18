@@ -26,17 +26,17 @@
 }
 .sql-eyebrow {
   font-size: 12px;
-  color: var(--color-brand, #8a1538);
+  color: var(--color-brand, var(--color-brand));
 }
 .sql-page-heading p {
   line-height: 1.8;
-  color: var(--color-text-muted, #64748b);
+  color: var(--color-text-muted, var(--color-text-muted));
 }
 .sql-service-note {
   padding: 12px 16px;
   background: var(--color-surface, #fff);
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-inline-start: 3px solid var(--color-brand, #8a1538);
+  border: 1px solid var(--color-border, var(--color-border));
+  border-inline-start: 3px solid var(--color-brand, var(--color-brand));
   border-radius: 12px;
   font-size: 13px;
   line-height: 1.9;
@@ -44,7 +44,7 @@
 }
 .sql-card {
   background: var(--color-surface, #fff);
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border, var(--color-border));
   border-radius: 16px;
   padding: clamp(16px, 2vw, 24px);
   margin-bottom: 20px;
@@ -65,7 +65,7 @@
   margin-block: 8px;
 }
 .sql-muted {
-  color: var(--color-text-muted, #64748b);
+  color: var(--color-text-muted, var(--color-text-muted));
   font-size: 13px;
 }
 .sql-grid {
@@ -85,11 +85,11 @@
 .sql-kpis strong {
   display: block;
   font-size: 30px;
-  color: var(--color-brand, #8a1538);
+  color: var(--color-brand, var(--color-brand));
   margin-top: 10px;
 }
 .sql-welcome {
-  background: linear-gradient(120deg, #8a1538, #63203b);
+  background: linear-gradient(120deg, var(--color-brand), #63203b);
   color: #fff;
 }
 .sql-welcome p {
@@ -106,7 +106,7 @@
   border: 1px solid var(--color-border, #d8dfe8);
   border-radius: 10px;
   background: var(--color-surface, #fff);
-  color: var(--color-brand, #8a1538);
+  color: var(--color-brand, var(--color-brand));
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -121,7 +121,7 @@
   background: #f7f0f3;
 }
 .sql-role-dashboard :is(button, input, select, a):focus-visible {
-  outline: 3px solid var(--color-brand, #8a1538);
+  outline: 3px solid var(--color-brand, var(--color-brand));
   outline-offset: 3px;
 }
 .sql-actions {
@@ -190,12 +190,12 @@
 }
 .sql-role-dashboard :is(th, td) {
   text-align: start;
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  border-bottom: 1px solid var(--color-border, var(--color-border));
   padding: 12px;
   line-height: 1.8;
 }
 .sql-role-dashboard th {
-  color: var(--color-brand, #8a1538);
+  color: var(--color-brand, var(--color-brand));
   background: #faf5f7;
 }
 .sql-overflow {
@@ -399,7 +399,7 @@ body:has(.sql-role-workspace) #sidebar-overlay.hidden {
   padding: clamp(22px, 3.2vw, 36px);
   border-radius: 20px;
   background: radial-gradient(ellipse at 12% 15%, rgb(189 65 104 / 36%) 0%, transparent 55%),
-    linear-gradient(120deg, #561329 0%, #7d2442 58%, #942c4f 100%);
+    linear-gradient(120deg, #561329 0%, var(--color-brand) 58%, #942c4f 100%);
   color: #ffffff;
   box-shadow: 0 16px 38px rgb(86 19 41 / 15%);
   overflow: hidden;
@@ -581,7 +581,7 @@ body:has(.sql-role-workspace) #sidebar-overlay.hidden {
 .reh-dept-card--teal { --reh-accent: #0f766e; --reh-soft: #f0fdfa; --reh-border: #99f6e4; }
 .reh-dept-card--blue { --reh-accent: #1d4ed8; --reh-soft: #eff6ff; --reh-border: #bfdbfe; }
 .reh-dept-card--amber { --reh-accent: #b45309; --reh-soft: #fffbeb; --reh-border: #fde68a; }
-.reh-dept-card--wine { --reh-accent: #7d2442; --reh-soft: #f5e8ed; --reh-border: #d9b8c4; }
+.reh-dept-card--wine { --reh-accent: var(--color-brand); --reh-soft: #f5e8ed; --reh-border: #d9b8c4; }
 
 .reh-dept-card__head {
   display: flex;
@@ -644,7 +644,7 @@ body:has(.sql-role-workspace) #sidebar-overlay.hidden {
   padding: 10px 12px;
   border: 1px solid #edeae6;
   border-radius: 12px;
-  background: #faf9f7;
+  background: var(--color-surface-raised);
   color: var(--color-text);
   text-align: right;
   transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;

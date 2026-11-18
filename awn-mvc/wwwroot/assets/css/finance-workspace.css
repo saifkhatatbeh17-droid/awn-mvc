@@ -2,7 +2,7 @@
   min-width: 0;
 }
 .principal-finance {
-  --fr-wine: #772347;
+  --fr-wine: var(--color-brand);
   --fr-line: #e7dce2;
   --fr-muted: #546176;
   --fr-soft: #f8f2f5;

@@ -54,6 +54,16 @@ const statusLabel = (s) =>
     approved: "معتمدة",
     returned: "أُعيدت للتعديل",
     published: "منشورة",
+    closed: "مغلقة",
+    open: "مفتوحة",
+    active: "فعالة",
+    pending: "قيد الانتظار",
+    rejected: "مرفوضة",
+    archived: "مؤرشفة",
+    locked: "مقفلة",
+    in_progress: "قيد التنفيذ",
+    graded: "مصححة",
+    announced: "معلنة",
   })[s] || s || "—";
 
 const descriptors = new Map(definition.navigation.map((item) => [item.id, item]));
@@ -655,7 +665,7 @@ async function renderSupervisorOverview() {
                         <strong>${esc(v.teacherName || "معلم")}</strong>
                         <small>${esc(String(v.scheduledAt || "").slice(0, 10))} · ${esc(v.notes || v.recommendations || "زيارة إشرافية صفية")}</small>
                       </div>
-                      <span class="reh-status-pill">${esc(statusLabel(v.status))}</span>
+                      <span class="reh-status-pill" data-status="${esc(v.status)}">${esc(statusLabel(v.status))}</span>
                     </div>`,
                 )
                 .join("")
@@ -677,7 +687,7 @@ async function renderSupervisorOverview() {
                         <strong>${esc(p.title || "خطة دراسية")}</strong>
                         <small>${esc(p.teacherName || "")} · ${esc(p.subjectName || "")} ${p.className ? "/ " + esc(p.className) : ""}</small>
                       </div>
-                      <span class="reh-status-pill">${esc(statusLabel(p.status))}</span>
+                      <span class="reh-status-pill" data-status="${esc(p.status)}">${esc(statusLabel(p.status))}</span>
                     </div>`,
                 )
                 .join("")
@@ -1052,7 +1062,7 @@ async function renderStudentOverview() {
                         <strong>${esc(a.title || "واجب دراسي")}</strong>
                         <small>موعد التسليم: ${esc(String(a.dueAt || "").slice(0, 10) || "مفتوح")} · الدرجة العظمى: ${esc(a.maxScore ?? 10)}</small>
                       </div>
-                      <span class="reh-status-pill">${esc(statusLabel(a.status || "published"))}</span>
+                      <span class="reh-status-pill" data-status="${esc(a.status || "published")}">${esc(statusLabel(a.status || "published"))}</span>
                     </div>`,
                 )
                 .join("")
@@ -1074,7 +1084,7 @@ async function renderStudentOverview() {
                         <strong>${esc(e.title || "اختبار إلكتروني")}</strong>
                         <small>المدة: ${esc(e.durationMinutes ?? 30)} دقيقة · الدرجة: ${esc(e.totalMarks ?? 20)}</small>
                       </div>
-                      <span class="reh-status-pill">${esc(statusLabel(e.status || "published"))}</span>
+                      <span class="reh-status-pill" data-status="${esc(e.status || "published")}">${esc(statusLabel(e.status || "published"))}</span>
                     </div>`,
                 )
                 .join("")
