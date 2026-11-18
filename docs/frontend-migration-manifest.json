@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Unified dashboard design tokens; keep solid accent buttons on brand color",
+  "scope": "Load academic operations data before rendering teacher plan widgets",
   "pages": [
     {
       "source": "index.html",
@@ -235,7 +235,7 @@
     },
     {
       "path": "js/features/academic-operations.js",
-      "sha256": "db602a295d7a1a6c2f2654563a0f17cb19d65dfe2ff931b77e4182f7cb9726a2"
+      "sha256": "4cf5d202b99f38be10fb9e3d931e0b6277fdb4e280ed552b8a3f5f31f3d18fc2"
     },
     {
       "path": "js/features/admin-dashboard.js",
@@ -484,6 +484,6 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-18T19:16:50.452Z",
-  "previousManifestSha256": "149fd80a59c956c27da271d5377e3f05309b453e11142093bd56563bfebe4201"
+  "updatedAt": "2026-11-18T19:24:52.382Z",
+  "previousManifestSha256": "a298427b81c2064d71ed96d64abc2cf1c0f6912d073ed149954c0e4f107a9fd4"
 }
