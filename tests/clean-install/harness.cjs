@@ -55,7 +55,8 @@ function client(base, label = "anonymous") {
   return self;
 }
 
-async function start({ impersonate = true, port = 5077 } = {}) {
+// env: extra configuration for the host, e.g. { Session__IdleMinutes: "1" }.
+async function start({ impersonate = true, port = 5077, env: extra = {} } = {}) {
   const suffix = crypto.randomBytes(3).toString("hex"), stamp = new Date().toISOString().replace(/\D/g, "");
   const database = `Awn_AcademicQA_${stamp.slice(0, 8)}_${stamp.slice(8, 14)}_${suffix}`;
   const token = crypto.randomBytes(16).toString("hex");
@@ -116,7 +117,7 @@ async function start({ impersonate = true, port = 5077 } = {}) {
     setup.repeat = cli("Production");
     setup.accounts = Number(sql(database, "SELECT COUNT(*) FROM security.UserAccount;"));
 
-    const env = { ...environment, ASPNETCORE_ENVIRONMENT: "Development" };
+    const env = { ...environment, ...extra, ASPNETCORE_ENVIRONMENT: "Development" };
     const marker = path.join(work, "impersonated");
     if (impersonate) {
       sql(database, "CREATE USER qa_backend WITHOUT LOGIN;ALTER ROLE awn_backend ADD MEMBER qa_backend;");

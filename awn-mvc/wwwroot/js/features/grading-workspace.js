@@ -216,7 +216,7 @@
         o.subjects.filter((x) => !x.stageId || x.stageId === r?.stageId),
         r?.subjectId,
         "كل مباحث النطاق",
-      )}${input("code", "رمز السياسة", "text", `required pattern="[A-Za-z0-9_-]+" maxlength="50" value="${esc(r?.code || "")}" ${existing ? "readonly" : ""}`)}${input("title", "اسم السياسة", "text", `required maxlength="200" value="${esc(r?.title || "")}"`)}${select(
+      )}${input("code", "رمز السياسة", "text", `required pattern="[A-Za-z0-9_]+(-[A-Za-z0-9_]+)*" maxlength="50" value="${esc(r?.code || "")}" ${existing ? "readonly" : ""}`)}${input("title", "اسم السياسة", "text", `required maxlength="200" value="${esc(r?.title || "")}"`)}${select(
         "mode",
         "نوع التقييم",
         ["weighted", "descriptive", "hybrid"].map((id) => ({ id, name: labels[id] })),

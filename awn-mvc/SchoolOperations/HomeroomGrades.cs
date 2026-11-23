@@ -38,8 +38,8 @@ public sealed partial class HomeroomService
          CAST(CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND co.missing=0 AND co.numericCount>0 THEN
           CASE p.RoundingRule WHEN 'nearest' THEN ROUND(co.total,0) WHEN 'floor' THEN FLOOR(co.total) WHEN 'ceiling' THEN CEILING(co.total) ELSE co.total END END AS decimal(9,4)) AS finalScore,
          p.AssessmentMode AS assessmentMode,
-         CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND p.AssessmentMode='descriptive' THEN (
-          SELECT component.Name AS name,item.DescriptiveLevel AS level
+         CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND (p.AssessmentMode='descriptive' OR co.slots<>3) THEN (
+          SELECT component.Name AS name,item.DescriptiveLevel AS level,item.Score AS score,component.MaximumScore AS maximumScore
           FROM assessment.GradingComponent component LEFT JOIN assessment.GradeItem item
             ON item.SchoolId=component.SchoolId AND item.GradingComponentId=component.GradingComponentId
             AND item.GradebookId=b.GradebookId AND item.EnrollmentId=ro.EnrollmentId
@@ -47,7 +47,7 @@ public sealed partial class HomeroomService
           ORDER BY component.SortOrder,component.Code FOR JSON PATH, INCLUDE_NULL_VALUES
          ) END AS descriptiveMarks,
          CAST(CASE WHEN b.Status IN('submitted','reviewed','approved','locked') AND ro.EnrollmentId IS NOT NULL AND co.missing=0
-          AND (p.AssessmentMode='descriptive' OR (co.numericCount>0 AND co.slots=3)) THEN 1 ELSE 0 END AS bit) AS complete,
+          AND (p.AssessmentMode='descriptive' OR co.numericCount>0) THEN 1 ELSE 0 END AS bit) AS complete,
          CAST(CASE WHEN co.slots=3 THEN 1 ELSE 0 END AS bit) AS mapped,
          review.ReviewedAtUtc AS homeroomReviewedAt,review.ReviewedByUserId AS homeroomReviewerId,review.SubmissionRevision AS approvedRevision,
          CASE WHEN review.HomeroomGradeReviewId IS NOT NULL THEN CONCAT(reviewer.GivenName,N' ',reviewer.FamilyName) END AS homeroomReviewerName

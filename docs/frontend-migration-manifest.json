@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "H2 audit load-more button and module labels, H6 license plans, AwnHttp keeps nextCursor",
+  "scope": "Cycle blockers: timetable setup service, any-policy grade sheet and homeroom view, session expiry redirect",
   "pages": [
     {
       "source": "index.html",
@@ -249,7 +249,7 @@
     },
     {
       "path": "js/features/auth.js",
-      "sha256": "775f9a28e123c07ed4fc2d2dc0d6b7ee1cb9c4a077f56a33605eee0667679506"
+      "sha256": "24f9033495a3efac8b9e5f7545b87f41d7b32bbd82a506bf6f25301d12eaab53"
     },
     {
       "path": "js/features/daily-plan-editor.js",
@@ -387,7 +387,7 @@
     },
     {
       "path": "js/services/session.js",
-      "sha256": "67004ad04a61546b10118b361be5aa89ba40405470798d3cee05d86f24877e1e"
+      "sha256": "c68a2ec20093b8a9649909bf9818bc03b13da12d6b9a4af692d37122a7b59ec3"
     },
     {
       "path": "js/services/teacher-assistant-service.js",
@@ -453,7 +453,7 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "c9652b7a027a6cad8eeb04ff4a444160e3adeef0f43e613acd25828654458e68"
+      "sha256": "b10fa21908881866cacda75c20474860e0b2464dae57a61877daa73296ecd3f6"
     },
     {
       "path": "assets/css/operations-workspace.css",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T07:57:10.749Z",
-  "previousManifestSha256": "83550bf35e150df1759d736c33c6c923b1e50b5740b967ee67181f369807f64f",
+  "updatedAt": "2026-11-23T11:33:49.354Z",
+  "previousManifestSha256": "7c7e7e40a398485cf192be7651f8198faf77c4bdbc20cfacc1fd4dfbabf192d0",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

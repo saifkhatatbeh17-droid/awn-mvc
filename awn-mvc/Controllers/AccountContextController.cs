@@ -76,7 +76,7 @@ public sealed class AccountContextController(SqlAccountStore accounts, IAntiforg
             });
         var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, s.Id.ToString()), new Claim(ClaimTypes.Name, s.Username), new Claim(ClaimTypes.Role, s.Role), new Claim("awn:sql-role", s.SqlRole), new Claim("awn:grant", s.GrantId.ToString()), new Claim("awn:stamp", s.Stamp) }, CookieAuthenticationDefaults.AuthenticationScheme));
         await HttpContext.SignOutAsync();
-        await HttpContext.SignInAsync(principal, new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30), AllowRefresh = false });
+        await HttpContext.SignInAsync(principal, new AuthenticationProperties { IsPersistent = false, AllowRefresh = true, IssuedUtc = DateTimeOffset.UtcNow });
         HttpContext.User = principal;
         Response.Headers["X-XSRF-TOKEN"] = antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
         return Ok(new

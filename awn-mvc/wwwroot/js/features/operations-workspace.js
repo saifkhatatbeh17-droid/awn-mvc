@@ -1,6 +1,7 @@
 import "./term-plan.js";
 import "./grading-workspace.js";
 import "./academic-setup.js";
+import "./timetable.js?v=timetable-20261101";
 import "./people-management.js";
 import "./enrollments.js";
 import "./school-links.js";
@@ -25,7 +26,7 @@ const departmentDefinitions = [
     title: "قسم تهيئة المدرسة",
     icon: "domain",
     subtitle: "تهيئة السنة الدراسية والفصول والصفوف والشعب وسعتها، وتسكين الطلاب في الشعب، وإعداد سياسات العلامات.",
-    ids: ["academic", "enrollments", "grading-policies"],
+    ids: ["academic", "timetable-setup", "enrollments", "grading-policies"],
   },
   {
     key: "admissions",
@@ -71,6 +72,7 @@ const departmentDefinitions = [
 
 const serviceDetails = {
   academic: ["calendar_month", "تهيئة السنوات الدراسية والفصول والمراحل والصفوف والشعب وسعتها والمواد الدراسية"],
+  "timetable-setup": ["schedule", "أوقات الحصص اليومية والقاعات التي يحتاجها توزيع الجدول وحضور الحصص"],
   enrollments: ["chair_alt", "تسكين الطلاب في الشعب الدراسية ونقلهم بينها ومتابعة أعداد الطلاب في كل شعبة"],
   "grading-policies": ["tune", "إعداد سياسات توزيع العلامات وأوزان التقييم للعام الدراسي وإرسالها للاعتماد"],
   admissions: ["assignment_ind", "طلبات القبول والتسجيل للطلبة الجدد ومراجعة الوثائق وقرارات القبول"],
@@ -229,6 +231,11 @@ async function show(id) {
   if (id === "finance") {
     panel("finance");
     await AwnFinance.mount($("[data-fin-host]"), { school: data.schoolId });
+    return;
+  }
+  if (id === "timetable-setup") {
+    panel("timetable-setup");
+    await AwnTimetable.render({ schoolId: data.schoolId });
     return;
   }
   if (id === "academic") {

@@ -13,7 +13,7 @@ public sealed partial class GradingService
         Teacher(a); School(a,school);
         await using var c=accounts.Connect(); await c.OpenAsync(ct);
         var scope=await Scope(c,null,a,school,BookPermission(a),ct);
-        var books=await Rows(c,null,"SELECT "+BookCols+BookJoin+" WHERE b.SchoolId=@s AND p.AssessmentMode='weighted' AND (SELECT COUNT(*) FROM assessment.GradingComponent co WHERE co.SchoolId=p.SchoolId AND co.GradingPolicyId=p.GradingPolicyId)=4 AND (SELECT COUNT(*) FROM assessment.GradingComponent co WHERE co.SchoolId=p.SchoolId AND co.GradingPolicyId=p.GradingPolicyId AND co.RegistrySlot IN('month1','month2','participation','final_exam') AND co.MaximumScore IS NOT NULL)=4 AND "+Owner+" ORDER BY b.CreatedAtUtc DESC,b.GradebookId;",ct,Ps(a,school,scope.Today));
+        var books=await Rows(c,null,"SELECT "+BookCols+BookJoin+" WHERE b.SchoolId=@s AND EXISTS(SELECT 1 FROM assessment.GradingComponent co WHERE co.SchoolId=p.SchoolId AND co.GradingPolicyId=p.GradingPolicyId) AND "+Owner+" ORDER BY b.CreatedAtUtc DESC,b.GradebookId;",ct,Ps(a,school,scope.Today));
         return new { options=await Options(a,school,ct), books };
     }
     public async Task<object> SyncSheet(AccountSession a,Guid school,Guid id,CancellationToken ct)

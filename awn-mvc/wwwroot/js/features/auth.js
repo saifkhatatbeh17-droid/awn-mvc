@@ -31,6 +31,7 @@ const messages = {
     aboutUs: "من نحن",
     copyright: "© عون — مساحة تجمع مدرستك",
     invalidCredentials: "تعذر تسجيل الدخول. تحقق من البيانات وحاول مرة أخرى.",
+    sessionExpired: "انتهت جلستك لعدم النشاط أو لانقضاء مدتها. سجّل الدخول للمتابعة.",
     serviceUnavailable: "تعذر الاتصال بخدمة الدخول. تحقق من الاتصال أو تواصل مع مسؤول النظام.",
   },
   en: {
@@ -59,6 +60,7 @@ const messages = {
     aboutUs: "About Us",
     copyright: "© Awn — Bringing your school together",
     invalidCredentials: "Sign-in failed. Check your details and try again.",
+    sessionExpired: "Your session ended after a period without activity. Sign in to continue.",
     serviceUnavailable: "The sign-in service is unavailable. Check your connection or contact the system administrator.",
   },
 };
@@ -160,3 +162,4 @@ document.querySelector("[data-language-toggle]").addEventListener("click", () =>
 });
 
 renderLanguage();
+if (new URLSearchParams(location.search).get("expired") === "1") showError("sessionExpired");

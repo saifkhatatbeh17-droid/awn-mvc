@@ -85,8 +85,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-    options.SlidingExpiration = false;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(Math.Clamp(builder.Configuration.GetValue("Session:IdleMinutes", 30), 1, 480));
+    // Idle sessions end after 30 minutes; an active user's session renews. SessionValidation caps a sign-in at 12 hours.
+    options.SlidingExpiration = true;
     options.LoginPath = "/index.html";
     options.EventsType = typeof(SessionValidation);
 });

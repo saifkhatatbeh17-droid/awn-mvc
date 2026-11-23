@@ -5446,6 +5446,52 @@ WHERE (r.Code IN(''parent'',''student'',''receptionist'',''transport_officer'','
  OR (r.Code=''principal'' AND p.Code IN(''contracts.read'',''payroll.read'',''school.manage'',''workspace.read'',''grading.policies.prepare''));
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(63,N''063_school_reference_data_and_role_drift.sql'',0x04d5c71564df56bdd12940fa35d66f5db9cb9bae7fce50ae56161a9eea540c41,''executed'');';
+ -- BEGIN 064_any_grading_policy_sheet.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+';
+ EXEC sys.sp_executesql N'
+-- guarantees (current homeroom teacher, submitted revision, roster present, every required and numeric
+-- mark entered) but no longer demands the month1/month2/participation classification.
+CREATE OR ALTER TRIGGER assessment.TR_HomeroomGradeReview_Scope
+ON assessment.HomeroomGradeReview AFTER INSERT AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1 FROM inserted r
+        JOIN assessment.Gradebook b ON b.SchoolId=r.SchoolId AND b.GradebookId=r.GradebookId
+        JOIN academic.TeachingAssignment ta ON ta.SchoolId=b.SchoolId AND ta.TeachingAssignmentId=b.TeachingAssignmentId
+        JOIN academic.HomeroomAssignment h ON h.HomeroomAssignmentId=r.HomeroomAssignmentId
+        JOIN people.EmployeeProfile e ON e.EmployeeId=h.EmployeeId
+        JOIN security.UserAccount u ON u.UserId=r.ReviewedByUserId
+        WHERE b.Status<>''submitted'' OR b.Revision<>r.SubmissionRevision OR h.Status<>''active''
+           OR h.SchoolId<>r.SchoolId OR h.ClassSectionId<>ta.ClassSectionId OR h.SchoolYearId<>ta.SchoolYearId
+           OR e.PersonId<>u.PersonId OR e.EmploymentStatus NOT IN(''active'',''on_leave'')
+           OR security.HasSchoolPermission(r.ReviewedByUserId,r.SchoolId,''homeroom.read'')=0
+    ) THROW 52821,''Approval requires the current homeroom teacher and submitted gradebook revision.'',1;
+
+    IF EXISTS (
+        SELECT 1 FROM inserted r
+        JOIN assessment.Gradebook b ON b.SchoolId=r.SchoolId AND b.GradebookId=r.GradebookId
+        WHERE NOT EXISTS (
+            SELECT 1 FROM assessment.GradebookEnrollment ro
+            WHERE ro.SchoolId=b.SchoolId AND ro.GradebookId=b.GradebookId
+        )
+        OR EXISTS (
+            SELECT 1 FROM assessment.GradebookEnrollment ro
+            JOIN assessment.GradingComponent co ON co.SchoolId=b.SchoolId AND co.GradingPolicyId=b.GradingPolicyId
+            LEFT JOIN assessment.GradeItem g ON g.SchoolId=ro.SchoolId AND g.GradebookId=ro.GradebookId
+                AND g.EnrollmentId=ro.EnrollmentId AND g.GradingComponentId=co.GradingComponentId
+            WHERE ro.SchoolId=b.SchoolId AND ro.GradebookId=b.GradebookId
+              AND (co.IsRequired=1 OR co.MaximumScore IS NOT NULL)
+              AND (g.GradeItemId IS NULL OR (co.MaximumScore IS NOT NULL AND g.Score IS NULL)
+                   OR (co.MaximumScore IS NULL AND g.DescriptiveLevel IS NULL))
+        )
+    ) THROW 52825,''Homeroom review requires every required and numeric mark to be entered.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(64,N''064_any_grading_policy_sheet.sql'',0xc036ae7680dd5308e71ac7cb4715d35c14831f760f0fc633fe5a6e956a20b854,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

@@ -108,7 +108,9 @@
   });
   if (roles.pageRole()) document.documentElement.dataset.authState='checking';
   window.AwnSession=Object.freeze({ current,set,clear,refresh,login,logout,requireRole,ready,canLeave,commitLeave,changePassword:()=>openPasswordDialog() });
-  window.addEventListener('awn:unauthorized',() => { clear(); if (roles.pageRole()) location.replace('index.html'); });
+  // Any page behind sign-in (role dashboards and the section portal) returns to sign-in with a reason.
+  const publicPage = () => ['', 'index.html', 'about.html'].includes(location.pathname.split('/').pop());
+  window.addEventListener('awn:unauthorized',() => { clear(); if (!publicPage()) location.replace('index.html?expired=1'); });
   document.addEventListener('click',(event) => {
     if (!event.target.closest('[data-logout], [data-admin-logout]')) return;
     event.preventDefault(); event.stopImmediatePropagation(); logout();

@@ -23,7 +23,8 @@
     "test:login:routes": "node tests/roles/verify-login-redirects.cjs",
     "test:clean-install": "node tests/clean-install/verify-critical-fixes.cjs",
     "test:keyset-paging": "node tests/clean-install/verify-keyset-paging.cjs",
-    "test:high-findings": "node tests/clean-install/verify-high-findings.cjs"
+    "test:high-findings": "node tests/clean-install/verify-high-findings.cjs",
+    "test:cycle-blockers": "node tests/clean-install/verify-cycle-blockers.cjs"
   },
   "devDependencies": {
     "jsdom": "30.1.2",

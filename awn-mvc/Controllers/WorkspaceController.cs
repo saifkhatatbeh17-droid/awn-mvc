@@ -15,6 +15,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
 {
     private static readonly (string Id, string Label, string Permission, string Department)[] Modules = [
         ("academic", "تهيئة السنة الدراسية والشعب", "school.manage", "setup"),
+        ("timetable-setup", "أوقات الحصص والقاعات", "school.manage", "setup"),
         ("enrollments", "تسكين الطلاب في الشعب", "enrollments.read", "setup"),
         ("grading-policies", "سياسات توزيع العلامات", "grading.policies.prepare", "setup"),
         ("admissions", "طلبات القبول الجديدة", "admissions.read", "admissions"),

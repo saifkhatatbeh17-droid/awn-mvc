@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-11-23T07:56:58.000Z",
-  "scope": "Re-baselined 2026-11-23 after migration 063 (school reference data, role permission drift) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
+  "verifiedAt": "2026-11-23T11:28:16.324Z",
+  "scope": "Re-baselined 2026-11-23 after migration 064 (teacher sheet and homeroom review accept any approved grading policy) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
   "database": "Awn",
   "counts": {
     "tables": 136,
     "columns": 1129,
     "foreignKeys": 312,
-    "migrations": 63
+    "migrations": 64
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "e12e106f50f93e8f14f31ad6f2beaceba96bbf77e5ed2873abd64d957b7ad410"
+      "sha256": "2e073f5d4f474310254012ed445546833a5ac48f0110cac554ade24b11a641e1"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -457,13 +457,17 @@
       "sha256": "04d5c71564df56bdd12940fa35d66f5db9cb9bae7fce50ae56161a9eea540c41"
     },
     {
+      "path": "database/migrations/064_any_grading_policy_sheet.sql",
+      "sha256": "c036ae7680dd5308e71ac7cb4715d35c14831f760f0fc633fe5a6e956a20b854"
+    },
+    {
       "path": "scripts/database/legacy-migration-hashes.ps1",
       "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
-  "updatedAt": "2026-11-23T07:56:58.000Z",
-  "previousManifestSha256": "b97829343147bbd156fe1f55dfd6a8d10006cef445af1086f2342fbea555d017",
+  "updatedAt": "2026-11-23T11:28:16.324Z",
+  "previousManifestSha256": "b9ce098af164fbbaada7dc081190466b216d488590d457ae8d28b833960583ca",
   "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch.",
   "liveColumnsCompared": 1129

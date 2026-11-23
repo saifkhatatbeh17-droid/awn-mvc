@@ -77,10 +77,10 @@ public sealed partial class GradingService
             throw new OperationProblem(404, "الإسناد أو السياسة المعتمدة غير متاحين أو غير متوافقين.");
         if (ensureSheet)
         {
-            var mapped = await Rows(c,t,"SELECT COUNT(*) AS n FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@p AND RegistrySlot IN('month1','month2','participation','final_exam') AND MaximumScore IS NOT NULL AND EXISTS(SELECT 1 FROM assessment.GradingPolicy p WHERE p.SchoolId=@s AND p.GradingPolicyId=@p AND p.AssessmentMode='weighted');",ct,ps);
-            var other = await Rows(c,t,"SELECT COUNT(*) AS n FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@p;",ct,ps);
-            if ((int)mapped[0]["n"]! != 4 || (int)other[0]["n"]! != 4)
-                throw new OperationProblem(409,"يلزم اعتماد سياسة فصلية تربط الشهر الأول والثاني والمشاركة والنهائي.");
+            // The sheet follows whatever components the school approved; the four classic slots are optional.
+            var components = await Rows(c,t,"SELECT COUNT(*) AS n FROM assessment.GradingComponent WHERE SchoolId=@s AND GradingPolicyId=@p;",ct,ps);
+            if ((int)components[0]["n"]! < 1)
+                throw new OperationProblem(409,"السياسة المعتمدة لا تحتوي مكونات تقييم.");
             var prior = await Rows(c,t,"SELECT TOP(1) GradebookId AS id FROM assessment.Gradebook WHERE SchoolId=@s AND TeachingAssignmentId=@ta AND GradingPolicyId=@p ORDER BY CreatedAtUtc DESC,GradebookId;",ct,ps);
             if(prior.Count>0) { await t.CommitAsync(ct); return new { id=prior[0]["id"] }; }
         }
