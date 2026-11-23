@@ -234,6 +234,21 @@ public sealed class EnrollmentService(SqlAccountStore accounts)
         await using var cmd = Command(c, t, "INSERT people.StudentEnrollment(EnrollmentId,SchoolId,StudentId,SchoolYearId,ClassSectionId,StartDate,Status) VALUES(@id,@school,@student,@year,@class,@start,'active');", ("@id", SqlDbType.UniqueIdentifier, id), ("@school", SqlDbType.UniqueIdentifier, school), ("@student", SqlDbType.UniqueIdentifier, student), ("@year", SqlDbType.UniqueIdentifier, year), ("@class", SqlDbType.UniqueIdentifier, section), ("@start", SqlDbType.Date, start.ToDateTime(TimeOnly.MinValue)));
         await cmd.ExecuteNonQueryAsync(ct);
     }
+    /// <summary>
+    /// Enrols an active student inside the caller's transaction with exactly the rules SaveAsync applies
+    /// (permission, licence, year and class checks, class and room capacity, no overlapping enrolment).
+    /// Used when an accepted admission becomes a student.
+    /// </summary>
+    internal static async Task<Guid> EnrollInTransaction(SqlConnection c, SqlTransaction t, AccountSession actor, Guid school, Guid student, Guid year, Guid section, DateOnly start, string note, CancellationToken ct)
+    {
+        var org = await Scope(c, t, actor, school, true, ct);
+        await ValidateReferences(c, t, school, student, year, section, start, null, true, ct);
+        var target = Guid.NewGuid();
+        await CapacityAndOverlap(c, t, school, student, year, section, target, start, null, true, ct);
+        await Insert(c, t, school, target, student, year, section, start, ct);
+        await Audit(c, t, actor, school, org, target, "create", new { note }, ct);
+        return target;
+    }
     public async Task<Guid> SaveAsync(AccountSession actor, Guid school, Guid? id, EnrollmentInput x, CancellationToken ct)
     {
         if (x.StudentId is null || x.YearId is null || x.ClassId is null || x.StartDate is null || !new[] { "active", "withdrawn", "completed", "cancelled" }.Contains(x.Status) || id is null && x.Status != "active" || x.Status == "active" && x.EndDate is not null || x.Status != "active" && (x.EndDate is null || string.IsNullOrWhiteSpace(x.Note)))

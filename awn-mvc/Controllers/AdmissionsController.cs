@@ -90,6 +90,10 @@ public sealed class AdmissionsController(AdmissionsService service, ILogger<Admi
     public Task<IActionResult> DecideApplication(Guid school, Guid id, ApplicationDecisionInput input, CancellationToken cancellation) =>
         Execute(a => service.DecideApplication(a, school, id, input, cancellation));
 
+    [HttpPost("applications/{id:guid}/enroll")]
+    public Task<IActionResult> EnrollApplication(Guid school, Guid id, EnrollApplicationInput input, CancellationToken cancellation) =>
+        Execute(a => service.EnrollApplication(a, school, id, input, cancellation));
+
     // 3. Visitor Log
     [HttpGet("visitors")]
     public Task<IActionResult> Visitors(

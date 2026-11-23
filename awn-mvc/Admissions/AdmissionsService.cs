@@ -35,6 +35,13 @@ public sealed record ApplicationDecisionInput(
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record EnrollApplicationInput(
+    [StringLength(50)] string? StudentNumber,
+    [Required] Guid ClassId,
+    [Required] DateOnly StartDate
+);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VisitorArrivalInput(
     [Required, StringLength(200)] string VisitorName,
     [Required, StringLength(1000)] string Purpose,
@@ -111,6 +118,15 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId));
 
+        // Class sections an accepted applicant can be enrolled into.
+        var classes = await QueryRows(
+            c, null,
+            "SELECT cl.ClassSectionId AS id, cl.Name AS name, cl.SchoolYearId AS yearId, cl.GradeLevelId AS gradeId, cl.Capacity AS capacity, " +
+            "(SELECT COUNT(*) FROM people.StudentEnrollment en WHERE en.SchoolId = cl.SchoolId AND en.ClassSectionId = cl.ClassSectionId AND en.Status = 'active') AS enrolled " +
+            "FROM academic.ClassSection cl WHERE cl.SchoolId = @s AND cl.Status = 'active' ORDER BY cl.Name;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId));
+
         var employees = await QueryRows(
             c, null,
             "SELECT emp.EmployeeId AS id, CONCAT(p.GivenName, N' ', p.FamilyName) AS name, emp.EmployeeNumber AS code " +
@@ -125,6 +141,7 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
         {
             schoolYears = years,
             gradeLevels = grades,
+            classes,
             employees
         };
     }
@@ -398,6 +415,84 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
         await t.CommitAsync(ct);
 
         return new { id = decId, applicationId = id, status = x.Decision };
+    }
+
+    /// <summary>
+    /// An accepted application becomes a student in one transaction: the student profile is created on the
+    /// applicant's own person record (no second copy of the child), the student is enrolled with the regular
+    /// enrolment rules, and the application is marked enrolled.
+    /// </summary>
+    public async Task<object> EnrollApplication(AccountSession a, Guid school, Guid id, EnrollApplicationInput x, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "admissions.manage", ct);
+        if (!await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, t, a, "profiles.students.manage", ct))
+            throw new OperationProblem(403, "تسجيل الطالب يحتاج صلاحية إدارة ملفات الطلاب.");
+
+        var app = await QueryRows(c, t,
+            "SELECT ApplicantPersonId AS person, SchoolYearId AS yearId, DesiredGradeLevelId AS gradeId, Status AS status, ApplicationNumber AS number " +
+            "FROM admissions.Application WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND ApplicationId = @id;", ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@id", SqlDbType.UniqueIdentifier, id));
+        if (app.Count == 0)
+            throw new OperationProblem(404, "طلب القبول غير موجود.");
+        if ((string)app[0]["status"]! != "accepted")
+            throw new OperationProblem(409, (string)app[0]["status"]! == "enrolled" ? "الطالب مسجل من هذا الطلب مسبقاً." : "سجّل قرار القبول قبل تسجيل الطالب.");
+        var person = (Guid)app[0]["person"]!;
+        var year = (Guid)app[0]["yearId"]!;
+
+        var section = await QueryRows(c, t,
+            "SELECT ClassSectionId FROM academic.ClassSection WHERE SchoolId = @s AND ClassSectionId = @class AND SchoolYearId = @year;", ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@class", SqlDbType.UniqueIdentifier, x.ClassId), ("@year", SqlDbType.UniqueIdentifier, year));
+        if (section.Count == 0)
+            throw new OperationProblem(400, "اختر شعبة من السنة الدراسية المطلوبة في الطلب.");
+
+        // A returning child already has a profile in this school: reuse it instead of creating a second one.
+        var existing = await QueryRows(c, t,
+            "SELECT StudentId AS id, Status AS status FROM people.StudentProfile WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND PersonId = @p;", ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@p", SqlDbType.UniqueIdentifier, person));
+        Guid student;
+        var created = existing.Count == 0;
+        if (!created)
+        {
+            if ((string)existing[0]["status"]! != "active")
+                throw new OperationProblem(409, "للطالب ملف غير نشط في المدرسة؛ فعّله من ملفات الطلاب ثم أعد المحاولة.");
+            student = (Guid)existing[0]["id"]!;
+        }
+        else
+        {
+            var number = x.StudentNumber?.Trim();
+            if (string.IsNullOrEmpty(number))
+                throw new OperationProblem(400, "أدخل رقم الطالب في المدرسة.");
+            if ((await QueryRows(c, t, "SELECT 1 FROM people.StudentProfile WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND StudentNumber = @n;", ct,
+                    ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@n", SqlDbType.NVarChar, number))).Count > 0)
+                throw new OperationProblem(409, "رقم الطالب مستخدم في هذه المدرسة.");
+            student = Guid.NewGuid();
+            await ExecCommand(c, t,
+                "INSERT people.StudentProfile (StudentId, PersonId, SchoolId, StudentNumber, Status) VALUES (@id, @p, @s, @n, 'active');", ct,
+                ("@id", SqlDbType.UniqueIdentifier, student), ("@p", SqlDbType.UniqueIdentifier, person),
+                ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@n", SqlDbType.NVarChar, number));
+            await Audit(c, t, a, schoolId, scope.Org, "people.students.create", "people.StudentProfile", student, new { fromApplication = id }, ct);
+        }
+
+        Guid enrollment;
+        try
+        {
+            enrollment = await awn_mvc.Enrollments.EnrollmentService.EnrollInTransaction(c, t, a, schoolId, student, year, x.ClassId, x.StartDate,
+                "تسجيل من طلب القبول " + (string)app[0]["number"]!, ct);
+        }
+        catch (awn_mvc.Enrollments.EnrollmentProblem problem)
+        {
+            throw new OperationProblem(problem.Status, problem.Message);
+        }
+
+        await ExecCommand(c, t, "UPDATE admissions.Application SET Status = 'enrolled' WHERE SchoolId = @s AND ApplicationId = @id;", ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@id", SqlDbType.UniqueIdentifier, id));
+        await Audit(c, t, a, schoolId, scope.Org, "admissions.application.enrolled", "admissions.Application", id, new { student, enrollment, createdProfile = created }, ct);
+        await t.CommitAsync(ct);
+        return new { applicationId = id, studentId = student, enrollmentId = enrollment, createdProfile = created, status = "enrolled" };
     }
 
     // =========================================================================

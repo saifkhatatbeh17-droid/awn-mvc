@@ -341,6 +341,11 @@
         const decisions = d.decisions || [];
         const canManage = role === "admin";
         const canDecide = canManage && !["enrolled", "withdrawn"].includes(app.status);
+        // Accepted applicants are enrolled from here: same child record, no second data entry.
+        const canEnroll = canManage && app.status === "accepted";
+        const classes = (options.classes || []).filter((c) => c.yearId === app.schoolYearId);
+        const sortedClasses = [...classes.filter((c) => c.gradeId === app.desiredGradeLevelId), ...classes.filter((c) => c.gradeId !== app.desiredGradeLevelId)];
+        const today = new Date().toISOString().slice(0, 10);
 
         detailsHost.innerHTML = `
           <div class="adm-card adm-details-card">
@@ -387,6 +392,37 @@
               </div>
             ` : ""}
 
+            ${canEnroll ? `
+              <div class="adm-decision-box" data-enroll-box>
+                <h4>تسجيل الطالب في المدرسة</h4>
+                <p class="adm-subtitle">يُنشأ ملف الطالب من بيانات هذا الطلب نفسها، ويُسكَّن في الشعبة المختارة، ويصبح الطلب «مسجل نهائياً».</p>
+                <form class="adm-form" data-form-enroll>
+                  <div class="adm-decision-form-grid">
+                    <div class="adm-field">
+                      <label for="enroll-number">رقم الطالب في المدرسة <span aria-hidden="true">*</span></label>
+                      <input id="enroll-number" name="studentNumber" required maxlength="50" class="adm-control" dir="ltr" placeholder="S-1003">
+                    </div>
+                    <div class="adm-field">
+                      <label for="enroll-class">الشعبة <span aria-hidden="true">*</span></label>
+                      <select id="enroll-class" name="classId" required class="adm-control">
+                        <option value="">اختر الشعبة</option>
+                        ${sortedClasses.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.gradeId === app.desiredGradeLevelId ? "" : " (صف آخر)"} · ${esc(c.enrolled)}${c.capacity ? " / " + esc(c.capacity) : ""} طالب</option>`).join("")}
+                      </select>
+                    </div>
+                    <div class="adm-field">
+                      <label for="enroll-start">تاريخ بدء الدراسة <span aria-hidden="true">*</span></label>
+                      <input id="enroll-start" type="date" name="startDate" required value="${today}" class="adm-control">
+                    </div>
+                  </div>
+                  ${classes.length ? "" : '<p class="adm-msg" data-kind="error">لا توجد شعب نشطة في السنة الدراسية المطلوبة. أنشئ شعبة من تهيئة السنة الدراسية أولاً.</p>'}
+                  <div class="adm-btn-group">
+                    <button type="submit" class="awn-btn awn-btn--primary" data-enroll-submit ${classes.length ? "" : "disabled"}>تسجيل الطالب وتسكينه</button>
+                  </div>
+                  <p data-enroll-status role="status" class="adm-msg"></p>
+                </form>
+              </div>
+            ` : ""}
+
             <h4>سجل القرارات والإجراءات التاريخية</h4>
             ${decisions.length === 0 ? `
               <p class="adm-subtitle">لم يتم تسجيل أي قرار رسمي على هذا الطلب بعد.</p>
@@ -409,6 +445,38 @@
         detailsHost.querySelector("[data-action-close-details]").addEventListener("click", () => {
           detailsHost.innerHTML = "";
         });
+
+        const enrollForm = detailsHost.querySelector("[data-form-enroll]");
+        if (enrollForm) {
+          enrollForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const statusMsg = enrollForm.querySelector("[data-enroll-status]");
+            const submitBtn = enrollForm.querySelector("[data-enroll-submit]");
+            submitBtn.disabled = true;
+            submitBtn.setAttribute("aria-busy", "true");
+            statusMsg.textContent = "جارٍ تسجيل الطالب…";
+            statusMsg.dataset.kind = "loading";
+            const fd = new FormData(enrollForm);
+            try {
+              const result = await AwnHttp.data(`${base}/applications/${id}/enroll`, {
+                method: "POST",
+                body: JSON.stringify({ studentNumber: fd.get("studentNumber")?.trim() || null, classId: fd.get("classId"), startDate: fd.get("startDate") })
+              });
+              if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(enrollForm);
+              statusMsg.textContent = result?.createdProfile === false
+                ? "سُجّل الطالب على ملفه الموجود في المدرسة وسُكّن في الشعبة."
+                : "أُنشئ ملف الطالب وسُكّن في الشعبة. الطلب الآن «مسجل نهائياً».";
+              statusMsg.dataset.kind = "success";
+              showFeedback(host, statusMsg.textContent, "success");
+              setTimeout(async () => { await loadData(); await loadAppDetails(id); }, 900);
+            } catch (err) {
+              statusMsg.textContent = "تعذر تسجيل الطالب: " + err.message;
+              statusMsg.dataset.kind = "error";
+              submitBtn.disabled = false;
+              submitBtn.removeAttribute("aria-busy");
+            }
+          });
+        }
 
         const decForm = detailsHost.querySelector("[data-form-decision]");
         if (decForm) {

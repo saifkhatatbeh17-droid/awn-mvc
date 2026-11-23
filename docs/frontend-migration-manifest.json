@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Cycle blockers: timetable setup service, any-policy grade sheet and homeroom view, session expiry redirect",
+  "scope": "Admissions: enroll an accepted applicant from the application file",
   "pages": [
     {
       "source": "index.html",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T11:33:49.354Z",
-  "previousManifestSha256": "7c7e7e40a398485cf192be7651f8198faf77c4bdbc20cfacc1fd4dfbabf192d0",
+  "updatedAt": "2026-11-23T16:37:01.203Z",
+  "previousManifestSha256": "1eb3dd7b69ff82229fc661525874c8c80ea5e45896fe92eef52c1113138b4f06",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
