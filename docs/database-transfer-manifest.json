@@ -1,17 +1,17 @@
 {
-  "verifiedAt": "2026-11-17T18:51:21.931Z",
-  "scope": "Re-baselined 2026-11-17 after migrations 055-056 (principal Zoom meetings) were applied to localhost/Awn and verified with verify-live-release.ps1. Legacy line-ending check shared by migrate.ps1 and release verification.",
+  "verifiedAt": "2026-11-23T07:03:04.083Z",
+  "scope": "Re-baselined 2026-11-23 after migrations 060-062 (critical access controls, awn_backend least privilege, keyset paging indexes) were applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
   "database": "Awn",
   "counts": {
-    "tables": 134,
-    "columns": 1116,
-    "foreignKeys": 308,
-    "migrations": 56
+    "tables": 136,
+    "columns": 1129,
+    "foreignKeys": 312,
+    "migrations": 62
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
   "invalidChecks": 0,
-  "liveColumnsCompared": 1116,
+  "liveColumnsCompared": 1129,
   "files": [
     {
       "path": "database/README-AR.md",
@@ -151,7 +151,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "7346b3f4cdf6b2dcc068157c02e4130f0a6af8857a0ef82311d563510778defc"
+      "sha256": "4a159df8815bb3c143749602a4624e268e27dd6929dd2dbe743d28ff713eae0b"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -442,12 +442,24 @@
       "sha256": "968758e4bcd20b5070a593b7f919314d75e8d617563abe2d81d87a8bb2e6e8c9"
     },
     {
+      "path": "database/migrations/060_critical_access_controls.sql",
+      "sha256": "5025c795d8ce6c6bf29e1ed59326faafdeb4999db568e47486485222e3ff3865"
+    },
+    {
+      "path": "database/migrations/061_backend_least_privilege.sql",
+      "sha256": "0131c9ef029bd453d643c7232c018ec967be7640fdc00f9f6340db4d2066214d"
+    },
+    {
+      "path": "database/migrations/062_keyset_paging_indexes.sql",
+      "sha256": "370d9f70e8dad08e02921fb683bf8a5e533dccb32af2595fb8215a63319d28af"
+    },
+    {
       "path": "scripts/database/legacy-migration-hashes.ps1",
       "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
-  "updatedAt": "2026-11-20T16:54:30.868Z",
-  "previousManifestSha256": "c10413d3ec326c1a7a1352a1ef182382374b1a78d9f87a0d07e2f72bbb8bd8dd",
+  "updatedAt": "2026-11-23T07:03:04.083Z",
+  "previousManifestSha256": "62765c78e64baf708e9a2056f60a2d4acf005e86a642be4583aa0ca626dace40",
   "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram"
 }
