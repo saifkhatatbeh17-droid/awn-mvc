@@ -2,7 +2,7 @@ window.AwnCommunication = (() => {
   let view, active=null, channel='all', query='';
   const safe = value=>AwnUtils.escapeHtml(String(value ?? ''));
   const contact = id=>AwnMessages.contacts.find(item=>item.id===id);
-  const time = value=>new Intl.DateTimeFormat('ar-JO',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Amman'}).format(new Date(value));
+  const time = value=>AwnUtils.dateTime(value);
   function notice(text,error=false) { const node=view.querySelector('#com-status'); node.textContent=text; node.dataset.error=String(error); }
   function list() {
     const threads=AwnMessages.read().threads;

@@ -529,7 +529,10 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
             throw new OperationProblem(404, "الإيصال غير متاح.");
         var row = rows[0];
         var account = await Account(c, t, a, school, (Guid)row["accountId"]!, scope.Today, ct);
+        var zone = (string)(await Rows(c, t, "SELECT TimeZoneId AS zone FROM core.School WHERE SchoolId=@s;", ct, ("@s", SqlDbType.UniqueIdentifier, school)))[0]["zone"]!;
         await t.CommitAsync(ct);
+        // The printed receipt states the school's local time, not UTC.
+        row["issuedAtLocal"] = SchoolLocal((DateTime)row["issuedAt"]!, zone).ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         string? verificationPath = null;
         if (row["token"] is string encrypted)
         {
@@ -714,12 +717,12 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
             return new { valid = false, status = "invalid" };
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
-        var rows = await Rows(c, null, "SELECT r.Serial AS serial,r.IssuedAtUtc AS issuedAt,r.VoidedAtUtc AS voidedAt,p.Amount AS amount,p.CurrencyCode AS currency,p.Status AS paymentStatus,sc.Name AS schoolName FROM finance.Receipt r JOIN finance.Payment p ON p.SchoolId=r.SchoolId AND p.PaymentId=r.PaymentId JOIN core.School sc ON sc.SchoolId=r.SchoolId WHERE r.ReceiptId=@id AND r.VerificationTokenHash=@hash;", ct, ("@id", SqlDbType.UniqueIdentifier, id), ("@hash", SqlDbType.Binary, SHA256.HashData(Encoding.UTF8.GetBytes(token.ToUpperInvariant()))));
+        var rows = await Rows(c, null, "SELECT r.Serial AS serial,r.IssuedAtUtc AS issuedAt,r.VoidedAtUtc AS voidedAt,p.Amount AS amount,p.CurrencyCode AS currency,p.Status AS paymentStatus,sc.Name AS schoolName,sc.TimeZoneId AS zone FROM finance.Receipt r JOIN finance.Payment p ON p.SchoolId=r.SchoolId AND p.PaymentId=r.PaymentId JOIN core.School sc ON sc.SchoolId=r.SchoolId WHERE r.ReceiptId=@id AND r.VerificationTokenHash=@hash;", ct, ("@id", SqlDbType.UniqueIdentifier, id), ("@hash", SqlDbType.Binary, SHA256.HashData(Encoding.UTF8.GetBytes(token.ToUpperInvariant()))));
         if (rows.Count != 1)
             return new { valid = false, status = "invalid" };
         var r = rows[0];
         var payment = (string)r["paymentStatus"]!;
         var state = r["voidedAt"] is not null ? "voided" : payment is "reversed" or "refunded" ? "refunded" : payment == "partially_refunded" ? "partially_refunded" : "valid";
-        return new { valid = state == "valid", status = state, serial = r["serial"], schoolName = r["schoolName"], amount = r["amount"], currency = r["currency"], issuedAt = r["issuedAt"] };
+        return new { valid = state == "valid", status = state, serial = r["serial"], schoolName = r["schoolName"], amount = r["amount"], currency = r["currency"], issuedAt = r["issuedAt"], issuedDate = SchoolLocal((DateTime)r["issuedAt"]!, (string)r["zone"]!).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
     }
 }

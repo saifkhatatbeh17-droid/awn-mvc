@@ -65,14 +65,15 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
             var schools = new List<object>();
             if (a.Role == "admin")
             {
-                await using var cmd = Command(c, null, "SELECT SchoolId,Name,Status FROM core.School WHERE (@global=1 OR OrganizationId=@o) AND (@school IS NULL OR SchoolId=@school) ORDER BY Name,SchoolId;", ("@o", SqlDbType.UniqueIdentifier, a.OrganizationId), ("@school", SqlDbType.UniqueIdentifier, a.SchoolId), ("@global", SqlDbType.Bit, a.OrganizationId is null && a.SchoolId is null));
+                await using var cmd = Command(c, null, "SELECT SchoolId,Name,Status,TimeZoneId FROM core.School WHERE (@global=1 OR OrganizationId=@o) AND (@school IS NULL OR SchoolId=@school) ORDER BY Name,SchoolId;", ("@o", SqlDbType.UniqueIdentifier, a.OrganizationId), ("@school", SqlDbType.UniqueIdentifier, a.SchoolId), ("@global", SqlDbType.Bit, a.OrganizationId is null && a.SchoolId is null));
                 await using var r = await cmd.ExecuteReaderAsync(cancellation);
                 while (await r.ReadAsync(cancellation))
                     schools.Add(new
                     {
                         id = r.GetGuid(0),
                         name = r.GetString(1),
-                        status = r.GetString(2)
+                        status = r.GetString(2),
+                        timeZoneId = r.GetString(3)
                     });
             }
             return Ok(new

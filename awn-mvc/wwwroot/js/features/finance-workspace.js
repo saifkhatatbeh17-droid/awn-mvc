@@ -148,7 +148,7 @@
       ["التاريخ", "المبلغ الأصلي", "المرتجع", "الوسيلة", "الإيصال", ...(d.canManage ? ["طلب إرجاع"] : [])],
       d.payments.map(
         (r) =>
-          `<tr><td>${esc(r.settledAt.replace("T", " ").slice(0, 16))} UTC</td><td>${money(r.amount, c)}</td><td>${money(r.refunded, c)}</td><td>${r.method === "manual_cash" ? "نقدي" : "تحويل بنكي مسجل"}</td><td>${r.receiptId ? `<a class="sql-link" target="_blank" rel="noopener" href="/finance/receipts/${esc(s.school)}/${esc(r.receiptId)}">${esc(r.serial)}</a>` : "—"}</td>${d.canManage ? `<td class="fin-no-print">${button(`data-fin-request="refund" data-payment="${esc(r.id)}" data-charge="${esc(install(r.installmentId)?.chargeId)}"`, "طلب إرجاع", r.refunded >= r.amount)}</td>` : ""}</tr>`,
+          `<tr><td>${esc(AwnUtils.dateTime(r.settledAt))}</td><td>${money(r.amount, c)}</td><td>${money(r.refunded, c)}</td><td>${r.method === "manual_cash" ? "نقدي" : "تحويل بنكي مسجل"}</td><td>${r.receiptId ? `<a class="sql-link" target="_blank" rel="noopener" href="/finance/receipts/${esc(s.school)}/${esc(r.receiptId)}">${esc(r.serial)}</a>` : "—"}</td>${d.canManage ? `<td class="fin-no-print">${button(`data-fin-request="refund" data-payment="${esc(r.id)}" data-charge="${esc(install(r.installmentId)?.chargeId)}"`, "طلب إرجاع", r.refunded >= r.amount)}</td>` : ""}</tr>`,
       ),
       "دفعات الحساب وإيصالاتها",
     )}
@@ -169,7 +169,7 @@
             ["التاريخ", "المبلغ", "السبب"],
             d.refunds.map(
               (r) =>
-                `<tr><td>${esc(r.createdAt.replace("T", " ").slice(0, 16))} UTC</td><td>${money(r.amount, c)}</td><td>${esc(r.reason)}</td></tr>`,
+                `<tr><td>${esc(AwnUtils.dateTime(r.createdAt))}</td><td>${money(r.amount, c)}</td><td>${esc(r.reason)}</td></tr>`,
             ),
             "سجل الإرجاع",
           )}</section>`
@@ -194,7 +194,7 @@
             <div><span>مبلغ الطلب</span><strong>${money(r.amount, r.currency)}</strong></div></div>
         </header>
         <dl class="fin-review-meta"><div><dt>مقدّم الطلب</dt><dd><bdi>${esc(r.requester || "قسم المالية")}</bdi></dd></div>
-          ${date && !Number.isNaN(date.valueOf()) ? `<div><dt>تاريخ الطلب</dt><dd><time datetime="${date.toISOString()}">${esc(date.toLocaleDateString("ar-JO", {dateStyle:"medium"}))}</time></dd></div>` : ""}</dl>
+          ${date && !Number.isNaN(date.valueOf()) ? `<div><dt>تاريخ الطلب</dt><dd><time datetime="${date.toISOString()}">${esc(AwnUtils.formatDate(date))}</time></dd></div>` : ""}</dl>
         <div class="fin-review-reason"><strong>سبب الطلب</strong><p>${esc(r.reason)}</p></div>
         ${r.decisionNote ? `<div class="fin-review-note"><strong>ملاحظة القرار</strong><p>${esc(r.decisionNote)}</p></div>` : ""}
         <div class="fin-review-links">${button(`data-fin-account="${esc(r.accountId)}"`, "عرض كشف الطالب")}</div>
@@ -231,7 +231,7 @@ ${field("نسبة الخصم %", "discountPercent", "number", `required min="0.0
         : "<p>لا توجد بنود رسوم فعالة. عرّفها أولًا من تبويب بنود الرسوم.</p>"
     }</fieldset>
 <div class="sql-actions"><button type="submit" class="awn-btn awn-btn--primary">حفظ السياسة</button></div></fieldset></form>
-${d.policy ? `<p><small>آخر تحديث: <bdi dir="ltr">${esc(String(d.policy.updatedAt || "").replace("T", " ").slice(0, 16))} UTC</bdi></small></p>` : ""}</section>`;
+${d.policy ? `<p><small>آخر تحديث: <bdi>${esc(AwnUtils.dateTime(d.policy.updatedAt))}</bdi></small></p>` : ""}</section>`;
     const years = (d.years || []).map((y) => `<option value="${esc(y.id)}" ${y.id === d.yearId ? "selected" : ""}>${esc(y.name)}</option>`).join("");
     const rows = (d.suggestions || []).map(
       (r) => `<tr><td><input type="checkbox" name="chargeIds" value="${esc(r.chargeId)}" checked aria-label="اختيار ${esc(r.studentName)} · ${esc(r.feeName)}"></td><td>${esc(r.studentName)}<br><small dir="ltr">${esc(r.studentNumber)}</small></td><td>${esc(r.childOrder)} من ${esc(r.familySize)}${r.dateOfBirth ? "" : ' <small class="fin-warning">تاريخ الميلاد غير مسجل</small>'}</td><td>${esc(r.feeName)}</td><td>${money(r.gross, r.currency)}</td><td>${money(r.balance, r.currency)}</td><td>${money(r.suggestedAmount, r.currency)}${r.capped ? '<br><small>محدود بالرصيد المتبقي</small>' : ""}</td></tr>`,

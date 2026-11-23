@@ -12,9 +12,10 @@ public sealed record Account(Guid Id, string Username, string Name, string Hash,
     string Status, int FailedCount, DateTime? LockedUntil, bool MustChangePassword = false);
 
 public sealed record AccountSession(Guid Id, string Username, string Name, string Role, string SqlRole,
-    Guid GrantId, Guid? OrganizationId, Guid? SchoolId, string? Organization, string? School, string Stamp, bool MustChangePassword = false)
+    Guid GrantId, Guid? OrganizationId, Guid? SchoolId, string? Organization, string? School, string Stamp, bool MustChangePassword = false,
+    string? TimeZone = null)
 {
-    public object PublicUser => new { Id, Username, Name, Role, Organization, School, OrganizationId, SchoolId, IsActive = true, MustChangePassword };
+    public object PublicUser => new { Id, Username, Name, Role, Organization, School, OrganizationId, SchoolId, TimeZone, IsActive = true, MustChangePassword };
 }
 
 public sealed record PasswordChangeRequest(

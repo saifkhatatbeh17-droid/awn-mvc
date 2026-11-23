@@ -254,6 +254,17 @@
   border: 1px solid var(--color-success);
 }
 
+.payroll-msg[data-kind="warning"] {
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  border: 1px solid var(--color-warning);
+}
+
+.payroll-msg[data-kind="warning"] ul {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+
 .payroll-msg[data-kind="error"] {
   background: var(--color-danger-soft);
   color: var(--color-danger);

@@ -192,7 +192,7 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
                 }
                 catch (SqlException e) when (e.Number == 52410) { continue; }
             }
-            return session;
+            return session with { TimeZone = candidate.Zone };
         }
         return null;
     }

@@ -41,7 +41,7 @@ public sealed partial class LearningService(SqlAccountStore accounts)
             var row = Row(r);
             foreach (var k in row.Keys.ToArray())
             if (row[k] is DateTime d)
-                row[k] = DateTime.SpecifyKind(d, k=="dueAtLocal"?DateTimeKind.Unspecified:DateTimeKind.Utc);
+                row[k] = k=="dueAtLocal" ? d.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) : DateTime.SpecifyKind(d, DateTimeKind.Utc);
             list.Add(row);
         }
         return list;

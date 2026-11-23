@@ -4,7 +4,7 @@
   const icons={people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',check:'m9 12 2 2 4-4M20 13c0 5-8 9-8 9S4 18 4 13V5l8-3 8 3v8',clock:'M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',book:'M12 7v14M3 3h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v17h-5a4 4 0 0 0-4 1 4 4 0 0 0-4-1H3V3',search:'m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',arrow:'m9 5 7 7-7 7M16 12H3',refresh:'M20 7v5h-5M4 17v-5h5M6 5a8 8 0 0 1 14 7M18 19a8 8 0 0 1-14-7',plus:'M12 5v14M5 12h14'};
   const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n].split(/(?=M|m)/).filter(Boolean).map(d=>`<path d="${d}"/>`).join('')}</svg>`;
   const labels={present:'حاضر',absent:'غائب',late:'متأخر',excused:'غياب بعذر',left_early:'انصراف مبكر'};
-  const fmt=v=>v?new Date(v).toLocaleDateString('ar-JO'): '—';
+  const fmt=v=>AwnUtils.formatDate(v);
   async function mount(host,{role}) {
     let options,selected='',data,student='',tab='attendance',offset=0,query='',classGrades=false,busy=false,epoch=0,range={from:'',to:''};
     const get=p=>AwnHttp.data('/api/homeroom'+p);

@@ -11,6 +11,9 @@ public sealed class OperationProblem(int status, string message) : Exception(mes
 }
 public static class SchoolOperation
 {
+    /// <summary>A stored UTC timestamp as the school's wall-clock time, for printed documents.</summary>
+    public static DateTime SchoolLocal(DateTime utc, string zone) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(zone));
     public static SqlCommand Command(SqlConnection c, SqlTransaction? t, string sql, params (string, SqlDbType, object?)[] parameters)
     {
         var cmd = new SqlCommand(sql, c, t);

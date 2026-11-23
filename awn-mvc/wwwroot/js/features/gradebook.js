@@ -4,7 +4,7 @@ window.AwnGradebook = (() => {
   const esc = value => AwnUtils.escapeHtml(String(value ?? '')).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const unwrap = response => { if (!response.success) throw new Error(response.message); return response.data; };
   const role = () => AwnSession.current()?.role;
-  const stamp = value => value ? new Date(value).toLocaleString('ar-JO', { timeZone: 'Asia/Amman' }) : '—';
+  const stamp = value => AwnUtils.dateTime(value);
   let root, selected = '', child = '', previewDocument=null, stageFilter='', gradeFilter='', programFilter='', data = { sheets: [], children: [] }, dirty = false;
   function announce(text, error = false) {
     const node = root?.querySelector('[data-grade-status]'); if (!node) return;

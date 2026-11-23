@@ -24,7 +24,7 @@
       `<label>${label}<input name="${name}" type="${type}" ${attrs}></label>`,
     opts = (rows) => rows.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("");
   const examIcon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${({book:'M5 3h14v18H5zM8 7h8M8 11h8M8 15h5',calendar:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2',clock:'M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'})[name]}"/></svg>`;
-  const date = (v) => (v ? new Date(v).toLocaleString("ar-JO") : "—"),
+  const date = (v) => AwnUtils.dateTime(v),
     inputDate = (v) => {
       const d = v ? new Date(v) : new Date();
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);

@@ -309,13 +309,13 @@
                                                 <td>${esc(r.dropoffStop || "—")}</td>
                                                 <td>
                                                     ${r.boardedAt
-                                                        ? `<span class="tp-badge tp-badge-success">${esc(new Date(r.boardedAt).toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" }))}</span>`
+                                                        ? `<span class="tp-badge tp-badge-success">${esc(AwnUtils.dateTime(r.boardedAt, { hour: "2-digit", minute: "2-digit" }))}</span>`
                                                         : '<span class="tp-badge tp-badge-neutral">لم يصعد بعد</span>'
                                                     }
                                                 </td>
                                                 <td>
                                                     ${r.alightedAt
-                                                        ? `<span class="tp-badge tp-badge-neutral">${esc(new Date(r.alightedAt).toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" }))}</span>`
+                                                        ? `<span class="tp-badge tp-badge-neutral">${esc(AwnUtils.dateTime(r.alightedAt, { hour: "2-digit", minute: "2-digit" }))}</span>`
                                                         : (r.boardedAt
                                                             ? '<span class="tp-badge tp-badge-info">على متن الحافلة</span>'
                                                             : '—')

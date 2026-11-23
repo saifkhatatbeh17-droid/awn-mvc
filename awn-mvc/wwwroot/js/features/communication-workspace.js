@@ -1,8 +1,8 @@
 /* Communication, Circulars, Appointments & Messaging Workspace - Awn MVC */
 (() => {
   const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
-  const dateStr = (v) => v ? new Date(v).toLocaleDateString("ar-JO", { year: "numeric", month: "short", day: "numeric" }) : "—";
-  const dateTimeStr = (v) => v ? new Date(v).toLocaleDateString("ar-JO", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const dateStr = (v) => AwnUtils.formatDate(v, { year: "numeric", month: "short", day: "numeric" });
+  const dateTimeStr = (v) => AwnUtils.dateTime(v, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const statusLabels = {
     draft: "مسودة",
@@ -69,8 +69,7 @@
     const principal = role === "principal";
     const icon = name => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
     const eventLabels = {notice:"تعميم عام", parent_meeting:"اجتماع أولياء الأمور", meeting:"اجتماع مدرسي", initiative:"مبادرة / فعالية"};
-    const stamp = value => new Date(/Z$|[+-]\d\d:\d\d$/i.test(value) ? value : value + "Z")
-      .toLocaleString("ar-JO", {dateStyle:"medium", timeStyle:"short"});
+    const stamp = value => AwnUtils.dateTime(value);
     const pageSize = principal ? 12 : 50;
     host.innerHTML = `
       <div class="comm-workspace">

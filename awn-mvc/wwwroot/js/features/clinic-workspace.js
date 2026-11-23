@@ -135,7 +135,7 @@
                 <tbody>
                   ${encounters.map((e) => `
                     <tr>
-                      <td><span class="cl-ltr-code">${esc(new Date(e.occurredAt).toLocaleString("ar-SA", { dateStyle: "short", timeStyle: "short" }))}</span></td>
+                      <td><span class="cl-ltr-code">${esc(AwnUtils.dateTime(e.occurredAt, { dateStyle: "short", timeStyle: "short" }))}</span></td>
                       <td><span class="cl-ltr-code">${esc(e.studentNumber || "—")}</span></td>
                       <td><strong>${esc(e.studentName)}</strong></td>
                       <td>${esc(e.symptoms || "—")}</td>
@@ -321,7 +321,7 @@
                       <td>${p.chronicConditions ? `<span class="cl-badge cl-badge-danger">${esc(p.chronicConditions)}</span>` : '<span class="cl-none-tag">غير موثّق</span>'}</td>
                       <td>${esc(p.emergencyPlan || "—")}</td>
                       <td><strong><span class="cl-ltr-code">${esc(p.emergencyContact)}</span></strong></td>
-                      <td><span class="cl-ltr-code">${esc(new Date(p.updatedAt).toLocaleDateString("ar-SA"))}</span></td>
+                      <td><span class="cl-ltr-code">${esc(AwnUtils.formatDate(p.updatedAt))}</span></td>
                     </tr>
                   `).join("")}
                 </tbody>

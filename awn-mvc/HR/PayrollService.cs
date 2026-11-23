@@ -375,6 +375,31 @@ public sealed class PayrollService(SqlAccountStore accounts)
         return new { id = componentId, code = x.Code };
     }
 
+    // Active staff for picking a contract holder and setting salary items, with what each still lacks for payroll.
+    public async Task<object> GetPayrollEmployees(AccountSession a, Guid school, CancellationToken ct)
+    {
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        var scope = await Scope(c, null, a, schoolId, "contracts.read", ct);
+
+        var rows = await QueryRows(
+            c, null,
+            "SELECT emp.EmployeeId AS id, emp.EmployeeNumber AS employeeNumber, CONCAT(p.GivenName, N' ', p.FamilyName) AS name, " +
+            "CAST(CASE WHEN EXISTS (SELECT 1 FROM hr.EmploymentContract ec WHERE ec.SchoolId = emp.SchoolId AND ec.EmployeeId = emp.EmployeeId " +
+            "AND ec.Status = 'active' AND ec.StartDate <= @today AND (ec.EndDate IS NULL OR ec.EndDate >= @today)) THEN 1 ELSE 0 END AS bit) AS hasContract, " +
+            "(SELECT COUNT(*) FROM hr.EmployeeSalaryComponent esc WHERE esc.SchoolId = emp.SchoolId AND esc.EmployeeId = emp.EmployeeId " +
+            "AND esc.EffectiveFrom <= @today AND (esc.EffectiveTo IS NULL OR esc.EffectiveTo >= @today)) AS currentItems " +
+            "FROM people.EmployeeProfile emp JOIN people.Person p ON p.PersonId = emp.PersonId " +
+            "WHERE emp.SchoolId = @s AND emp.EmploymentStatus = 'active' " +
+            "ORDER BY p.FamilyName, p.GivenName;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)));
+
+        return new { records = rows, today = scope.Today };
+    }
+
     public async Task<object> GetEmployeeSalaryComponents(AccountSession a, Guid school, Guid employeeId, CancellationToken ct)
     {
         var schoolId = School(a, school);
@@ -552,6 +577,24 @@ public sealed class PayrollService(SqlAccountStore accounts)
         return new { records, total, offset, limit };
     }
 
+    // Active employees a run for this period leaves out: no salary item is in force during the period.
+    // hasContract tells the preparer whether the contract or only its salary items are missing.
+    private static Task<List<Dictionary<string, object?>>> UnpaidEmployees(SqlConnection c, SqlTransaction? t, Guid schoolId, object periodStart, object periodEnd, CancellationToken ct) =>
+        QueryRows(
+            c, t,
+            "SELECT emp.EmployeeId AS employeeId, emp.EmployeeNumber AS employeeNumber, CONCAT(p.GivenName, N' ', p.FamilyName) AS employeeName, " +
+            "CAST(CASE WHEN EXISTS (SELECT 1 FROM hr.EmploymentContract ec WHERE ec.SchoolId = emp.SchoolId AND ec.EmployeeId = emp.EmployeeId " +
+            "AND ec.Status = 'active' AND ec.StartDate <= @pEnd AND (ec.EndDate IS NULL OR ec.EndDate >= @pStart)) THEN 1 ELSE 0 END AS bit) AS hasContract " +
+            "FROM people.EmployeeProfile emp JOIN people.Person p ON p.PersonId = emp.PersonId " +
+            "WHERE emp.SchoolId = @s AND emp.EmploymentStatus = 'active' " +
+            "AND NOT EXISTS (SELECT 1 FROM hr.EmployeeSalaryComponent esc WHERE esc.SchoolId = emp.SchoolId AND esc.EmployeeId = emp.EmployeeId " +
+            "AND esc.EffectiveFrom <= @pEnd AND (esc.EffectiveTo IS NULL OR esc.EffectiveTo >= @pStart)) " +
+            "ORDER BY p.FamilyName, p.GivenName;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@pStart", SqlDbType.Date, periodStart),
+            ("@pEnd", SqlDbType.Date, periodEnd));
+
     public async Task<object> GetPayrollRun(AccountSession a, Guid school, Guid runId, CancellationToken ct)
     {
         var schoolId = School(a, school);
@@ -591,10 +634,16 @@ public sealed class PayrollService(SqlAccountStore accounts)
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
             ("@id", SqlDbType.UniqueIdentifier, runId));
 
+        // While the run can still be recalculated, show who it would leave out.
+        var excluded = runRows[0]["status"] is "draft" or "calculated"
+            ? await UnpaidEmployees(c, null, schoolId, runRows[0]["periodStart"]!, runRows[0]["periodEnd"]!, ct)
+            : new List<Dictionary<string, object?>>();
+
         return new
         {
             run = runRows[0],
-            lines = lineRows
+            lines = lineRows,
+            excluded
         };
     }
 
@@ -768,6 +817,17 @@ public sealed class PayrollService(SqlAccountStore accounts)
             insertedLinesCount++;
         }
 
+        // A run that pays no one is not a payroll: say who is missing salary items instead of saving it.
+        var excluded = await UnpaidEmployees(c, t, schoolId, periodStart, periodEnd, ct);
+        if (insertedLinesCount == 0)
+        {
+            if (excluded.Count == 0)
+                throw new OperationProblem(409, "لا يوجد موظفون نشطون في المدرسة لاحتساب رواتبهم.");
+            var names = string.Join("، ", excluded.Take(5).Select(e => (string)e["employeeName"]!));
+            var more = excluded.Count > 5 ? $" و{excluded.Count - 5} آخرين" : "";
+            throw new OperationProblem(409, $"لا يوجد موظف له بنود راتب سارية طوال فترة المسير. أضف العقد وبنود الراتب من «عقود الموظفين والبدلات» لـ: {names}{more}.");
+        }
+
         // Update run status to calculated
         await ExecCommand(
             c, t,
@@ -777,10 +837,10 @@ public sealed class PayrollService(SqlAccountStore accounts)
             ("@id", SqlDbType.UniqueIdentifier, runId),
             ("@actor", SqlDbType.UniqueIdentifier, a.Id));
 
-        await Audit(c, t, a, schoolId, scope.Org, "payroll.calculated", "hr.PayrollRun", runId, new { linesCount = insertedLinesCount }, ct);
+        await Audit(c, t, a, schoolId, scope.Org, "payroll.calculated", "hr.PayrollRun", runId, new { linesCount = insertedLinesCount, excludedCount = excluded.Count }, ct);
         await t.CommitAsync(ct);
 
-        return new { id = runId, status = "calculated", linesCount = insertedLinesCount };
+        return new { id = runId, status = "calculated", linesCount = insertedLinesCount, excluded };
     }
 
     public async Task<object> SubmitPayroll(AccountSession a, Guid school, Guid runId, CancellationToken ct)

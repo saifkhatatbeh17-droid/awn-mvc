@@ -1,8 +1,8 @@
 /* Admissions & Visitor Log Workspace - Awn MVC */
 (() => {
   const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
-  const dateStr = (v) => v ? new Date(v).toLocaleDateString("ar-JO", { year: "numeric", month: "short", day: "numeric" }) : "—";
-  const dateTimeStr = (v) => v ? new Date(v).toLocaleDateString("ar-JO", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const dateStr = (v) => AwnUtils.formatDate(v, { year: "numeric", month: "short", day: "numeric" });
+  const dateTimeStr = (v) => AwnUtils.dateTime(v, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const appStatusLabels = {
     draft: "مسودة",

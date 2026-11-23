@@ -282,6 +282,9 @@ async function boot() {
       data = await AwnHttp.data("/api/workspace?schoolId=" + encodeURIComponent(data.schools[0].id));
     }
     if (data.role !== actor.role) throw new Error("تغير سياق الحساب. أعد تحميل الصفحة لعرض القسم الحالي.");
+    // An admin works in the school they chose: its time zone is the one screens show.
+    const zone = data.schools.find((school) => school.id === data.schoolId)?.timeZoneId;
+    if (zone) AwnUtils.setSchoolZone(zone);
     const label = AwnRoles.definitions[actor.role].label;
     $("[data-ops-title]").textContent = "أقسام إدارة المدرسة";
     $("[data-ops-active-role]").textContent = "الدور الحالي: " + label;

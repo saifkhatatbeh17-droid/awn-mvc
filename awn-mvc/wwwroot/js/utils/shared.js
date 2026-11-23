@@ -6,11 +6,38 @@
     const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
     return `${values.year}-${values.month}-${values.day}`;
   }
+  // Times are shown as the school keeps them: the zone of the signed-in school, or of the school an admin chose.
+  let chosenZone = null;
+  function schoolZone() {
+    if (chosenZone) return chosenZone;
+    try { const session = JSON.parse(localStorage.getItem('awn_session') || 'null'); if (session?.timeZone) return session.timeZone; } catch { /* storage unavailable */ }
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Amman';
+  }
+  function setSchoolZone(zone) {
+    try { new Intl.DateTimeFormat('en', { timeZone:zone }); chosenZone = zone || null; } catch { chosenZone = null; }
+  }
+  const calendarDay = /^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?Z?)?$/;
+  // The server sends timestamps in UTC; one without a zone is UTC too, never the device's local time.
+  function instant(value) {
+    if (value instanceof Date) return value;
+    const text = String(value);
+    return new Date(/T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(text) ? text + 'Z' : text);
+  }
+  const fieldOptions = ['weekday','year','month','day','hour','minute','second'];
   function formatDate(value, options = {}) {
     if (!value) return '—';
-    const date = new Date(String(value).length === 10 ? `${value}T12:00:00Z` : value);
+    const day = calendarDay.exec(String(value));
+    const date = day ? new Date(`${day[1]}T12:00:00Z`) : instant(value);
     if (Number.isNaN(date.valueOf())) return '—';
-    return new Intl.DateTimeFormat('ar-JO', { timeZone:'Asia/Amman', dateStyle:'medium', ...options }).format(date);
+    const style = Object.keys(options).some((key) => fieldOptions.includes(key)) ? {} : { dateStyle:'medium' };
+    return new Intl.DateTimeFormat('ar-JO', { timeZone: day ? 'UTC' : schoolZone(), ...style, ...options }).format(date);
+  }
+  function dateTime(value, options = {}) {
+    if (!value) return '—';
+    const date = instant(value);
+    if (Number.isNaN(date.valueOf())) return '—';
+    const style = Object.keys(options).some((key) => fieldOptions.includes(key)) ? {} : { dateStyle:'medium', timeStyle:'short' };
+    return new Intl.DateTimeFormat('ar-JO', { timeZone:schoolZone(), ...style, ...options }).format(date);
   }
   function validDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).valueOf()) && new Date(`${value}T00:00:00Z`).toISOString().slice(0,10) === value; }
   function csvCell(value) { const text = String(value ?? ''); return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" + text : text).replace(/"/g, '""') + '"'; }
@@ -27,5 +54,5 @@
   });
   const response = (success, data = null, message = '') => ({ success, data, message });
   function unwrap(result) { if (!result || result.success !== true) throw new Error(result?.message || 'تعذر تنفيذ العملية'); return result.data; }
-  window.AwnUtils = Object.freeze({ escapeHtml, today, formatDate, validDate, csvCell, csv, downloadCsv, storage, response, unwrap, number:(value, options={}) => new Intl.NumberFormat('ar-JO',options).format(value) });
+  window.AwnUtils = Object.freeze({ escapeHtml, today, formatDate, dateTime, schoolZone, setSchoolZone, validDate, csvCell, csv, downloadCsv, storage, response, unwrap, number:(value, options={}) => new Intl.NumberFormat('ar-JO',options).format(value) });
 })();

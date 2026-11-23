@@ -21,7 +21,7 @@
     completed: "منتهٍ",
   };
   const txt = (v) => esc(labels[v] || v),
-    date = (v) => (v ? new Date(v).toLocaleString("ar-JO") : "—");
+    date = (v) => AwnUtils.dateTime(v);
   const btn = (a, l, more = "") => `<button type="button" data-gr-action="${a}" ${more}>${l}</button>`;
   const input = (n, l, type = "text", attrs = "") =>
     `<label>${l}<input name="${n}" type="${type}" ${attrs}></label>`;

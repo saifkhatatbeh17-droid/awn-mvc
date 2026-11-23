@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Admission application names the child's guardian; enrolment links them and can open the parent account",
+  "scope": "Payroll names who a run leaves out and sets employee salary items; times shown in the school's time zone",
   "pages": [
     {
       "source": "index.html",
@@ -187,7 +187,7 @@
     },
     {
       "path": "js/components/communication.js",
-      "sha256": "774fd36346bdc4ef91e269d0aafb8bad291c411cc65b5b67fa3eff066a20216c"
+      "sha256": "08350533f3b1fbff0706204b82173e785ee038a4ecb8efec2ebb10ca17f341dd"
     },
     {
       "path": "js/components/feedback.js",
@@ -269,7 +269,7 @@
     },
     {
       "path": "js/features/gradebook.js",
-      "sha256": "e2a734b476a5d7025f5ceb1afd9efe212cfd5f63ee9305c92616b6ad85be1583"
+      "sha256": "fb4a3f5d7b71cb7e0716d08ee8d8f62087d2e92f3a4438dac8707b67c0b147c2"
     },
     {
       "path": "js/features/grading-policies.js",
@@ -387,7 +387,7 @@
     },
     {
       "path": "js/services/session.js",
-      "sha256": "c68a2ec20093b8a9649909bf9818bc03b13da12d6b9a4af692d37122a7b59ec3"
+      "sha256": "ce2ccf2a9445c6921376fe97d50f7b81380800c7fb73daeaac339341c2b2fab6"
     },
     {
       "path": "js/services/teacher-assistant-service.js",
@@ -399,7 +399,7 @@
     },
     {
       "path": "js/utils/shared.js",
-      "sha256": "2d9a585e11a70595f7d8c2a45d052cbfbc7978dc97be7836854053888276cb6f"
+      "sha256": "9901104046b1442e2998741e84ea4330c600c7fdb81b8a4dbe424655c9334f62"
     },
     {
       "path": "js/vendor/qrcode.js",
@@ -445,7 +445,7 @@
     },
     {
       "path": "js/features/school-workflows.js",
-      "sha256": "6a28e605a9977739665778f520c0dd311d030fd354204d7da56b6beb441c9d1e"
+      "sha256": "8fd817a3a791991cbd0034e0353d02c87ae69f3e9f3a9684abef86690908c79c"
     },
     {
       "path": "js/features/session-contexts.js",
@@ -453,7 +453,7 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "b10fa21908881866cacda75c20474860e0b2464dae57a61877daa73296ecd3f6"
+      "sha256": "7235c028dbfc8fa92557b2f24a1fd1484e9b100ae0a627c8fb885d9bb1fd05dd"
     },
     {
       "path": "assets/css/operations-workspace.css",
@@ -461,7 +461,7 @@
     },
     {
       "path": "js/features/finance-workspace.js",
-      "sha256": "39163c2a104a84929c3c15c9b4f3a8876ae518bce0adf6aafca1ac5d390b9bd8"
+      "sha256": "a4ee06000bd91d899d76213bd78de2980cc04c99a56f0c0527ad4e67f61c6bed"
     },
     {
       "path": "assets/css/finance-workspace.css",
@@ -469,7 +469,7 @@
     },
     {
       "path": "js/features/assessment-workspace.js",
-      "sha256": "fa633343be88419fb2ef47509f92ec60834b35ba56c02f4d13d0c0ffe1f2618d"
+      "sha256": "4ab30f7e177032345e632391e0f97d79c205b56d19293cf78c06bfc7d7207a2f"
     },
     {
       "path": "assets/css/assessment-workspace.css",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T16:58:19.920Z",
-  "previousManifestSha256": "2588e8c23b09c87a96d9ca5ac695dde2bc53fca49a07e76bc6ccf91268e2c150",
+  "updatedAt": "2026-11-23T17:37:54.170Z",
+  "previousManifestSha256": "4342a69fac7998f3fe1796f2f85bdfae8a5e06940537b4fa52f5fadebf0f638c",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

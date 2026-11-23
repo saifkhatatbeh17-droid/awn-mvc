@@ -108,6 +108,10 @@ public sealed class PayrollController(PayrollService service, ILogger<PayrollCon
     public Task<IActionResult> SaveSalaryComponent(Guid school, SalaryComponentInput input, CancellationToken cancellation) =>
         Execute(a => service.SaveSalaryComponent(a, school, input, cancellation), 201);
 
+    [HttpGet("employees")]
+    public Task<IActionResult> PayrollEmployees(Guid school, CancellationToken cancellation) =>
+        Execute(a => service.GetPayrollEmployees(a, school, cancellation));
+
     [HttpGet("employees/{employeeId:guid}/components")]
     public Task<IActionResult> EmployeeSalaryComponents(Guid school, Guid employeeId, CancellationToken cancellation) =>
         Execute(a => service.GetEmployeeSalaryComponents(a, school, employeeId, cancellation));

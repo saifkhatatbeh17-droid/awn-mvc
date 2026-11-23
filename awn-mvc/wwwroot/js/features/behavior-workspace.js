@@ -1,7 +1,7 @@
 /* Behavior & Incidents Workspace - Awn MVC */
 (() => {
   const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
-  const dateStr = (v) => v ? new Date(v).toLocaleDateString("ar-JO", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const dateStr = (v) => AwnUtils.dateTime(v, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const severityLabels = {
     low: "منخفضة",

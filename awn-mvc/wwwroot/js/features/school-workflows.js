@@ -43,8 +43,7 @@
   const box = (title, html) => `<section class="sql-card"><h2>${esc(title)}</h2>${html}</section>`;
   const stamp = (v) => {
     if (!v) return "";
-    const d = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(v) ? v : v + "Z");
-    return d.toLocaleString("ar-JO");
+    return AwnUtils.dateTime(v);
   };
   const page = (s, total, length) =>
     `<div class="sql-pagination">${button("prev", "السابق")}<span>${length ? s.offset + 1 : 0}–${s.offset + length} من ${total}</span>${button("next", "التالي")}</div>`;

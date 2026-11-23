@@ -29,7 +29,8 @@ if (builder.Environment.IsDevelopment())
     // Environment variables and User Secrets keep priority over the .env file.
     builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Memory.MemoryConfigurationSource { InitialData = local });
 }
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new awn_mvc.SchoolOperations.UtcDateTimeJsonConverter()));
 builder.Services.AddScoped<awn_mvc.SchoolOperations.HomeroomService>();
 builder.Services.AddScoped<awn_mvc.Files.PrivateFileService>();
 builder.Services.AddScoped<awn_mvc.AccountManagement.AccountAccessService>();
