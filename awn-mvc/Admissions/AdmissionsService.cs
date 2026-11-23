@@ -25,7 +25,16 @@ public sealed record CreateApplicationInput(
     Guid? ExistingPersonId,
     ApplicantPersonInput? NewApplicant,
     [Required, StringLength(80)] string ApplicationNumber,
-    [Required, StringLength(20)] string InitialStatus // draft, submitted
+    [Required, StringLength(20)] string InitialStatus, // draft, submitted
+    ApplicationGuardianInput? Guardian = null
+);
+
+/// <summary>The child's guardian: an existing guardian of the school (a sibling's parent) or a new person.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ApplicationGuardianInput(
+    Guid? ExistingGuardianId,
+    ApplicantPersonInput? NewGuardian,
+    [Required, StringLength(20)] string Relationship // father, mother, guardian, grandparent, sibling, other
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -38,7 +47,8 @@ public sealed record ApplicationDecisionInput(
 public sealed record EnrollApplicationInput(
     [StringLength(50)] string? StudentNumber,
     [Required] Guid ClassId,
-    [Required] DateOnly StartDate
+    [Required] DateOnly StartDate,
+    [StringLength(50)] string? GuardianUsername = null // creates the guardian's parent account when given
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -54,7 +64,7 @@ public sealed record VisitorDepartureInput(
     DateTime? DepartedAtUtc
 );
 
-public sealed class AdmissionsService(SqlAccountStore accounts)
+public sealed class AdmissionsService(SqlAccountStore accounts, awn_mvc.AccountManagement.AdminAccountManagement accountManagement)
 {
     private static Guid School(AccountSession a, Guid? requested) => OperationalSchool(a, requested);
     private static async Task<List<Dictionary<string, object?>>> QueryRows(
@@ -127,6 +137,17 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId));
 
+        // Guardians already linked to this school's students or holding a parent account here (siblings' parents).
+        var guardians = await QueryRows(
+            c, null,
+            "SELECT g.GuardianId AS id, CONCAT(p.GivenName, N' ', p.FamilyName) AS name, p.PrimaryPhone AS phone " +
+            "FROM people.GuardianProfile g JOIN people.Person p ON p.PersonId = g.PersonId " +
+            "WHERE EXISTS (SELECT 1 FROM people.StudentGuardian sg WHERE sg.SchoolId = @s AND sg.GuardianId = g.GuardianId AND sg.Status = 'active') " +
+            "OR EXISTS (SELECT 1 FROM security.UserAccount u JOIN security.SchoolMembership m ON m.UserId = u.UserId WHERE u.PersonId = g.PersonId AND m.SchoolId = @s AND m.MemberType = 'parent' AND m.Status = 'active') " +
+            "ORDER BY p.FamilyName, p.GivenName;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId));
+
         var employees = await QueryRows(
             c, null,
             "SELECT emp.EmployeeId AS id, CONCAT(p.GivenName, N' ', p.FamilyName) AS name, emp.EmployeeNumber AS code " +
@@ -142,6 +163,7 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             schoolYears = years,
             gradeLevels = grades,
             classes,
+            guardians,
             employees
         };
     }
@@ -265,9 +287,14 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             "p.PrimaryPhone AS phone, p.PrimaryEmail AS email, p.DateOfBirth AS dateOfBirth, " +
             "app.SchoolYearId AS schoolYearId, sy.Name AS schoolYearName, " +
             "app.DesiredGradeLevelId AS desiredGradeLevelId, gl.Name AS gradeLevelName, " +
-            "app.Status AS status, app.SubmittedAtUtc AS submittedAt " +
+            "app.Status AS status, app.SubmittedAtUtc AS submittedAt, " +
+            "app.GuardianRelationship AS guardianRelationship, CONCAT(gp.GivenName, N' ', gp.FamilyName) AS guardianName, " +
+            "gp.PrimaryPhone AS guardianPhone, gp.PrimaryEmail AS guardianEmail, " +
+            "CAST(CASE WHEN app.GuardianPersonId IS NULL THEN 0 ELSE 1 END AS bit) AS hasGuardian, " +
+            "CAST(CASE WHEN EXISTS (SELECT 1 FROM security.UserAccount gu WHERE gu.PersonId = app.GuardianPersonId) THEN 1 ELSE 0 END AS bit) AS guardianHasAccount " +
             "FROM admissions.Application app " +
             "JOIN people.Person p ON p.PersonId = app.ApplicantPersonId " +
+            "LEFT JOIN people.Person gp ON gp.PersonId = app.GuardianPersonId " +
             "JOIN core.SchoolYear sy ON sy.SchoolId = app.SchoolId AND sy.SchoolYearId = app.SchoolYearId " +
             "JOIN academic.GradeLevel gl ON gl.SchoolId = app.SchoolId AND gl.GradeLevelId = app.DesiredGradeLevelId " +
             "WHERE app.SchoolId = @s AND app.ApplicationId = @id;",
@@ -281,10 +308,10 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
         var decisions = await QueryRows(
             c, null,
             "SELECT d.ApplicationDecisionId AS id, d.Decision AS decision, d.Reason AS reason, " +
-            "d.OccurredAtUtc AS occurredAt, CONCAT(p.GivenName, N' ', p.FamilyName) AS decidedByName " +
+            "d.OccurredAtUtc AS occurredAt, COALESCE(NULLIF(LTRIM(CONCAT(p.GivenName, N' ', p.FamilyName)), N''), u.Username) AS decidedByName " +
             "FROM admissions.ApplicationDecision d " +
             "JOIN security.UserAccount u ON u.UserId = d.ActorUserId " +
-            "JOIN people.Person p ON p.PersonId = u.PersonId " +
+            "LEFT JOIN people.Person p ON p.PersonId = u.PersonId " +
             "WHERE d.SchoolId = @s AND d.ApplicationId = @id " +
             "ORDER BY d.OccurredAtUtc DESC;",
             ct,
@@ -348,11 +375,45 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             throw new OperationProblem(400, "يجب تحديد بيانات مقدم الطلب (شخص موجود أو إدخال بيانات طالب جديد).");
         }
 
+        Guid? guardianPerson = null;
+        string? relationship = null;
+        if (x.Guardian is { } g)
+        {
+            relationship = g.Relationship?.Trim();
+            if (relationship is not ("father" or "mother" or "guardian" or "grandparent" or "sibling" or "other"))
+                throw new OperationProblem(400, "اختر صلة ولي الأمر بالطالب.");
+            if (g.ExistingGuardianId is Guid existingGuardian)
+            {
+                var known = await QueryRows(c, t,
+                    "SELECT gp.PersonId FROM people.GuardianProfile gp WHERE gp.GuardianId = @g AND (" +
+                    "EXISTS (SELECT 1 FROM people.StudentGuardian sg WHERE sg.SchoolId = @s AND sg.GuardianId = gp.GuardianId) " +
+                    "OR EXISTS (SELECT 1 FROM security.UserAccount u JOIN security.SchoolMembership m ON m.UserId = u.UserId WHERE u.PersonId = gp.PersonId AND m.SchoolId = @s AND m.MemberType = 'parent'));", ct,
+                    ("@g", SqlDbType.UniqueIdentifier, existingGuardian), ("@s", SqlDbType.UniqueIdentifier, schoolId));
+                if (known.Count == 0)
+                    throw new OperationProblem(404, "ولي الأمر المختار غير معروف في هذه المدرسة.");
+                guardianPerson = (Guid)known[0]["PersonId"]!;
+            }
+            else if (g.NewGuardian is { } ng)
+            {
+                Text(ng.GivenName, 100, "الاسم الأول لولي الأمر");
+                Text(ng.FamilyName, 100, "اسم عائلة ولي الأمر");
+                Text(ng.PrimaryPhone, 30, "هاتف ولي الأمر");
+                guardianPerson = Guid.NewGuid();
+                await ExecCommand(c, t,
+                    "INSERT people.Person (PersonId, GivenName, MiddleName, FamilyName, PrimaryEmail, PrimaryPhone, PreferredCulture) VALUES (@id, @given, @mid, @fam, @email, @phone, 'ar-JO');", ct,
+                    ("@id", SqlDbType.UniqueIdentifier, guardianPerson), ("@given", SqlDbType.NVarChar, ng.GivenName.Trim()),
+                    ("@mid", SqlDbType.NVarChar, (object?)ng.MiddleName?.Trim() ?? DBNull.Value), ("@fam", SqlDbType.NVarChar, ng.FamilyName.Trim()),
+                    ("@email", SqlDbType.NVarChar, (object?)ng.PrimaryEmail?.Trim() ?? DBNull.Value), ("@phone", SqlDbType.NVarChar, ng.PrimaryPhone!.Trim()));
+            }
+            else
+                throw new OperationProblem(400, "اختر ولي أمر معروفاً في المدرسة أو أدخل بيانات ولي أمر جديد.");
+        }
+
         var appId = Guid.NewGuid();
         await ExecCommand(
             c, t,
-            "INSERT admissions.Application (ApplicationId, SchoolId, ApplicationNumber, ApplicantPersonId, SchoolYearId, DesiredGradeLevelId, Status, SubmittedAtUtc) " +
-            "VALUES (@id, @s, @num, @person, @yr, @grd, @st, SYSUTCDATETIME());",
+            "INSERT admissions.Application (ApplicationId, SchoolId, ApplicationNumber, ApplicantPersonId, SchoolYearId, DesiredGradeLevelId, Status, SubmittedAtUtc, GuardianPersonId, GuardianRelationship) " +
+            "VALUES (@id, @s, @num, @person, @yr, @grd, @st, SYSUTCDATETIME(), @gperson, @grel);",
             ct,
             ("@id", SqlDbType.UniqueIdentifier, appId),
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
@@ -360,7 +421,9 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             ("@person", SqlDbType.UniqueIdentifier, personId),
             ("@yr", SqlDbType.UniqueIdentifier, x.SchoolYearId),
             ("@grd", SqlDbType.UniqueIdentifier, x.DesiredGradeLevelId),
-            ("@st", SqlDbType.VarChar, x.InitialStatus));
+            ("@st", SqlDbType.VarChar, x.InitialStatus),
+            ("@gperson", SqlDbType.UniqueIdentifier, guardianPerson),
+            ("@grel", SqlDbType.VarChar, relationship));
 
         await Audit(c, t, a, schoolId, scope.Org, "admissions.application.created", "admissions.Application", appId, new { x.ApplicationNumber, personId }, ct);
         await t.CommitAsync(ct);
@@ -433,7 +496,7 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             throw new OperationProblem(403, "تسجيل الطالب يحتاج صلاحية إدارة ملفات الطلاب.");
 
         var app = await QueryRows(c, t,
-            "SELECT ApplicantPersonId AS person, SchoolYearId AS yearId, DesiredGradeLevelId AS gradeId, Status AS status, ApplicationNumber AS number " +
+            "SELECT ApplicantPersonId AS person, SchoolYearId AS yearId, DesiredGradeLevelId AS gradeId, Status AS status, ApplicationNumber AS number, GuardianPersonId AS guardianPerson, GuardianRelationship AS relationship " +
             "FROM admissions.Application WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND ApplicationId = @id;", ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@id", SqlDbType.UniqueIdentifier, id));
         if (app.Count == 0)
@@ -488,11 +551,60 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             throw new OperationProblem(problem.Status, problem.Message);
         }
 
+        // The guardian named on the application becomes the guardian profile and the family link, on the same person.
+        object? guardianResult = null;
+        if (app[0]["guardianPerson"] is Guid guardianPerson)
+        {
+            var profile = await QueryRows(c, t, "SELECT GuardianId FROM people.GuardianProfile WITH (UPDLOCK, HOLDLOCK) WHERE PersonId = @p;", ct,
+                ("@p", SqlDbType.UniqueIdentifier, guardianPerson));
+            var guardian = profile.Count > 0 ? (Guid)profile[0]["GuardianId"]! : Guid.NewGuid();
+            if (profile.Count == 0)
+            {
+                await ExecCommand(c, t, "INSERT people.GuardianProfile (GuardianId, PersonId) VALUES (@g, @p);", ct,
+                    ("@g", SqlDbType.UniqueIdentifier, guardian), ("@p", SqlDbType.UniqueIdentifier, guardianPerson));
+                await Audit(c, t, a, schoolId, scope.Org, "people.guardians.create", "people.GuardianProfile", guardian, new { fromApplication = id }, ct);
+            }
+            string? temporaryPassword = null;
+            Guid? account = null;
+            var username = x.GuardianUsername?.Trim();
+            if (!string.IsNullOrEmpty(username))
+            {
+                try
+                {
+                    var parentAccount = await accountManagement.CreateParentForPersonAsync(c, t, a, scope.Org, schoolId, guardianPerson, username, ct);
+                    account = parentAccount.UserId;
+                    temporaryPassword = parentAccount.TemporaryPassword;
+                }
+                catch (awn_mvc.AccountManagement.AccountProblem problem)
+                {
+                    throw new OperationProblem(problem.Status, problem.Message);
+                }
+            }
+            var linked = await QueryRows(c, t,
+                "SELECT 1 FROM people.StudentGuardian WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND StudentId = @st AND GuardianId = @g AND Status = 'active';", ct,
+                ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@st", SqlDbType.UniqueIdentifier, student), ("@g", SqlDbType.UniqueIdentifier, guardian));
+            if (linked.Count == 0)
+            {
+                var primary = (await QueryRows(c, t,
+                    "SELECT 1 FROM people.StudentGuardian WITH (UPDLOCK, HOLDLOCK) WHERE SchoolId = @s AND StudentId = @st AND IsPrimaryContact = 1 AND Status = 'active';", ct,
+                    ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@st", SqlDbType.UniqueIdentifier, student))).Count == 0;
+                var link = Guid.NewGuid();
+                await ExecCommand(c, t,
+                    "INSERT people.StudentGuardian (StudentGuardianId, SchoolId, StudentId, GuardianId, RelationshipCode, IsPrimaryContact, CanViewAttendance, CanViewGrades, CanViewFinance, ValidFrom, Status) " +
+                    "VALUES (@id, @s, @st, @g, @rel, @primary, 1, 1, 1, @from, 'active');", ct,
+                    ("@id", SqlDbType.UniqueIdentifier, link), ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@st", SqlDbType.UniqueIdentifier, student),
+                    ("@g", SqlDbType.UniqueIdentifier, guardian), ("@rel", SqlDbType.NVarChar, (string)app[0]["relationship"]!),
+                    ("@primary", SqlDbType.Bit, primary), ("@from", SqlDbType.Date, x.StartDate.ToDateTime(TimeOnly.MinValue)));
+                await Audit(c, t, a, schoolId, scope.Org, "links.guardians.create", "people.StudentGuardian", link, new { fromApplication = id }, ct);
+            }
+            guardianResult = new { guardianId = guardian, accountId = account, username = account is null ? null : username, temporaryPassword };
+        }
+
         await ExecCommand(c, t, "UPDATE admissions.Application SET Status = 'enrolled' WHERE SchoolId = @s AND ApplicationId = @id;", ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@id", SqlDbType.UniqueIdentifier, id));
         await Audit(c, t, a, schoolId, scope.Org, "admissions.application.enrolled", "admissions.Application", id, new { student, enrollment, createdProfile = created }, ct);
         await t.CommitAsync(ct);
-        return new { applicationId = id, studentId = student, enrollmentId = enrollment, createdProfile = created, status = "enrolled" };
+        return new { applicationId = id, studentId = student, enrollmentId = enrollment, createdProfile = created, status = "enrolled", guardian = guardianResult };
     }
 
     // =========================================================================

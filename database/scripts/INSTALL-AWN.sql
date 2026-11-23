@@ -5492,6 +5492,27 @@ BEGIN
 END;
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(64,N''064_any_grading_policy_sheet.sql'',0xc036ae7680dd5308e71ac7cb4715d35c14831f760f0fc633fe5a6e956a20b854,''executed'');';
+ -- BEGIN 065_application_guardian.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+';
+ EXEC sys.sp_executesql N'
+-- parent) or a new person recorded with the application. At enrolment that same person becomes the
+-- guardian profile, the family link and, when requested, the parent account, so the family is never
+-- entered twice.
+IF COL_LENGTH(''admissions.Application'', ''GuardianPersonId'') IS NULL
+    ALTER TABLE admissions.Application ADD GuardianPersonId uniqueidentifier NULL
+        CONSTRAINT FK_Application_GuardianPerson FOREIGN KEY REFERENCES people.Person(PersonId);
+IF COL_LENGTH(''admissions.Application'', ''GuardianRelationship'') IS NULL
+    ALTER TABLE admissions.Application ADD GuardianRelationship varchar(20) NULL;
+';
+ EXEC sys.sp_executesql N'
+IF NOT EXISTS(SELECT 1 FROM sys.check_constraints WHERE name = ''CK_Application_GuardianRelationship'')
+    ALTER TABLE admissions.Application ADD CONSTRAINT CK_Application_GuardianRelationship CHECK (
+        (GuardianPersonId IS NULL AND GuardianRelationship IS NULL)
+        OR (GuardianPersonId IS NOT NULL AND GuardianRelationship IN (''father'',''mother'',''guardian'',''grandparent'',''sibling'',''other'')));
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(65,N''065_application_guardian.sql'',0x7e18963c01be5cb12e575ffee2c10092015efa030bea9d590c3e08a75334879e,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

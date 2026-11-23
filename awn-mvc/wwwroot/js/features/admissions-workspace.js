@@ -60,7 +60,8 @@
       </div>
     `;
 
-    let options = { schoolYears: [], gradeLevels: [], employees: [] };
+    let options = { schoolYears: [], gradeLevels: [], employees: [], guardians: [], classes: [] };
+    const relationshipLabels = { father: "الأب", mother: "الأم", guardian: "وصي قانوني", grandparent: "الجد / الجدة", sibling: "أخ / أخت بالغ", other: "صلة أخرى" };
     let applications = [];
     let applicationsCursor = null;
     let activeFilter = "";
@@ -164,13 +165,48 @@
                       <label for="app-dob">تاريخ الميلاد</label>
                       <input id="app-dob" type="date" name="dateOfBirth" class="adm-control">
                     </div>
+                  </div>
+                </div>
+
+                <div class="adm-section-divider" data-guardian-section>
+                  <h4 class="adm-section-title">ولي أمر الطالب</h4>
+                  <p class="adm-subtitle">يُربط ولي الأمر بالطالب عند تسجيله، ويمكن فتح حساب دخول له من الخطوة نفسها.</p>
+                  <div class="adm-form-grid">
                     <div class="adm-field">
-                      <label for="app-phone">رقم هاتف ولي الأمر للتواصل</label>
-                      <input id="app-phone" type="tel" name="primaryPhone" placeholder="079XXXXXXX" class="adm-control">
+                      <label for="app-guardian-mode">ولي الأمر</label>
+                      <select id="app-guardian-mode" name="guardianMode" class="adm-control" data-guardian-mode>
+                        <option value="new">ولي أمر جديد على المدرسة</option>
+                        ${(options.guardians || []).length ? '<option value="existing">ولي أمر مسجّل (لأخ أو أخت في المدرسة)</option>' : ""}
+                      </select>
                     </div>
                     <div class="adm-field">
-                      <label for="app-email">البريد الإلكتروني</label>
-                      <input id="app-email" type="email" name="primaryEmail" placeholder="guardian@example.com" class="adm-control">
+                      <label for="app-guardian-relationship">صلته بالطالب <span aria-hidden="true">*</span></label>
+                      <select id="app-guardian-relationship" name="guardianRelationship" required class="adm-control">
+                        ${Object.entries(relationshipLabels).map(([code, label]) => `<option value="${code}">${label}</option>`).join("")}
+                      </select>
+                    </div>
+                    <div class="adm-field" data-guardian-existing hidden>
+                      <label for="app-guardian-existing">ولي الأمر المسجّل <span aria-hidden="true">*</span></label>
+                      <select id="app-guardian-existing" name="existingGuardianId" class="adm-control">
+                        <option value="">اختر ولي الأمر</option>
+                        ${(options.guardians || []).map(g => `<option value="${esc(g.id)}">${esc(g.name)}${g.phone ? " · " + esc(g.phone) : ""}</option>`).join("")}
+                      </select>
+                    </div>
+                    <div class="adm-field" data-guardian-new>
+                      <label for="app-guardian-given">الاسم الأول لولي الأمر <span aria-hidden="true">*</span></label>
+                      <input id="app-guardian-given" type="text" name="guardianGivenName" required class="adm-control">
+                    </div>
+                    <div class="adm-field" data-guardian-new>
+                      <label for="app-guardian-family">اسم عائلة ولي الأمر <span aria-hidden="true">*</span></label>
+                      <input id="app-guardian-family" type="text" name="guardianFamilyName" required class="adm-control">
+                    </div>
+                    <div class="adm-field" data-guardian-new>
+                      <label for="app-phone">هاتف ولي الأمر <span aria-hidden="true">*</span></label>
+                      <input id="app-phone" type="tel" name="primaryPhone" required placeholder="079XXXXXXX" class="adm-control" dir="ltr">
+                    </div>
+                    <div class="adm-field" data-guardian-new>
+                      <label for="app-email">بريد ولي الأمر</label>
+                      <input id="app-email" type="email" name="primaryEmail" placeholder="guardian@example.com" class="adm-control" dir="ltr">
                     </div>
                   </div>
                 </div>
@@ -229,6 +265,14 @@
       `;
 
       // Event Listeners
+      const guardianMode = host.querySelector("[data-guardian-mode]");
+      const syncGuardianMode = () => {
+        const existing = guardianMode?.value === "existing";
+        host.querySelectorAll("[data-guardian-new]").forEach((el) => { el.hidden = existing; el.querySelectorAll("input").forEach((i) => { i.required = !existing && i.name !== "primaryEmail"; }); });
+        host.querySelectorAll("[data-guardian-existing]").forEach((el) => { el.hidden = !existing; el.querySelector("select").required = existing; });
+      };
+      guardianMode?.addEventListener("change", syncGuardianMode);
+      syncGuardianMode();
       host.querySelector("[data-more-applications]")?.addEventListener("click", async (event) => {
         const button = event.currentTarget, cursor = applicationsCursor, filter = activeFilter;
         button.disabled = true;
@@ -291,9 +335,23 @@
                 middleName: fd.get("middleName")?.trim() || null,
                 familyName: fd.get("familyName").trim(),
                 dateOfBirth: fd.get("dateOfBirth") || null,
-                primaryPhone: fd.get("primaryPhone")?.trim() || null,
-                primaryEmail: fd.get("primaryEmail")?.trim() || null
-              }
+                primaryPhone: null,
+                primaryEmail: null
+              },
+              guardian: fd.get("guardianMode") === "existing"
+                ? { existingGuardianId: fd.get("existingGuardianId"), newGuardian: null, relationship: fd.get("guardianRelationship") }
+                : {
+                    existingGuardianId: null,
+                    relationship: fd.get("guardianRelationship"),
+                    newGuardian: {
+                      givenName: fd.get("guardianGivenName").trim(),
+                      middleName: null,
+                      familyName: fd.get("guardianFamilyName").trim(),
+                      dateOfBirth: null,
+                      primaryPhone: fd.get("primaryPhone")?.trim() || null,
+                      primaryEmail: fd.get("primaryEmail")?.trim() || null
+                    }
+                  }
             };
 
             try {
@@ -362,6 +420,8 @@
               <div><span class="adm-info-label">البريد الإلكتروني:</span><div><strong>${esc(app.email || "—")}</strong></div></div>
               <div><span class="adm-info-label">تاريخ الميلاد:</span><div><strong><span class="adm-ltr-code">${dateStr(app.dateOfBirth)}</span></strong></div></div>
               <div><span class="adm-info-label">تاريخ التقديم:</span><div><strong><span class="adm-ltr-code">${dateTimeStr(app.submittedAt)}</span></strong></div></div>
+              <div><span class="adm-info-label">ولي الأمر:</span><div><strong>${app.hasGuardian ? esc(app.guardianName) + " (" + esc(relationshipLabels[app.guardianRelationship] || app.guardianRelationship) + ")" : "غير مسجّل في الطلب"}</strong></div></div>
+              <div><span class="adm-info-label">هاتف ولي الأمر:</span><div><strong><span class="adm-ltr-code">${esc(app.guardianPhone || "—")}</span></strong>${app.hasGuardian ? (app.guardianHasAccount ? " · له حساب دخول" : " · بلا حساب دخول") : ""}</div></div>
             </div>
 
             ${canDecide ? `
@@ -414,6 +474,14 @@
                       <input id="enroll-start" type="date" name="startDate" required value="${today}" class="adm-control">
                     </div>
                   </div>
+                  ${app.hasGuardian ? `<p class="adm-subtitle">سيُربط ${esc(app.guardianName)} بالطالب ولياً للأمر.</p>${app.guardianHasAccount ? "" : `
+                    <div class="adm-decision-form-grid">
+                      <div class="adm-field">
+                        <label for="enroll-guardian-username">اسم دخول ولي الأمر</label>
+                        <input id="enroll-guardian-username" name="guardianUsername" maxlength="50" class="adm-control" dir="ltr" placeholder="parent.username">
+                        <small>اتركه فارغاً لربط ولي الأمر دون حساب الآن.</small>
+                      </div>
+                    </div>`}` : '<p class="adm-subtitle">لا يوجد ولي أمر في هذا الطلب؛ اربطه بعد التسجيل من «ربط الطلاب بأولياء الأمور».</p>'}
                   ${classes.length ? "" : '<p class="adm-msg" data-kind="error">لا توجد شعب نشطة في السنة الدراسية المطلوبة. أنشئ شعبة من تهيئة السنة الدراسية أولاً.</p>'}
                   <div class="adm-btn-group">
                     <button type="submit" class="awn-btn awn-btn--primary" data-enroll-submit ${classes.length ? "" : "disabled"}>تسجيل الطالب وتسكينه</button>
@@ -460,7 +528,7 @@
             try {
               const result = await AwnHttp.data(`${base}/applications/${id}/enroll`, {
                 method: "POST",
-                body: JSON.stringify({ studentNumber: fd.get("studentNumber")?.trim() || null, classId: fd.get("classId"), startDate: fd.get("startDate") })
+                body: JSON.stringify({ studentNumber: fd.get("studentNumber")?.trim() || null, classId: fd.get("classId"), startDate: fd.get("startDate"), guardianUsername: fd.get("guardianUsername")?.trim() || null })
               });
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(enrollForm);
               statusMsg.textContent = result?.createdProfile === false
@@ -468,7 +536,18 @@
                 : "أُنشئ ملف الطالب وسُكّن في الشعبة. الطلب الآن «مسجل نهائياً».";
               statusMsg.dataset.kind = "success";
               showFeedback(host, statusMsg.textContent, "success");
-              setTimeout(async () => { await loadData(); await loadAppDetails(id); }, 900);
+              const issued = result?.guardian?.temporaryPassword;
+              if (issued) {
+                // The temporary password is shown once, here, and must be changed at first sign-in.
+                enrollForm.closest("[data-enroll-box]").innerHTML = `<h4>تم تسجيل الطالب وفتح حساب ولي الأمر</h4>
+                  <p class="adm-subtitle">سلّم بيانات الدخول لولي الأمر بشكل آمن. تظهر كلمة المرور هذه المرة فقط، ويُطلب منه تغييرها عند أول دخول.</p>
+                  <p>اسم الدخول: <strong class="adm-ltr-code">${esc(result.guardian.username)}</strong></p>
+                  <p>كلمة المرور المؤقتة: <strong class="adm-ltr-code" data-guardian-temp>${esc(issued)}</strong></p>
+                  <button type="button" class="awn-btn awn-btn--secondary" data-enroll-done>تم، تحديث الملف</button>`;
+                detailsHost.querySelector("[data-enroll-done]").addEventListener("click", async () => { await loadData(); await loadAppDetails(id); });
+              } else {
+                setTimeout(async () => { await loadData(); await loadAppDetails(id); }, 900);
+              }
             } catch (err) {
               statusMsg.textContent = "تعذر تسجيل الطالب: " + err.message;
               statusMsg.dataset.kind = "error";

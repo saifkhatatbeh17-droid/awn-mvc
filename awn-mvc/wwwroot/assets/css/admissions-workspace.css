@@ -141,6 +141,10 @@
   gap: var(--space-4, 16px);
 }
 
+.adm-field[hidden] {
+  display: none;
+}
+
 .adm-field {
   display: flex;
   flex-direction: column;

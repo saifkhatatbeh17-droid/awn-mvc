@@ -186,6 +186,47 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         return target;
     }
 
+    /// <summary>
+    /// Creates a parent account on a person who is already recorded (the guardian named on an admission),
+    /// inside the caller's transaction, so the family is not entered a second time. Same rules as SaveAsync:
+    /// platform account manager only, unique username, temporary password to change at first sign-in.
+    /// </summary>
+    public async Task<(Guid UserId, string? TemporaryPassword)> CreateParentForPersonAsync(SqlConnection connection, SqlTransaction transaction, AccountSession actor, Guid organization, Guid school, Guid person, string username, CancellationToken cancellation)
+    {
+        RequireManager(actor);
+        username = username.Trim();
+        var normalized = AccountRules.Normalize(username);
+        if (username.Length < 3 || username.Length > 50 || normalized.Length > 120)
+            throw new AccountProblem(400, "اسم دخول ولي الأمر بين 3 و50 حرفاً.");
+        if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation) || !await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "security.roles.manage", cancellation))
+            throw new AccountProblem(403, "إنشاء حساب ولي الأمر يحتاج صلاحية إدارة الحسابات.");
+        await using (var unique = Command(connection, transaction, "SELECT COUNT(*) FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE NormalizedUsername=@name;", ("@name", SqlDbType.NVarChar, normalized)))
+            if (Convert.ToInt32(await unique.ExecuteScalarAsync(cancellation)) != 0)
+                throw new AccountProblem(409, "اسم الدخول مستخدم بالفعل.");
+        string name;
+        await using (var owner = Command(connection, transaction, "SELECT CONCAT(p.GivenName,N' ',p.FamilyName),(SELECT COUNT(*) FROM security.UserAccount u WITH(UPDLOCK,HOLDLOCK) WHERE u.PersonId=p.PersonId) FROM people.Person p WHERE p.PersonId=@person;", ("@person", SqlDbType.UniqueIdentifier, person)))
+        await using (var reader = await owner.ExecuteReaderAsync(cancellation))
+        {
+            if (!await reader.ReadAsync(cancellation))
+                throw new AccountProblem(404, "ولي الأمر غير موجود.");
+            if (reader.GetInt32(1) > 0)
+                throw new AccountProblem(409, "لولي الأمر حساب دخول بالفعل.");
+            name = reader.GetString(0).Trim();
+        }
+        var target = Guid.NewGuid();
+        var (initial, mustChange) = NewCredential();
+        var account = new Account(target, username, name, "", AccountRules.Scheme, "active", 0, null);
+        await using (var create = Command(connection, transaction, "INSERT security.UserAccount(UserId,PersonId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status,MustChangePassword) VALUES(@id,@person,@username,@normalized,@hash,@scheme,'active',@must);", ("@must", SqlDbType.Bit, mustChange), ("@id", SqlDbType.UniqueIdentifier, target), ("@person", SqlDbType.UniqueIdentifier, person), ("@username", SqlDbType.NVarChar, username), ("@normalized", SqlDbType.NVarChar, normalized), ("@hash", SqlDbType.NVarChar, hasher.HashPassword(account, initial)), ("@scheme", SqlDbType.NVarChar, AccountRules.Scheme)))
+            await create.ExecuteNonQueryAsync(cancellation);
+        await using (var assign = Command(connection, transaction, "INSERT security.UserRole(UserId,RoleId,OrganizationId,SchoolId,GrantedByUserId) SELECT @id,RoleId,@org,@school,@actor FROM security.Role WHERE Code='parent';", ("@id", SqlDbType.UniqueIdentifier, target), ("@org", SqlDbType.UniqueIdentifier, organization), ("@school", SqlDbType.UniqueIdentifier, school), ("@actor", SqlDbType.UniqueIdentifier, actor.Id)))
+            if (await assign.ExecuteNonQueryAsync(cancellation) != 1)
+                throw new AccountProblem(409, "دور ولي الأمر غير متوفر.");
+        await using (var membership = Command(connection, transaction, "INSERT security.SchoolMembership(UserId,SchoolId,MemberType) VALUES(@id,@school,'parent');", ("@id", SqlDbType.UniqueIdentifier, target), ("@school", SqlDbType.UniqueIdentifier, school)))
+            await membership.ExecuteNonQueryAsync(cancellation);
+        await AuditAsync(connection, transaction, actor, target, "users.create", organization, school, cancellation);
+        return (target, mustChange ? initial : null);
+    }
+
     public async Task StatusAsync(AccountSession actor, Guid id, AccountStatusInput input, CancellationToken cancellation)
     {
         RequireManager(actor);
