@@ -163,7 +163,7 @@ public sealed partial class SupervisionService(SqlAccountStore accounts)
             if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0)
                 throw new OperationProblem(409, "توجد زيارة أخرى للمعلم أو المشرف في الموعد نفسه.");
         var id = Guid.NewGuid();
-        await using (var cmd = Command(c, t, "INSERT learning.SupervisoryVisit(SupervisoryVisitId,SchoolId,RubricId,EmployeeId,SupervisorUserId,ScheduledAtUtc,DurationMinutes) VALUES(@id,@s,@r,@e,@u,@at,@duration);", ("@id", SqlDbType.UniqueIdentifier, id), ("@s", SqlDbType.UniqueIdentifier, school), ("@r", SqlDbType.UniqueIdentifier, x.RubricId), ("@e", SqlDbType.UniqueIdentifier, x.EmployeeId), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@at", SqlDbType.DateTime2, x.ScheduledAt.UtcDateTime), ("@duration", SqlDbType.Int, x.DurationMinutes)))
+        await using (var cmd = Command(c, t, "EXEC learning.ScheduleVisit @SchoolId=@s,@VisitId=@id,@RubricId=@r,@EmployeeId=@e,@ActorUserId=@u,@ScheduledAtUtc=@at,@DurationMinutes=@duration;", ("@id", SqlDbType.UniqueIdentifier, id), ("@s", SqlDbType.UniqueIdentifier, school), ("@r", SqlDbType.UniqueIdentifier, x.RubricId), ("@e", SqlDbType.UniqueIdentifier, x.EmployeeId), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@at", SqlDbType.DateTime2, x.ScheduledAt.UtcDateTime), ("@duration", SqlDbType.Int, x.DurationMinutes)))
             await cmd.ExecuteNonQueryAsync(ct);
         await Audit(c, t, a, school, scope.Org, "supervision.visit.create", "learning.SupervisoryVisit", id, new
         {
@@ -198,7 +198,7 @@ public sealed partial class SupervisionService(SqlAccountStore accounts)
             if (status != "completed")
                 throw new OperationProblem(409, "التصحيح لإنشاء نسخة من زيارة مكتملة فقط.");
             var target = Guid.NewGuid();
-            await using (var cmd = Command(c, t, "INSERT learning.SupervisoryVisit(SupervisoryVisitId,SchoolId,RubricId,EmployeeId,SupervisorUserId,ScheduledAtUtc,Status,Recommendations,SupersedesVisitId,DurationMinutes) VALUES(@new,@s,@rubric,@employee,@u,SYSUTCDATETIME(),'scheduled',@reason,@id,@duration);", ("@new", SqlDbType.UniqueIdentifier, target), ("@s", SqlDbType.UniqueIdentifier, school), ("@rubric", SqlDbType.UniqueIdentifier, old["rubricId"]), ("@employee", SqlDbType.UniqueIdentifier, old["employeeId"]), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@reason", SqlDbType.NVarChar, x.Recommendations.Trim()), ("@id", SqlDbType.UniqueIdentifier, id), ("@duration", SqlDbType.Int, old["durationMinutes"])))
+            await using (var cmd = Command(c, t, "EXEC learning.ReviseCompletedVisit @SchoolId=@s,@VisitId=@id,@NewVisitId=@new,@ActorUserId=@u,@Reason=@reason;", ("@new", SqlDbType.UniqueIdentifier, target), ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@reason", SqlDbType.NVarChar, x.Recommendations.Trim()), ("@id", SqlDbType.UniqueIdentifier, id)))
                 await cmd.ExecuteNonQueryAsync(ct);
             await Audit(c, t, a, school, scope.Org, "supervision.visit.correct", "learning.SupervisoryVisit", target, new
             {
@@ -231,7 +231,7 @@ public sealed partial class SupervisionService(SqlAccountStore accounts)
             }
         }
         var next = x.Action == "complete" ? "completed" : x.Action == "cancel" ? "cancelled" : "in_progress";
-        await using (var cmd = Command(c, t, "UPDATE learning.SupervisoryVisit SET Status=@status,Recommendations=@note,CompletedAtUtc=CASE WHEN @status='completed' THEN SYSUTCDATETIME() ELSE NULL END WHERE SupervisoryVisitId=@id;", ("@status", SqlDbType.VarChar, next), ("@note", SqlDbType.NVarChar, x.Recommendations.Trim()), ("@id", SqlDbType.UniqueIdentifier, id)))
+        await using (var cmd = Command(c, t, "EXEC learning.SetVisitStatus @SchoolId=@s,@VisitId=@id,@ActorUserId=@u,@Status=@status,@Recommendations=@note;", ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@status", SqlDbType.VarChar, next), ("@note", SqlDbType.NVarChar, x.Recommendations.Trim()), ("@id", SqlDbType.UniqueIdentifier, id)))
             await cmd.ExecuteNonQueryAsync(ct);
         await Audit(c, t, a, school, scope.Org, "supervision.visit." + x.Action, "learning.SupervisoryVisit", id, new
         {

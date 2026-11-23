@@ -210,6 +210,43 @@
       ${s.requestOffset || total > records.length ? page("requests", s.requestOffset, records.length, total) : ""}
     </section>`;
   }
+  // Sibling discount: the school sets the rule; the system suggests; finance approves each request independently.
+  function siblingHtml(s, d) {
+    const p = d.policy || { isEnabled: false, discountPercent: 10, startsFromChild: 2, siblingOrder: "birth_date" };
+    const items = d.feeItems || [];
+    const order = (v, t) => `<option value="${v}" ${p.siblingOrder === v ? "selected" : ""}>${t}</option>`;
+    const child = [2, 3, 4, 5]
+      .map((n) => `<option value="${n}" ${Number(p.startsFromChild) === n ? "selected" : ""}>${["", "", "الثاني", "الثالث", "الرابع", "الخامس"][n]}</option>`)
+      .join("");
+    const policyForm = `<section class="sql-card"><h3>سياسة خصم الإخوة في هذه المدرسة</h3>
+<p>تحدد المدرسة النسبة والبنود وترتيب الإخوة. لا يُطبق أي خصم تلقائيًا: كل خصم مقترح يصبح طلب اعتماد مالي مستقل.</p>
+<form data-fin-form="sibling-policy" data-revision="${esc(d.policy?.revision || "")}"><fieldset>
+<label class="fin-check"><input type="checkbox" name="isEnabled" ${p.isEnabled ? "checked" : ""}> تفعيل خصم الإخوة</label>
+${field("نسبة الخصم %", "discountPercent", "number", `required min="0.01" max="100" step="0.01" value="${esc(p.discountPercent)}" inputmode="decimal"`)}
+<label>يبدأ الخصم من الابن<select name="startsFromChild">${child}</select></label>
+<label>ترتيب الإخوة حسب<select name="siblingOrder">${order("birth_date", "تاريخ الميلاد (الأكبر أولًا)")}${order("registration", "أسبقية التسجيل في المدرسة")}</select></label>
+<fieldset class="fin-sibling-items"><legend>البنود المالية التي يشملها الخصم</legend>${
+      items.length
+        ? items.map((i) => `<label class="fin-check"><input type="checkbox" name="feeItemIds" value="${esc(i.id)}" ${i.covered ? "checked" : ""}> ${esc(i.name)} <small dir="ltr">${esc(i.code)}</small></label>`).join("")
+        : "<p>لا توجد بنود رسوم فعالة. عرّفها أولًا من تبويب بنود الرسوم.</p>"
+    }</fieldset>
+<div class="sql-actions"><button type="submit" class="awn-btn awn-btn--primary">حفظ السياسة</button></div></fieldset></form>
+${d.policy ? `<p><small>آخر تحديث: <bdi dir="ltr">${esc(String(d.policy.updatedAt || "").replace("T", " ").slice(0, 16))} UTC</bdi></small></p>` : ""}</section>`;
+    const years = (d.years || []).map((y) => `<option value="${esc(y.id)}" ${y.id === d.yearId ? "selected" : ""}>${esc(y.name)}</option>`).join("");
+    const rows = (d.suggestions || []).map(
+      (r) => `<tr><td><input type="checkbox" name="chargeIds" value="${esc(r.chargeId)}" checked aria-label="اختيار ${esc(r.studentName)} · ${esc(r.feeName)}"></td><td>${esc(r.studentName)}<br><small dir="ltr">${esc(r.studentNumber)}</small></td><td>${esc(r.childOrder)} من ${esc(r.familySize)}${r.dateOfBirth ? "" : ' <small class="fin-warning">تاريخ الميلاد غير مسجل</small>'}</td><td>${esc(r.feeName)}</td><td>${money(r.gross, r.currency)}</td><td>${money(r.balance, r.currency)}</td><td>${money(r.suggestedAmount, r.currency)}${r.capped ? '<br><small>محدود بالرصيد المتبقي</small>' : ""}</td></tr>`,
+    );
+    const suggestions = `<section class="sql-card"><h3>الخصومات المقترحة</h3>
+<label>السنة الدراسية<select data-fin-sibling-year>${years}</select></label>
+${!d.policy?.isEnabled
+      ? "<p>فعّل السياسة واحفظها لعرض الخصومات المقترحة.</p>"
+      : rows.length
+        ? `<form data-fin-form="sibling-requests"><fieldset>${table(["", "الطالب", "ترتيبه بين إخوته", "البند", "أصل الرسم", "المتبقي", "الخصم المقترح"], rows, "رسوم مفتوحة مؤهلة لخصم الإخوة ولا يوجد لها طلب قائم")}
+<div class="sql-actions"><button type="submit" class="awn-btn awn-btn--primary">إرسال المحدد لطلبات الاعتماد</button></div></fieldset></form>`
+        : "<p>لا توجد رسوم مؤهلة حاليًا. يشترط أن يكون الإخوة مربوطين بولي الأمر نفسه، ولهم حسابات مالية في السنة المختارة، ورسوم مفتوحة على البنود المشمولة.</p>"
+    }</section>`;
+    return policyForm + suggestions;
+  }
   async function render(s) {
     let content;
     if (!s.parent && (!s.approvals || s.view !== "requests" || s.account))
@@ -222,6 +259,12 @@
     } else if (s.view === "requests") {
       const d = await AwnHttp.data(s.base + `/approvals?limit=50&offset=${s.requestOffset}`);
       content = requestsHtml(s, d);
+    } else if (s.view === "siblings") {
+      s.siblings = await AwnHttp.data(
+        s.base + "/sibling-discounts" + (s.siblingYear ? "?yearId=" + encodeURIComponent(s.siblingYear) : ""),
+      );
+      s.siblingYear = s.siblings.yearId || "";
+      content = siblingHtml(s, s.siblings);
     } else if (s.view === "items") {
       content = `<section class="sql-card"><h3>بنود الرسوم</h3>${s.catalog.canManage ? form("item", field("رمز البند", "code", "text", 'required maxlength="40"') + field("اسم البند", "name", "text", 'required maxlength="160"') + field("الوصف", "description", "text", 'maxlength="500"')) : ""}${table(
         ["الرمز", "البند", "الحالة"],
@@ -246,6 +289,7 @@
           ] : [
             ["accounts", "حسابات الطلاب"],
             ["items", "بنود الرسوم"],
+            ["siblings", "خصم الإخوة"],
             ["requests", "طلبات الاعتماد"],
           ])
             .map(([key, title]) =>
@@ -361,6 +405,12 @@
       if (e.target.closest("[data-fin-form]")) s.dirty = true;
     };
     host.onchange = (e) => {
+      if (e.target.matches("[data-fin-sibling-year]")) {
+        if (s.busy || !discard(s)) return;
+        s.siblingYear = e.target.value;
+        act(s, () => render(s));
+        return;
+      }
       if (e.target.closest("[data-fin-form]")) s.dirty = true;
     };
     host.onclick = async (e) => {
@@ -486,6 +536,63 @@
         return;
       }
       if (!f.dataset.finForm) return;
+      if (f.dataset.finForm === "sibling-policy" || f.dataset.finForm === "sibling-requests") {
+        const fd = new FormData(f);
+        const policy = f.dataset.finForm === "sibling-policy";
+        const chargeIds = fd.getAll("chargeIds");
+        if (!policy && chargeIds.length === 0) {
+          message(s, "اختر رسمًا واحدًا على الأقل.", true);
+          return;
+        }
+        if (!policy && window.AwnUI && typeof window.AwnUI.confirm === "function") {
+          const ok = await window.AwnUI.confirm({
+            title: "إرسال خصومات الإخوة للاعتماد",
+            body: `سيُنشأ ${chargeIds.length} طلب خصم بانتظار اعتماد مسؤول آخر مخوّل. لن يتغير أي رصيد قبل الاعتماد.`,
+            confirmLabel: "إرسال للاعتماد",
+            danger: false,
+          });
+          if (!ok) return;
+        }
+        await act(s, async () => {
+          const controls = f.querySelector("fieldset");
+          controls.disabled = true;
+          try {
+            if (policy) {
+              await AwnHttp.data(s.base + "/sibling-discounts/policy", {
+                method: "PUT",
+                body: JSON.stringify({
+                  isEnabled: fd.get("isEnabled") === "on",
+                  discountPercent: Number(fd.get("discountPercent")),
+                  startsFromChild: Number(fd.get("startsFromChild")),
+                  siblingOrder: fd.get("siblingOrder"),
+                  feeItemIds: fd.getAll("feeItemIds"),
+                  revision: f.dataset.revision || null,
+                }),
+              });
+              s.dirty = false;
+              await render(s);
+              message(s, "حُفظت سياسة خصم الإخوة.");
+            } else {
+              const result = await AwnHttp.data(s.base + "/sibling-discounts/requests", {
+                method: "POST",
+                body: JSON.stringify({ yearId: s.siblingYear, chargeIds }),
+              });
+              s.dirty = false;
+              await render(s);
+              const skipped = result.skipped || [];
+              message(
+                s,
+                `أُرسل ${result.created.length} طلب خصم للاعتماد.` +
+                  (skipped.length ? ` لم يُرسل ${skipped.length}: ${skipped[0].reason}` : ""),
+                skipped.length > 0 && result.created.length === 0,
+              );
+            }
+          } finally {
+            controls.disabled = false;
+          }
+        });
+        return;
+      }
       const kind = f.dataset.finForm,
         values = Object.fromEntries(new FormData(f));
       let path, body;

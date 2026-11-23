@@ -50,11 +50,11 @@ function client() {
     async data(p) {
       return (await expect(await this.request(p), 200, p)).data;
     },
-    async login(username) {
+    async login(username, secret = password, status = 200) {
       csrf = (await (await this.request("/index.html")).text()).match(
         /name="awn-csrf-token" content="([^"]+)"/,
       )[1];
-      await expect(await this.send("/api/auth/login", { username, password }), 200, "login " + username);
+      await expect(await this.send("/api/auth/login", { username, password: secret }), status, "login " + username);
     },
     async logout() {
       return expect(await this.send("/api/auth/logout", {}), 204, "logout");
@@ -336,7 +336,7 @@ const person = (id, n) => ({
     await expect(await rootClient.send('/api/admin/users',{name:'Retired role probe',username:'retired.'+nonce+'.'+retired,role:retired,scope:'school:'+school}),400,'Retired role cannot be provisioned');
   }
   const workspace=await rootClient.data('/api/workspace?schoolId='+school);
-  for(const module of ['academic','enrollments','grading-policies','admissions','students','guardians','family','finance','payroll','employees','contracts','leaves','balances'])
+  for(const module of ['academic','enrollments','grading-policies','admissions','students','guardians','family','finance','payroll','employees','contracts','leaves','balances','transport','clinic','tenancy'])
     assert(workspace.modules.some(m=>m.id===module),'Admin module '+module);
   for (const route of [
     `/api/payroll/${school}/contracts`, `/api/payroll/${school}/components`, `/api/payroll/${school}/runs`,
@@ -352,6 +352,98 @@ const person = (id, n) => ({
   }), 200, "Admin creates transport route")).data.id;
   assert((await rootClient.data(`/api/transport/${school}/routes/${routeId}`)));
   await expect(await parent.request(`/api/payroll/${school}/contracts`),403,"Guardian cannot read staff contracts");
+
+  // ---- Restored administrative services (transport, clinic, tenancy) under the six-role model ----
+  await rootClient.data(`/api/clinic/${school}/options`);
+  await rootClient.data(`/api/clinic/${school}/encounters`);
+  await rootClient.data(`/api/tenancy/organizations`);
+  await expect(await teacher.request(`/api/clinic/${school}/encounters`), 403, "Teacher cannot read clinic records");
+  await expect(await parent.request(`/api/tenancy/overview`), 403, "Guardian cannot read platform licensing");
+  await expect(await teacher.send(`/api/transport/${school}/routes`, { code: "DENY-" + nonce, name: "x", status: "active" }), 403, "Teacher cannot manage transport");
+
+  // ---- Password lifecycle (057) ----
+  const pwUser = "flow.qa.password." + nonce;
+  const created = (await expect(await rootClient.send("/api/admin/users", { name: "Flow QA password", username: pwUser, role: "teacher", scope: "school:" + school }), 201, "Account for password checks")).data;
+  const pwId = created.user.id;
+  const reset = (await expect(await rootClient.send(`/api/admin/users/${pwId}/password-reset`, {}), 200, "Admin issues temporary password")).data;
+  assert.equal(typeof reset.temporaryPassword, "string"); checks++;
+  assert(reset.temporaryPassword.length >= 14); checks++;
+  const me = (await rootClient.data("/api/auth/me")).user;
+  await expect(await rootClient.send(`/api/admin/users/${me.id}/password-reset`, {}), 409, "Admin cannot reset own password from the account table");
+  await expect(await teacher.send(`/api/admin/users/${pwId}/password-reset`, {}), 403, "Teacher cannot reset passwords");
+  const pw = client();
+  await pw.login(pwUser, reset.temporaryPassword);
+  assert.equal((await pw.data("/api/auth/me")).user.mustChangePassword, true); checks++;
+  const gated = await expect(await pw.request(`/api/teaching/mine`), 403, "Temporary password blocks data APIs");
+  assert.equal(gated.code, "PASSWORD_CHANGE_REQUIRED"); checks++;
+  const gatedPage = await expect(await pw.request(`/finance/receipts/${school}/${crypto.randomUUID()}`), 403, "Temporary password blocks document pages");
+  assert(String(gatedPage).includes("كلمة المرور المؤقتة")); checks++;
+  await expect(await pw.request("/teacher-dashboard.html"), 200, "Dashboard shell stays reachable to show the change dialog");
+  const strong = "Flow" + crypto.randomBytes(6).toString("hex") + "9q";
+  await expect(await pw.send("/api/auth/password", { currentPassword: "wrong-" + strong, newPassword: strong }), 400, "Wrong current password rejected");
+  await expect(await pw.send("/api/auth/password", { currentPassword: reset.temporaryPassword, newPassword: "short1" }), 400, "Short password rejected");
+  await expect(await pw.send("/api/auth/password", { currentPassword: reset.temporaryPassword, newPassword: "ab" + pwUser + "12" }), 400, "Password containing the username rejected");
+  const changed = (await expect(await pw.send("/api/auth/password", { currentPassword: reset.temporaryPassword, newPassword: strong }), 200, "Temporary password replaced")).data;
+  assert.equal(changed.user.mustChangePassword, false); checks++;
+  const afterChange = await pw.request(`/api/teaching/mine`);
+  assert(!(await afterChange.text()).includes("PASSWORD_CHANGE_REQUIRED")); checks++;
+  await client().login(pwUser, reset.temporaryPassword, 401);
+  await client().login(pwUser, strong);
+
+  // ---- Finance: receipt QR (058) and sibling discount (059) ----
+  const fin = `/api/finance/${school}`;
+  const finMake = async (route, body, label) => (await expect(await rootClient.send(fin + route, { requestId: crypto.randomUUID(), ...body }), 201, label)).data.id;
+  const sibling = await (async () => {
+    const username = "flow.qa.sibling." + nonce;
+    await expect(await rootClient.send("/api/admin/users", { name: "Flow QA sibling", username, role: "student", scope: "school:" + school }), 201, "Sibling account");
+    const candidate = (await admissions.data(`/api/people/${school}/students/accounts?search=${username}`)).records.find((r) => r.username === username);
+    assert(candidate); checks++;
+    // Sorts after FLOW-student-..., so this child is second in the family.
+    return make(admissions, `/api/people/${school}/students`, { givenName: "Flow QA", familyName: "sibling", accountId: candidate.id, personRevision: candidate.personRevision, number: "FLOW-zsibling-" + nonce, status: "active" });
+  })();
+  await make(admissions, `/api/school-links/${school}/guardians`, {
+    studentId: sibling, guardianId: p.id, relationshipCode: "father", isPrimaryContact: true,
+    canViewAttendance: true, canViewGrades: true, canViewFinance: false, validFrom: start, status: "active", note: "Sibling discount flow",
+  });
+  const feeItem = await finMake("/items", { code: "SIB-" + nonce, name: "رسوم دراسية فحص", description: null }, "Fee item");
+  const charges = {};
+  for (const [key, student] of [["first", s.id], ["second", sibling]]) {
+    const account = await finMake("/accounts", { studentId: student, yearId: year, currency: "JOD" }, "Fee account " + key);
+    charges[key] = await finMake(`/accounts/${account}/charges`, { feeItemId: feeItem, amount: 1000, description: null, installments: [{ dueDate: "2026-12-01", amount: 1000 }] }, "Charge " + key);
+    charges[key + "Account"] = account;
+  }
+  // Receipt QR: pay part of the first child's installment, then verify the printed QR publicly.
+  let statement = await rootClient.data(`${fin}/accounts/${charges.firstAccount}`);
+  const installment = statement.installments.find((i) => i.chargeId === charges.first);
+  await finMake(`/installments/${installment.id}/payments`, { amount: 250, method: "cash", reference: null }, "Cash payment");
+  statement = await rootClient.data(`${fin}/accounts/${charges.firstAccount}`);
+  const receiptId = statement.payments.find((r) => r.installmentId === installment.id).receiptId;
+  const receipt = await rootClient.data(`${fin}/receipts/${receiptId}`);
+  assert.match(receipt.verificationPath, /^\/receipts\/verify\/[0-9a-f-]{36}\/[0-9A-F]{64}$/); checks++;
+  const verify = await (await fetch(base + "/api" + receipt.verificationPath)).json();
+  assert.equal(verify.data.valid, true); checks++;
+  assert.equal(Number(verify.data.amount), 250); checks++;
+  const tampered = receipt.verificationPath.slice(0, -1) + (receipt.verificationPath.endsWith("A") ? "B" : "A");
+  assert.equal((await (await fetch(base + "/api" + tampered)).json()).data.valid, false); checks++;
+  assert.equal((await fetch(base + receipt.verificationPath)).status, 200); checks++;
+  // Sibling discount: the school sets the rule, only the second child is suggested, requests are not duplicated.
+  const before = await rootClient.data(`${fin}/sibling-discounts?yearId=${year}`);
+  await expect(await rootClient.send(`${fin}/sibling-discounts/policy`, { isEnabled: true, discountPercent: 10, startsFromChild: 2, siblingOrder: "registration", feeItemIds: [feeItem], revision: before.policy?.revision ?? null }, "PUT"), 200, "Save sibling policy");
+  await expect(await rootClient.send(`${fin}/sibling-discounts/policy`, { isEnabled: true, discountPercent: 10, startsFromChild: 2, siblingOrder: "registration", feeItemIds: [feeItem], revision: before.policy?.revision ?? null }, "PUT"), 409, "Stale sibling policy revision rejected");
+  await expect(await rootClient.send(`${fin}/sibling-discounts/policy`, { isEnabled: true, discountPercent: 0, startsFromChild: 2, siblingOrder: "registration", feeItemIds: [feeItem], revision: null }, "PUT"), 400, "Zero percent rejected");
+  const suggested = (await rootClient.data(`${fin}/sibling-discounts?yearId=${year}`)).suggestions;
+  const second = suggested.find((r) => r.chargeId === charges.second);
+  assert(second, "Second child is suggested"); checks++;
+  assert.equal(Number(second.suggestedAmount), 100); checks++;
+  assert(!suggested.some((r) => r.chargeId === charges.first), "First child is not discounted"); checks++;
+  await expect(await teacher.request(`${fin}/sibling-discounts`), 403, "Teacher cannot read sibling policy");
+  const sent = (await expect(await rootClient.send(`${fin}/sibling-discounts/requests`, { yearId: year, chargeIds: [charges.second, charges.first] }), 200, "Send sibling discount for approval")).data;
+  assert.equal(sent.created.length, 1); checks++;
+  assert.equal(sent.skipped.length, 1); checks++;
+  statement = await rootClient.data(`${fin}/accounts/${charges.secondAccount}`);
+  assert.equal(Number(statement.charges.find((c) => c.id === charges.second).balance), 1000, "Balance unchanged before approval"); checks++;
+  const again = (await expect(await rootClient.send(`${fin}/sibling-discounts/requests`, { yearId: year, chargeIds: [charges.second] }), 200, "Repeat sibling request")).data;
+  assert.equal(again.created.length, 0, "Pending sibling request is not duplicated"); checks++;
   await expect(await teacher.request(`/api/payroll/${school}/runs`),403,"Teacher cannot read payroll administration");
   fs.writeFileSync(path.join(awnReportRoot,'artifacts/finance-flow-fixture.json'),JSON.stringify({school,year,student:s,parent:p,link,teacher:t,assignment,subject,section}));
   fs.writeFileSync(path.join(awnReportRoot,'artifacts/six-role-flow-result.json'),JSON.stringify({database:state.Database,checks,result:'PASS'}));

@@ -55,6 +55,9 @@
 .awn-sidebar .awn-sidebar__footer>a .awn-logout__icon { width:28px; height:28px; border-radius:var(--radius-sm); background:var(--color-surface-muted); color:var(--color-text-muted); }
 .awn-sidebar .awn-sidebar__footer>a:hover { background:var(--color-danger-soft); border-color:#f0c4cb; color:var(--color-danger); }
 .awn-sidebar .awn-sidebar__footer>a:hover .awn-logout__icon { background:#f8d9de; color:var(--color-danger); }
+.awn-sidebar .awn-sidebar__footer>a[data-change-password] { margin-bottom:8px; }
+.awn-sidebar .awn-sidebar__footer>a[data-change-password]:hover { background:var(--color-brand-soft); border-color:var(--color-border-strong); color:var(--color-brand); }
+.awn-sidebar .awn-sidebar__footer>a[data-change-password]:hover .awn-logout__icon { background:var(--color-brand-subtle); color:var(--color-brand); }
 .awn-sidebar a:focus-visible,.awn-sidebar button:focus-visible { outline:3px solid var(--color-focus-ring)!important; outline-offset:2px; }
 
 /* ---------- 3. Header ---------- */

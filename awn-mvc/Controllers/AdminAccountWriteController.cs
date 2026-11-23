@@ -38,7 +38,9 @@ public sealed class AdminAccountWriteController(AdminAccountManagement managemen
                 user = new
                 {
                     id
-                }
+                },
+                // Shown once to the administrator; it is never stored in plain text.
+                temporaryPassword = management.IssuedTemporaryPassword
             }
         });
     });
@@ -57,6 +59,12 @@ public sealed class AdminAccountWriteController(AdminAccountManagement managemen
                 }
             }
         });
+    });
+    [HttpPost("{id:guid}/password-reset")]
+    public Task<IActionResult> ResetPassword(Guid id, CancellationToken cancellation) => Execute(async actor =>
+    {
+        var temporaryPassword = await management.ResetPasswordAsync(actor, id, cancellation);
+        return Ok(new { success = true, data = new { id, temporaryPassword } });
     });
     [HttpPatch("{id:guid}/status")]
     public Task<IActionResult> Status(Guid id, AccountStatusInput input, CancellationToken cancellation) => Execute(async actor =>

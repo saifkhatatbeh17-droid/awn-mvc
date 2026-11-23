@@ -20,7 +20,9 @@
     "test:database:install": "powershell -NoProfile -File scripts/qa/verify-operations-install.ps1",
     "inventory": "node scripts/requirements/inventory.cjs",
     "test:roles": "powershell -NoProfile -File scripts/qa/role-boundaries-qa.ps1",
-    "test:login:routes": "node tests/roles/verify-login-redirects.cjs"
+    "test:login:routes": "node tests/roles/verify-login-redirects.cjs",
+    "test:clean-install": "node tests/clean-install/verify-critical-fixes.cjs",
+    "test:keyset-paging": "node tests/clean-install/verify-keyset-paging.cjs"
   },
   "devDependencies": {
     "jsdom": "30.1.2",

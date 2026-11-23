@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using awn_mvc.Authentication;
 using awn_mvc.AccountManagement;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
+using System.Text;
 using static awn_mvc.SchoolOperations.SchoolOperation;
 using awn_mvc.SchoolOperations;
 
@@ -26,9 +28,14 @@ public sealed record PaymentInput(Guid RequestId, decimal Amount, string Method,
 public sealed record ApprovalInput(Guid RequestId, string Type, Guid? PaymentId, decimal Amount, string Reason);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DecisionInput(Guid RequestId, string Revision, string Decision, string Note);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SiblingPolicyInput(bool IsEnabled, decimal DiscountPercent, int StartsFromChild, string SiblingOrder, List<Guid> FeeItemIds, string? Revision);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SiblingRequestInput(Guid YearId, List<Guid> ChargeIds);
 
-public sealed class FinanceService(SqlAccountStore accounts)
+public sealed class FinanceService(SqlAccountStore accounts, IDataProtectionProvider protection)
 {
+    private readonly IDataProtector receiptTokens = protection.CreateProtector("Awn.Receipt.058");
     private const string ApprovalPermission = "finance.approve";
     private const string OwnRequest = """
         (r.RequestedByUserId=@u OR EXISTS(
@@ -354,7 +361,8 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         await using (var cmd = Command(c, t, "EXEC finance.SettlePaymentAttempt @SchoolId=@s,@PaymentAttemptId=@id,@ActorUserId=@u,@ProviderReference=@r;", ("@s", SqlDbType.UniqueIdentifier, school), ("@id", SqlDbType.UniqueIdentifier, attempt), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@r", SqlDbType.NVarChar, reference)))
             payment = (Guid)(await cmd.ExecuteScalarAsync(ct))!;
         var receipt = Guid.NewGuid();
-        await using (var cmd = Command(c, t, "INSERT finance.Receipt(ReceiptId,SchoolId,PaymentId,Serial,VerificationTokenHash)VALUES(@id,@s,@p,@serial,@hash);", ("@id", SqlDbType.UniqueIdentifier, receipt), ("@s", SqlDbType.UniqueIdentifier, school), ("@p", SqlDbType.UniqueIdentifier, payment), ("@serial", SqlDbType.NVarChar, "AWN-" + today.ToString("yyyyMMdd") + "-" + receipt.ToString("N").ToUpperInvariant()), ("@hash", SqlDbType.Binary, SHA256.HashData(RandomNumberGenerator.GetBytes(32)))))
+        var receiptToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        await using (var cmd = Command(c, t, "INSERT finance.Receipt(ReceiptId,SchoolId,PaymentId,Serial,VerificationTokenHash,EncryptedToken)VALUES(@id,@s,@p,@serial,@hash,@encrypted);", ("@id", SqlDbType.UniqueIdentifier, receipt), ("@s", SqlDbType.UniqueIdentifier, school), ("@p", SqlDbType.UniqueIdentifier, payment), ("@serial", SqlDbType.NVarChar, "AWN-" + today.ToString("yyyyMMdd") + "-" + receipt.ToString("N").ToUpperInvariant()), ("@hash", SqlDbType.Binary, SHA256.HashData(Encoding.UTF8.GetBytes(receiptToken))), ("@encrypted", SqlDbType.NVarChar, receiptTokens.Protect(receiptToken))))
             await cmd.ExecuteNonQueryAsync(ct);
         await Recalculate(c, t, school, (Guid)row["chargeId"]!, ct);
         return payment;
@@ -516,16 +524,202 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, school, "finance.read", ct);
-        var rows = await Rows(c, t, "SELECT r.ReceiptId AS id,r.Serial AS serial,r.IssuedAtUtc AS issuedAt,r.VoidedAtUtc AS voidedAt,r.VoidReason AS voidReason,p.PaymentId AS paymentId,p.Amount AS amount,p.CurrencyCode AS currency,p.ProviderReference AS reference,p.Status AS paymentStatus,pa.ProviderCode AS method,c.StudentFeeAccountId AS accountId,f.Name AS feeName,i.SequenceNo AS installmentNumber,COALESCE(rv.total,0) AS refunded FROM finance.Receipt r JOIN finance.Payment p ON p.SchoolId=r.SchoolId AND p.PaymentId=r.PaymentId JOIN finance.PaymentAttempt pa ON pa.SchoolId=p.SchoolId AND pa.PaymentAttemptId=p.PaymentAttemptId JOIN finance.Installment i ON i.SchoolId=pa.SchoolId AND i.InstallmentId=pa.InstallmentId JOIN finance.Charge c ON c.SchoolId=i.SchoolId AND c.ChargeId=i.ChargeId JOIN finance.FeeItem f ON f.SchoolId=c.SchoolId AND f.FeeItemId=c.FeeItemId OUTER APPLY(SELECT SUM(v.Amount) total FROM finance.PaymentReversal v WHERE v.SchoolId=p.SchoolId AND v.PaymentId=p.PaymentId) rv WHERE r.SchoolId=@s AND r.ReceiptId=@r;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@r", SqlDbType.UniqueIdentifier, receipt));
+        var rows = await Rows(c, t, "SELECT r.ReceiptId AS id,r.Serial AS serial,r.EncryptedToken AS token,r.IssuedAtUtc AS issuedAt,r.VoidedAtUtc AS voidedAt,r.VoidReason AS voidReason,p.PaymentId AS paymentId,p.Amount AS amount,p.CurrencyCode AS currency,p.ProviderReference AS reference,p.Status AS paymentStatus,pa.ProviderCode AS method,c.StudentFeeAccountId AS accountId,f.Name AS feeName,i.SequenceNo AS installmentNumber,COALESCE(rv.total,0) AS refunded FROM finance.Receipt r JOIN finance.Payment p ON p.SchoolId=r.SchoolId AND p.PaymentId=r.PaymentId JOIN finance.PaymentAttempt pa ON pa.SchoolId=p.SchoolId AND pa.PaymentAttemptId=p.PaymentAttemptId JOIN finance.Installment i ON i.SchoolId=pa.SchoolId AND i.InstallmentId=pa.InstallmentId JOIN finance.Charge c ON c.SchoolId=i.SchoolId AND c.ChargeId=i.ChargeId JOIN finance.FeeItem f ON f.SchoolId=c.SchoolId AND f.FeeItemId=c.FeeItemId OUTER APPLY(SELECT SUM(v.Amount) total FROM finance.PaymentReversal v WHERE v.SchoolId=p.SchoolId AND v.PaymentId=p.PaymentId) rv WHERE r.SchoolId=@s AND r.ReceiptId=@r;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@r", SqlDbType.UniqueIdentifier, receipt));
         if (rows.Count == 0)
             throw new OperationProblem(404, "الإيصال غير متاح.");
         var row = rows[0];
         var account = await Account(c, t, a, school, (Guid)row["accountId"]!, scope.Today, ct);
         await t.CommitAsync(ct);
+        string? verificationPath = null;
+        if (row["token"] is string encrypted)
+        {
+            try { verificationPath = "/receipts/verify/" + receipt + "/" + receiptTokens.Unprotect(encrypted); }
+            catch (CryptographicException) { throw new OperationProblem(503, "مفتاح التحقق من الإيصال غير متاح؛ راجع إعدادات حماية البيانات."); }
+        }
+        row.Remove("token");
         return new
         {
             receipt = row,
-            account
+            account,
+            verificationPath
         };
+    }
+
+    // ---- Sibling discount (migration 059): school-defined policy, suggested discounts, independent approval ----
+    private const string SiblingReasonPrefix = "خصم الإخوة";
+
+    private static void RequireFinanceAdmin(AccountSession a)
+    {
+        if (a.SqlRole != "admin")
+            throw new OperationProblem(403, "سياسة خصم الإخوة متاحة لمسؤول النظام فقط.");
+    }
+
+    private static async Task<Dictionary<string, object?>?> SiblingPolicyRow(SqlConnection c, SqlTransaction? t, Guid school, CancellationToken ct)
+    {
+        var rows = await Rows(c, t, "SELECT IsEnabled AS isEnabled,DiscountPercent AS discountPercent,StartsFromChild AS startsFromChild,SiblingOrder AS siblingOrder,UpdatedAtUtc AS updatedAt,RowVersion AS revision FROM finance.SiblingDiscountPolicy WHERE SchoolId=@s;", ct, ("@s", SqlDbType.UniqueIdentifier, school));
+        return rows.Count == 0 ? null : rows[0];
+    }
+
+    /// <summary>Open charges on covered fee items for students who rank at or after the policy's starting child within a family.</summary>
+    private static async Task<List<Dictionary<string, object?>>> SiblingSuggestions(SqlConnection c, SqlTransaction? t, Guid school, Guid year, Dictionary<string, object?> policy, DateOnly today, CancellationToken ct)
+    {
+        var order = (string)policy["siblingOrder"]! == "registration" ? "sp.CreatedAtUtc,sp.StudentNumber" : "COALESCE(p.DateOfBirth,'9999-12-31'),sp.StudentNumber";
+        var sql = "WITH family AS (" +
+            " SELECT DISTINCT sg.GuardianId,sg.StudentId FROM people.StudentGuardian sg" +
+            " JOIN people.StudentProfile sp ON sp.SchoolId=sg.SchoolId AND sp.StudentId=sg.StudentId AND sp.Status='active'" +
+            " WHERE sg.SchoolId=@s AND sg.Status='active' AND sg.ValidFrom<=@today AND (sg.ValidTo IS NULL OR sg.ValidTo>=@today)" +
+            " AND EXISTS(SELECT 1 FROM finance.StudentFeeAccount fa WHERE fa.SchoolId=@s AND fa.StudentId=sg.StudentId AND fa.SchoolYearId=@year AND fa.Status='active'))," +
+            " ranked AS (SELECT f.StudentId,ROW_NUMBER() OVER(PARTITION BY f.GuardianId ORDER BY " + order + ") AS childOrder,COUNT(*) OVER(PARTITION BY f.GuardianId) AS familySize" +
+            " FROM family f JOIN people.StudentProfile sp ON sp.SchoolId=@s AND sp.StudentId=f.StudentId JOIN people.Person p ON p.PersonId=sp.PersonId)," +
+            " eligible AS (SELECT StudentId,MAX(childOrder) AS childOrder,MAX(familySize) AS familySize FROM ranked GROUP BY StudentId HAVING MAX(childOrder)>=@from)" +
+            " SELECT q.id AS chargeId,q.feeName,q.gross,q.balance,q.currency,q.dueDate,e.childOrder,e.familySize,sp.StudentId AS studentId,sp.StudentNumber AS studentNumber," +
+            " COALESCE(NULLIF(per.PreferredName,N''),CONCAT(per.GivenName,N' ',per.FamilyName)) AS studentName,per.DateOfBirth AS dateOfBirth," +
+            " (SELECT COUNT(*) FROM finance.ApprovalRequest pr WHERE pr.SchoolId=@s AND pr.ChargeId=q.id AND pr.RequestType='discount' AND pr.Reason LIKE @prefix) AS priorRequests" +
+            " FROM (" + ChargeQuery + " WHERE x.SchoolId=@s AND x.Status IN('open','partially_paid')) q" +
+            " JOIN finance.StudentFeeAccount fa ON fa.SchoolId=@s AND fa.StudentFeeAccountId=q.accountId AND fa.SchoolYearId=@year" +
+            " JOIN eligible e ON e.StudentId=fa.StudentId" +
+            " JOIN people.StudentProfile sp ON sp.SchoolId=@s AND sp.StudentId=fa.StudentId" +
+            " JOIN people.Person per ON per.PersonId=sp.PersonId" +
+            " WHERE q.balance>0 AND EXISTS(SELECT 1 FROM finance.SiblingDiscountFeeItem i WHERE i.SchoolId=@s AND i.FeeItemId=q.feeItemId)" +
+            " AND NOT EXISTS(SELECT 1 FROM finance.ApprovalRequest r WHERE r.SchoolId=@s AND r.ChargeId=q.id AND r.RequestType='discount' AND r.Status IN('pending','approved') AND r.Reason LIKE @prefix)" +
+            " ORDER BY studentName,q.dueDate;";
+        var rows = await Rows(c, t, sql, ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@year", SqlDbType.UniqueIdentifier, year), ("@today", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)), ("@from", SqlDbType.Int, Convert.ToInt32(policy["startsFromChild"])), ("@prefix", SqlDbType.NVarChar, SiblingReasonPrefix + "%"));
+        var percent = Convert.ToDecimal(policy["discountPercent"]);
+        foreach (var r in rows)
+        {
+            var digits = (string)r["currency"]! == "JOD" ? 3 : 2;
+            var full = Math.Round(Money(r, "gross") * percent / 100m, digits, MidpointRounding.AwayFromZero);
+            var amount = Math.Min(full, Money(r, "balance"));
+            r["suggestedAmount"] = amount;
+            r["capped"] = amount < full;
+        }
+        return rows.Where(r => Money(r, "suggestedAmount") > 0).ToList();
+    }
+
+    public async Task<object> SiblingDiscounts(AccountSession a, Guid school, Guid? yearId, CancellationToken ct)
+    {
+        RequireFinanceAdmin(a);
+        School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        var scope = await Scope(c, null, a, school, "finance.read", ct);
+        var policy = await SiblingPolicyRow(c, null, school, ct);
+        var items = await Rows(c, null, "SELECT f.FeeItemId AS id,f.Code AS code,f.Name AS name,CAST(CASE WHEN i.FeeItemId IS NULL THEN 0 ELSE 1 END AS bit) AS covered FROM finance.FeeItem f LEFT JOIN finance.SiblingDiscountFeeItem i ON i.SchoolId=f.SchoolId AND i.FeeItemId=f.FeeItemId WHERE f.SchoolId=@s AND f.Status='active' ORDER BY f.Name;", ct, ("@s", SqlDbType.UniqueIdentifier, school));
+        var years = await Rows(c, null, "SELECT SchoolYearId AS id,Name AS name,Status AS status,StartDate AS startDate,EndDate AS endDate FROM core.SchoolYear WHERE SchoolId=@s ORDER BY StartDate DESC;", ct, ("@s", SqlDbType.UniqueIdentifier, school));
+        if (yearId is not null && years.All(y => (Guid)y["id"]! != yearId))
+            throw new OperationProblem(404, "السنة الدراسية غير متاحة.");
+        var today = scope.Today;
+        var year = yearId
+            ?? years.Where(y => (DateOnly)y["startDate"]! <= today && (DateOnly)y["endDate"]! >= today).Select(y => (Guid?)y["id"]).FirstOrDefault()
+            ?? years.Select(y => (Guid?)y["id"]).FirstOrDefault();
+        var suggestions = policy is not null && (bool)policy["isEnabled"]! && year is Guid selected
+            ? await SiblingSuggestions(c, null, school, selected, policy, scope.Today, ct)
+            : [];
+        return new { policy, feeItems = items, years, yearId = year, suggestions };
+    }
+
+    public async Task<object> SaveSiblingPolicy(AccountSession a, Guid school, SiblingPolicyInput x, CancellationToken ct)
+    {
+        RequireFinanceAdmin(a);
+        School(a, school);
+        if (x.DiscountPercent is <= 0 or > 100 || decimal.Round(x.DiscountPercent, 2) != x.DiscountPercent)
+            throw new OperationProblem(400, "نسبة الخصم بين 0.01 و100 وبخانتين عشريتين كحد أقصى.");
+        if (x.StartsFromChild is < 2 or > 10)
+            throw new OperationProblem(400, "يبدأ الخصم من الابن الثاني حتى العاشر.");
+        if (x.SiblingOrder is not ("birth_date" or "registration"))
+            throw new OperationProblem(400, "طريقة ترتيب الإخوة غير صالحة.");
+        var feeItems = (x.FeeItemIds ?? []).Distinct().ToList();
+        if (x.IsEnabled && feeItems.Count == 0)
+            throw new OperationProblem(400, "اختر بندًا ماليًا واحدًا على الأقل يشمله الخصم.");
+        if (feeItems.Count > 100)
+            throw new OperationProblem(400, "عدد البنود أكبر من المسموح.");
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, school, "finance.manage", ct);
+        var existing = await Rows(c, t, "SELECT RowVersion AS revision FROM finance.SiblingDiscountPolicy WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s;", ct, ("@s", SqlDbType.UniqueIdentifier, school));
+        if (existing.Count > 0 && (string)existing[0]["revision"]! != x.Revision)
+            throw new OperationProblem(409, "عدّل مستخدم آخر السياسة. حدّث الصفحة وأعد المحاولة.");
+        foreach (var item in feeItems)
+        {
+            var found = await Rows(c, t, "SELECT 1 AS ok FROM finance.FeeItem WHERE SchoolId=@s AND FeeItemId=@f AND Status='active';", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@f", SqlDbType.UniqueIdentifier, item));
+            if (found.Count == 0)
+                throw new OperationProblem(400, "أحد البنود المالية غير متاح.");
+        }
+        var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@on", SqlDbType.Bit, x.IsEnabled), ("@pct", SqlDbType.Decimal, x.DiscountPercent), ("@from", SqlDbType.TinyInt, (byte)x.StartsFromChild), ("@order", SqlDbType.VarChar, x.SiblingOrder), ("@u", SqlDbType.UniqueIdentifier, a.Id) };
+        await using (var cmd = Command(c, t, existing.Count == 0
+            ? "INSERT finance.SiblingDiscountPolicy(SchoolId,IsEnabled,DiscountPercent,StartsFromChild,SiblingOrder,UpdatedByUserId)VALUES(@s,@on,@pct,@from,@order,@u);"
+            : "UPDATE finance.SiblingDiscountPolicy SET IsEnabled=@on,DiscountPercent=@pct,StartsFromChild=@from,SiblingOrder=@order,UpdatedByUserId=@u,UpdatedAtUtc=SYSUTCDATETIME() WHERE SchoolId=@s;", ps))
+            await cmd.ExecuteNonQueryAsync(ct);
+        await using (var clear = Command(c, t, "DELETE finance.SiblingDiscountFeeItem WHERE SchoolId=@s;", ("@s", SqlDbType.UniqueIdentifier, school)))
+            await clear.ExecuteNonQueryAsync(ct);
+        foreach (var item in feeItems)
+        {
+            await using var add = Command(c, t, "INSERT finance.SiblingDiscountFeeItem(SchoolId,FeeItemId)VALUES(@s,@f);", ("@s", SqlDbType.UniqueIdentifier, school), ("@f", SqlDbType.UniqueIdentifier, item));
+            await add.ExecuteNonQueryAsync(ct);
+        }
+        await Audit(c, t, a, school, scope.Org, "finance.sibling_policy.saved", "finance.SiblingDiscountPolicy", school, new { x.IsEnabled, x.DiscountPercent, x.StartsFromChild, x.SiblingOrder, feeItems }, ct);
+        await t.CommitAsync(ct);
+        return new { saved = true };
+    }
+
+    /// <summary>Turns selected suggestions into discount approval requests. Amounts are recomputed on the server.</summary>
+    public async Task<object> RequestSiblingDiscounts(AccountSession a, Guid school, SiblingRequestInput x, CancellationToken ct)
+    {
+        RequireFinanceAdmin(a);
+        School(a, school);
+        var wanted = (x.ChargeIds ?? []).Distinct().ToList();
+        if (wanted.Count is 0 or > 200)
+            throw new OperationProblem(400, "اختر بين رسم واحد و200 رسم.");
+        List<Dictionary<string, object?>> suggestions;
+        Dictionary<string, object?> policy;
+        await using (var c = accounts.Connect())
+        {
+            await c.OpenAsync(ct);
+            var scope = await Scope(c, null, a, school, "finance.manage", ct);
+            policy = await SiblingPolicyRow(c, null, school, ct) ?? throw new OperationProblem(409, "احفظ سياسة خصم الإخوة أولًا.");
+            if (!(bool)policy["isEnabled"]!)
+                throw new OperationProblem(409, "سياسة خصم الإخوة غير مفعلة.");
+            suggestions = await SiblingSuggestions(c, null, school, x.YearId, policy, scope.Today, ct);
+        }
+        var created = new List<object>();
+        var skipped = new List<object>();
+        foreach (var chargeId in wanted)
+        {
+            var s = suggestions.FirstOrDefault(r => (Guid)r["chargeId"]! == chargeId);
+            if (s is null)
+            {
+                skipped.Add(new { chargeId, reason = "لم يعد الرسم مؤهلًا أو له طلب خصم إخوة قائم." });
+                continue;
+            }
+            var amount = Money(s, "suggestedAmount");
+            var reason = $"{SiblingReasonPrefix} {Convert.ToDecimal(policy["discountPercent"]):0.##}% — الابن رقم {s["childOrder"]} من {s["familySize"]} في الأسرة وفق سياسة المدرسة.";
+            // Deterministic request id: repeating the same click never creates a second request.
+            // Prior (rejected) sibling requests change the key, so a new attempt after a rejection is a new request.
+            var requestId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"sibling:{school}:{chargeId}:{amount}:{a.Id}:{s["priorRequests"]}"))[..16]);
+            try
+            {
+                var id = await Request(a, school, chargeId, new ApprovalInput(requestId, "discount", null, amount, reason), ct);
+                created.Add(new { chargeId, requestId = id, amount });
+            }
+            catch (OperationProblem e) { skipped.Add(new { chargeId, reason = e.Message }); }
+        }
+        return new { created, skipped };
+    }
+
+    /// <summary>Public check of a printed receipt. Reveals only serial, school, amount, date and validity.</summary>
+    public async Task<object> VerifyReceipt(Guid id, string token, CancellationToken ct)
+    {
+        if (token.Length != 64 || !token.All(Uri.IsHexDigit))
+            return new { valid = false, status = "invalid" };
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        var rows = await Rows(c, null, "SELECT r.Serial AS serial,r.IssuedAtUtc AS issuedAt,r.VoidedAtUtc AS voidedAt,p.Amount AS amount,p.CurrencyCode AS currency,p.Status AS paymentStatus,sc.Name AS schoolName FROM finance.Receipt r JOIN finance.Payment p ON p.SchoolId=r.SchoolId AND p.PaymentId=r.PaymentId JOIN core.School sc ON sc.SchoolId=r.SchoolId WHERE r.ReceiptId=@id AND r.VerificationTokenHash=@hash;", ct, ("@id", SqlDbType.UniqueIdentifier, id), ("@hash", SqlDbType.Binary, SHA256.HashData(Encoding.UTF8.GetBytes(token.ToUpperInvariant()))));
+        if (rows.Count != 1)
+            return new { valid = false, status = "invalid" };
+        var r = rows[0];
+        var payment = (string)r["paymentStatus"]!;
+        var state = r["voidedAt"] is not null ? "voided" : payment is "reversed" or "refunded" ? "refunded" : payment == "partially_refunded" ? "partially_refunded" : "valid";
+        return new { valid = state == "valid", status = state, serial = r["serial"], schoolName = r["schoolName"], amount = r["amount"], currency = r["currency"], issuedAt = r["issuedAt"] };
     }
 }

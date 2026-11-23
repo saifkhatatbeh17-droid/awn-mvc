@@ -1,0 +1,32 @@
+@model System.Text.Json.JsonElement
+@{
+    Layout = null;
+    var status = Model.GetProperty("status").GetString();
+    var title = status switch
+    {
+        "valid" => "إيصال صحيح ومسجل في منظومة المدرسة",
+        "partially_refunded" => "إيصال صحيح، وأُعيد جزء من المبلغ لاحقًا",
+        "refunded" => "إيصال مسجل، لكن المبلغ أُعيد أو عُكس",
+        "voided" => "الإيصال ملغى",
+        _ => "تعذر مطابقة الإيصال"
+    };
+    string? amount = null, issued = null;
+    if (Model.TryGetProperty("amount", out var a) && a.ValueKind == System.Text.Json.JsonValueKind.Number)
+        amount = a.GetDecimal().ToString("N3", System.Globalization.CultureInfo.InvariantCulture) + " " + Model.GetProperty("currency").GetString();
+    if (Model.TryGetProperty("issuedAt", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.String)
+        issued = d.GetDateTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>التحقق من الإيصال | عون</title><link rel="stylesheet" href="/assets/css/variables.css"><link rel="stylesheet" href="/assets/css/grading-workspace.css"></head>
+<body class="gr-certificate"><main>
+<h1>التحقق من إيصال عون</h1>
+<h2>@title</h2>
+@if (Model.TryGetProperty("serial", out var serial))
+{
+    <p>رقم الإيصال: <b dir="ltr">@serial.GetString()</b></p>
+    <p>المدرسة: @Model.GetProperty("schoolName").GetString()</p>
+    @if (amount is not null) { <p>المبلغ: <b dir="ltr">@amount</b></p> }
+    @if (issued is not null) { <p>تاريخ الإصدار: <b dir="ltr">@issued</b></p> }
+}
+<p>هذه الصفحة تؤكد صحة الإيصال فقط. لتفاصيل حساب الطالب استخدم حساب ولي الأمر أو قسم المالية في المدرسة.</p>
+<a href="/index.html">تسجيل الدخول</a>
+</main></body></html>

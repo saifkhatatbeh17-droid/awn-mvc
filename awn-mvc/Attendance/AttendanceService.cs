@@ -165,7 +165,7 @@ public sealed partial class AttendanceService(SqlAccountStore accounts)
             id = current.Id
         };
     }
-    public async Task<object> HistoryAsync(AccountSession a, Guid? requested, Guid? student, DateOnly? from, DateOnly? to, int offset, int limit, CancellationToken ct)
+    public async Task<object> HistoryAsync(AccountSession a, Guid? requested, Guid? student, DateOnly? from, DateOnly? to, string? cursor, int offset, int limit, CancellationToken ct)
     {
         Paging(offset, limit);
         if (a.Role is not ("parent" or "principal" or "admin" or "teacher"))
@@ -178,22 +178,33 @@ public sealed partial class AttendanceService(SqlAccountStore accounts)
         var last = to ?? scope.Today;
         if (last < first || last.DayNumber - first.DayNumber > 366)
             throw new OperationProblem(400, "اختر فترة لا تتجاوز سنة.");
+        // (session, enrollment) is unique per attendance row, so the order is total.
+        var page = Keyset.Parse($"attendance.history|{school}|{a.Id}|{student}|{first:yyyy-MM-dd}|{last:yyyy-MM-dd}", cursor, offset, limit,
+            new KeyColumn("se.SessionDate", SqlDbType.Date, true),
+            new KeyColumn("se.AttendanceSessionId", SqlDbType.UniqueIdentifier, false),
+            new KeyColumn("e.EnrollmentId", SqlDbType.UniqueIdentifier, false));
         var filter = a.Role == "parent" ? " AND se.Status IN('submitted','locked') AND EXISTS(SELECT 1 FROM people.StudentGuardian sg JOIN people.GuardianProfile gp ON gp.GuardianId=sg.GuardianId JOIN security.UserAccount u ON u.PersonId=gp.PersonId WHERE sg.SchoolId=e.SchoolId AND sg.StudentId=e.StudentId AND sg.Status='active' AND sg.CanViewAttendance=1 AND sg.ValidFrom<=@today AND(sg.ValidTo IS NULL OR sg.ValidTo>=@today) AND u.UserId=@u)" : a.Role == "teacher" ? " AND EXISTS(SELECT 1 FROM academic.TimetableLesson l JOIN academic.TeachingAssignment ta ON ta.TeachingAssignmentId=l.TeachingAssignmentId JOIN people.EmployeeProfile em ON em.EmployeeId=ta.EmployeeId JOIN security.UserAccount u ON u.PersonId=em.PersonId WHERE u.UserId=@u AND(l.TimetableLessonId=se.TimetableLessonId OR(se.SessionType='student_day' AND ta.ClassSectionId=se.ClassSectionId AND ta.Status='active' AND l.Status='active' AND se.SessionDate BETWEEN l.EffectiveFrom AND l.EffectiveTo)))" : "";
         var sql = "FROM attendance.StudentAttendance sa JOIN attendance.AttendanceSession se ON se.AttendanceSessionId=sa.AttendanceSessionId JOIN people.StudentEnrollment e ON e.EnrollmentId=sa.EnrollmentId JOIN people.StudentProfile st ON st.StudentId=e.StudentId JOIN people.Person p ON p.PersonId=st.PersonId JOIN academic.ClassSection cl ON cl.ClassSectionId=e.ClassSectionId WHERE sa.SchoolId=@s AND se.Status<>'cancelled' AND se.SessionDate BETWEEN @from AND @to AND(@student IS NULL OR st.StudentId=@student)" + filter;
-        var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@student", SqlDbType.UniqueIdentifier, student), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@from", SqlDbType.Date, first.ToDateTime(TimeOnly.MinValue)), ("@to", SqlDbType.Date, last.ToDateTime(TimeOnly.MinValue)), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
-        await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
-        var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
-        var records = new List<object>();
-        await using (var query = Command(c, null, "SELECT se.SessionDate AS date,se.SessionType AS sessionType,cl.Name AS className,st.StudentId AS studentId,st.StudentNumber AS code,CONCAT(p.GivenName,N' ',p.FamilyName) AS name,sa.StatusCode AS status,sa.Reason AS reason,se.Status AS sessionStatus " + sql + " ORDER BY se.SessionDate DESC,se.AttendanceSessionId,e.EnrollmentId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
+        var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@student", SqlDbType.UniqueIdentifier, student), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@from", SqlDbType.Date, first.ToDateTime(TimeOnly.MinValue)), ("@to", SqlDbType.Date, last.ToDateTime(TimeOnly.MinValue)), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, page.Fetch) };
+        int? total = null;
+        if (!page.HasCursor)
+        {
+            await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
+            total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
+        }
+        var rows = new List<Dictionary<string, object?>>();
+        await using (var query = Command(c, null, "SELECT se.SessionDate AS date,se.SessionType AS sessionType,cl.Name AS className,st.StudentId AS studentId,st.StudentNumber AS code,CONCAT(p.GivenName,N' ',p.FamilyName) AS name,sa.StatusCode AS status,sa.Reason AS reason,se.Status AS sessionStatus" + page.Select + " " + sql + page.Where + page.OrderBy + "OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps.Concat(page.Parameters).ToArray()))
         await using (var r = await query.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
-                records.Add(Row(r));
+                rows.Add(Row(r));
+        var (records, nextCursor) = page.Page(rows);
         return new
         {
             records,
             total,
             offset,
             limit,
+            nextCursor,
             from = first,
             to = last
         };

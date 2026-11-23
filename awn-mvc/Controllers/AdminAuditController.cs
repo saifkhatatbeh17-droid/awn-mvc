@@ -1,6 +1,7 @@
 using System.Data;
 using awn_mvc.Authentication;
 using awn_mvc.AccountManagement;
+using awn_mvc.SchoolOperations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -12,19 +13,28 @@ namespace awn_mvc.Controllers;
 public sealed class AdminAuditController(SqlAccountStore accounts) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken cancellation)
+    public async Task<IActionResult> List([FromQuery] string? cursor, [FromQuery] int limit = 300, CancellationToken cancellation = default)
     {
         if (HttpContext.Items[typeof(AccountSession)] is not AccountSession actor)
             return Unauthorized();
+        Keyset page;
+        try
+        {
+            page = Keyset.Parse($"admin.audit|{actor.Id}", cursor, 0, Math.Clamp(limit, 1, 300),
+                new KeyColumn("e.OccurredAtUtc", SqlDbType.DateTime2, true),
+                new KeyColumn("e.AuditEventId", SqlDbType.BigInt, true));
+        }
+        catch (OperationProblem problem) { return BadRequest(new { success = false, message = problem.Message }); }
         try
         {
             await using var connection = accounts.Connect();
             await connection.OpenAsync(cancellation);
             if (!await SqlPermissionGate.AllowsAsync(connection, null, actor, "audit.read", cancellation))
                 return Forbid();
-            await using var command = new SqlCommand("""
-                SELECT TOP(300) e.AuditEventId,e.ActionCode,e.EntityId,e.OccurredAtUtc,a.Username,
+            await using var command = new SqlCommand($$"""
+                SELECT TOP(@lim) e.AuditEventId,e.ActionCode,e.EntityId,e.OccurredAtUtc,a.Username,
                     COALESCE(NULLIF(p.PreferredName,N''),u.Username,y.Name,t.Name,st.Name,g.Name,c.Name,su.Name,pp.PreferredName,NULLIF(CONCAT(pp.GivenName,N' ',pp.FamilyName),N' '),ep.PreferredName,NULLIF(CONCAT(ep.GivenName,N' ',ep.FamilyName),N' '),lp.PreferredName,NULLIF(CONCAT(lp.GivenName,N' ',lp.FamilyName),N' '),tp.PreferredName,NULLIF(CONCAT(tp.GivenName,N' ',tp.FamilyName),N' '),pr.Name,rr.Name,NULLIF(CONCAT(ts.Name,N' / ',tc.Name),N' / '),e.EntityId),COALESCE(u.Username,y.Code,t.Code,st.Code,g.Code,c.Code,su.Code,ps.StudentNumber,pe.EmployeeNumber,es.StudentNumber,ls.StudentNumber,te.EmployeeNumber,pr.Code,rr.Code,tc.Code)
+                    {{page.Select}}
                 FROM audit.AuditEvent e LEFT JOIN security.UserAccount a ON a.UserId=e.ActorUserId
                 LEFT JOIN security.UserAccount u ON u.UserId=TRY_CONVERT(uniqueidentifier,e.EntityId) AND e.EntityType='security.UserAccount'
                 LEFT JOIN people.Person p ON p.PersonId=u.PersonId
@@ -55,29 +65,37 @@ public sealed class AdminAuditController(SqlAccountStore accounts) : ControllerB
                 LEFT JOIN academic.ClassSection tc ON tc.ClassSectionId=tx.ClassSectionId
                 WHERE e.EntityType IN ('security.UserAccount','security.UserRole')
                   AND (@global=1 OR (e.OrganizationId=@org AND (@school IS NULL OR e.SchoolId=@school)))
-                ORDER BY e.OccurredAtUtc DESC,e.AuditEventId DESC;
+                  {{page.Where}}
+                {{page.OrderBy}};
                 """, connection);
+            command.Parameters.Add("@lim", SqlDbType.Int).Value = page.Fetch;
+            foreach (var (name, type, value) in page.Parameters)
+                command.Parameters.Add(name, type).Value = value;
             command.Parameters.Add("@global", SqlDbType.Bit).Value = AdminAccountManagement.CanManage(actor);
             command.Parameters.Add("@org", SqlDbType.UniqueIdentifier).Value = (object?)actor.OrganizationId ?? DBNull.Value;
             command.Parameters.Add("@school", SqlDbType.UniqueIdentifier).Value = (object?)actor.SchoolId ?? DBNull.Value;
-            var items = new List<object>();
+            var rows = new List<Dictionary<string, object?>>();
             await using var reader = await command.ExecuteReaderAsync(cancellation);
             while (await reader.ReadAsync(cancellation))
-                items.Add(new
+                rows.Add(new Dictionary<string, object?>
                 {
-                    id = reader.GetInt64(0),
-                    action = reader.GetString(1).Replace("users.", ""),
-                    targetId = reader.IsDBNull(2) ? null : reader.GetString(2),
-                    createdAt = DateTime.SpecifyKind(reader.GetDateTime(3), DateTimeKind.Utc),
-                    actor = reader.IsDBNull(4) ? "" : reader.GetString(4),
-                    targetName = reader.IsDBNull(5) ? "" : reader.GetString(5),
-                    targetUsername = reader.IsDBNull(6) ? "" : reader.GetString(6),
-                    detail = "إجراء مسجل على الخادم"
+                    ["id"] = reader.GetInt64(0),
+                    ["action"] = reader.GetString(1).Replace("users.", ""),
+                    ["targetId"] = reader.IsDBNull(2) ? null : reader.GetString(2),
+                    ["createdAt"] = DateTime.SpecifyKind(reader.GetDateTime(3), DateTimeKind.Utc),
+                    ["actor"] = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                    ["targetName"] = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                    ["targetUsername"] = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                    ["detail"] = "إجراء مسجل على الخادم",
+                    ["__k0"] = reader.GetDateTime(7),
+                    ["__k1"] = reader.GetInt64(8)
                 });
+            var (items, nextCursor) = page.Page(rows);
             return Ok(new
             {
                 success = true,
-                data = items
+                data = items,
+                nextCursor
             });
         }
         catch (SqlException) { return StatusCode(503, new { success = false, message = "تعذر تحميل سجل التدقيق." }); }

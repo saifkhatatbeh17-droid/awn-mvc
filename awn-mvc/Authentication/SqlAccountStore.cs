@@ -14,11 +14,11 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
 
     private static Account ReadAccount(SqlDataReader reader) => new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2),
         reader.IsDBNull(3) ? "" : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4),
-        reader.GetString(5), reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetDateTime(7));
+        reader.GetString(5), reader.GetInt32(6), reader.IsDBNull(7) ? null : reader.GetDateTime(7), reader.GetBoolean(8));
 
     private const string AccountSelect = """
         SELECT u.UserId,u.Username,COALESCE(NULLIF(p.PreferredName,N''),NULLIF(CONCAT(p.GivenName,N' ',p.FamilyName),N' '),u.Username),
-               u.CredentialHash,u.CredentialScheme,u.Status,u.FailedSignInCount,u.LockedUntilUtc
+               u.CredentialHash,u.CredentialScheme,u.Status,u.FailedSignInCount,u.LockedUntilUtc,u.MustChangePassword
         FROM security.UserAccount u LEFT JOIN people.Person p ON p.PersonId=u.PersonId
         """;
 
@@ -98,6 +98,43 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
             : await ReadGrantAsync(connection, null, account, grantId, cancellation);
     }
 
+    /// <summary>Verifies the current password, stores the new one and clears the first-sign-in flag.
+    /// Returns null on success, otherwise an Arabic message for the user.</summary>
+    public async Task<string?> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellation)
+    {
+        await using var connection = Connect();
+        await connection.OpenAsync(cancellation);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
+        await using var command = new SqlCommand(AccountSelect.Replace("FROM security.UserAccount u", "FROM security.UserAccount u WITH(UPDLOCK,HOLDLOCK)") + " WHERE u.UserId=@id;", connection, transaction);
+        command.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = userId;
+        Account? account;
+        await using (var reader = await command.ExecuteReaderAsync(cancellation))
+            account = await reader.ReadAsync(cancellation) ? ReadAccount(reader) : null;
+        if (account is null || account.Status != "active" || account.Scheme != AccountRules.Scheme || account.Hash.Length == 0)
+            return "الحساب غير متاح لتغيير كلمة المرور.";
+        var verification = PasswordVerificationResult.Failed;
+        try { verification = hasher.VerifyHashedPassword(account, account.Hash, currentPassword); }
+        catch (FormatException) { /* Malformed stored credentials fail closed. */ }
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            await transaction.RollbackAsync(cancellation);
+            return "كلمة المرور الحالية غير صحيحة.";
+        }
+        if (newPassword == currentPassword)
+            return "اختر كلمة مرور مختلفة عن الحالية.";
+        if (PasswordRules.Problem(newPassword, account.Username) is string problem)
+            return problem;
+        await using var update = new SqlCommand("""
+            UPDATE security.UserAccount SET CredentialHash=@hash,MustChangePassword=0,PasswordChangedAtUtc=SYSUTCDATETIME(),FailedSignInCount=0,LockedUntilUtc=NULL WHERE UserId=@id;
+            INSERT audit.AuditEvent(ActorUserId,ActionCode,EntityType,EntityId,Outcome,MetadataJson) VALUES(@id,'users.password.change','security.UserAccount',@id,'success',N'{"source":"self-service"}');
+            """, connection, transaction);
+        update.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = userId;
+        update.Parameters.Add("@hash", SqlDbType.NVarChar, 500).Value = hasher.HashPassword(account, newPassword);
+        await update.ExecuteNonQueryAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
+        return null;
+    }
+
     private static async Task<AccountSession?> ReadGrantAsync(SqlConnection connection, SqlTransaction? transaction, Account account, Guid? grantId, CancellationToken cancellation)
     {
         await using var command = new SqlCommand("""
@@ -121,7 +158,7 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
         {
             while (await reader.ReadAsync(cancellation))
                 candidates.Add((new(account.Id, account.Username, account.Name, AccountRules.UiRole(reader.GetString(1))!, reader.GetString(1), reader.GetGuid(0),
-                reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), AccountRules.Stamp(account.Hash)), reader.IsDBNull(6) ? null : reader.GetString(6)));
+                reader.IsDBNull(2) ? null : reader.GetGuid(2), reader.IsDBNull(3) ? null : reader.GetGuid(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), AccountRules.Stamp(account.Hash), account.MustChangePassword), reader.IsDBNull(6) ? null : reader.GetString(6)));
         }
         foreach (var candidate in candidates)
         {

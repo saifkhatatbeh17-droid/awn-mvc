@@ -1,12 +1,15 @@
 {
   "approved": false,
-  "schemaVersion": 56,
+  "schemaVersion": 59,
   "stage": "Integrated release candidate under acceptance review",
   "report": "../تقارير عون/coordination/codex-response.md",
   "scope": "Current MVC, SQL and frontend source; prior schema022 approval is historical and cannot approve newer files",
   "blockers": [
     "Remaining actual-browser responsive, keyboard and print acceptance across all roles",
-    "Production DataProtection/configuration/provisioning and least-privilege runtime acceptance",
+    "Signed-in browser acceptance of 057-059 (temporary passwords, sibling discount, receipt QR) and of the restored transport, clinic and tenancy admin sections",
+    "Parent transport view and No-Ride Today notice not built (hidden before the module removal; no API)",
+    "Five dashboards still load Tailwind from cdn.tailwindcss.com; a local build needs approval to install the tailwindcss package",
+    "Least-privilege runtime acceptance (DataProtection:KeysPath and HTTPS are now enforced outside Development)",
     "Full source security scan unavailable; no formal security approval claimed"
   ],
   "evidence": {

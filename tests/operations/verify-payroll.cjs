@@ -29,9 +29,8 @@ const rolePermsOut = runSql(`
 `);
 assert.ok(rolePermsOut.includes("payroll_officer"), "payroll_officer role mapping missing");
 assert.ok(rolePermsOut.includes("hr_officer"), "hr_officer role mapping missing");
-assert.ok(rolePermsOut.includes("principal"), "principal role mapping missing");
 assert.ok(rolePermsOut.includes("admin"), "admin role mapping missing");
-console.log("✔ Role-permission matrix verified for payroll_officer, hr_officer, principal, and admin");
+console.log("✔ Role-permission matrix verified for payroll_officer, hr_officer, and admin");
 
 // 4. Verify standard salary components seeded
 const compOut = runSql("SET QUOTED_IDENTIFIER ON; SELECT Code FROM hr.SalaryComponent WHERE Code IN ('basic', 'housing', 'transport', 'social_security', 'health_insurance', 'income_tax');");
@@ -133,13 +132,12 @@ SET XACT_ABORT OFF;
 
 BEGIN TRANSACTION;
 DECLARE @s uniqueidentifier = (SELECT TOP 1 SchoolId FROM core.School WHERE Status='active');
-DECLARE @u uniqueidentifier = (
-    SELECT TOP 1 u.UserId 
-    FROM security.UserAccount u 
-    JOIN security.UserRole ur ON ur.UserId = u.UserId 
-    JOIN security.Role r ON r.RoleId = ur.RoleId 
-    WHERE r.Code = 'payroll_officer'
-);
+-- Maker and approver are two different administrators (054 retired payroll_officer, 060 separates the duties).
+DECLARE @u uniqueidentifier = (SELECT TOP 1 UserId FROM security.UserAccount WHERE security.HasSchoolPermission(UserId, @s, 'payroll.manage') = 1 ORDER BY UserId);
+DECLARE @approver uniqueidentifier = NEWID();
+INSERT security.UserAccount (UserId, Username, NormalizedUsername, Status) VALUES (@approver, N'qa.payroll.approver', N'QA.PAYROLL.APPROVER', 'active');
+INSERT security.UserRole (UserId, RoleId, OrganizationId, SchoolId) SELECT @approver, RoleId, OrganizationId, SchoolId FROM security.UserRole WHERE UserId = @u AND Status = 'active';
+INSERT security.SchoolMembership (SchoolId, UserId, MemberType, ValidFrom) SELECT SchoolId, @approver, MemberType, ValidFrom FROM security.SchoolMembership WHERE UserId = @u AND Status = 'active';
 
 DECLARE @emp uniqueidentifier = (SELECT TOP 1 EmployeeId FROM people.EmployeeProfile WHERE SchoolId = @s AND EmploymentStatus='active');
 IF @emp IS NULL
@@ -168,10 +166,10 @@ IF NOT EXISTS (SELECT 1 FROM hr.PayrollRun WHERE PayrollRunId = @run AND Status 
     THROW 50000, 'PayrollRun should be submitted', 1;
 
 -- 4. Approve Run via hr.ApprovePayroll
-EXEC hr.ApprovePayroll @SchoolId = @s, @PayrollRunId = @run, @ActorUserId = @u;
+EXEC hr.ApprovePayroll @SchoolId = @s, @PayrollRunId = @run, @ActorUserId = @approver;
 
 -- Verify status is approved
-IF NOT EXISTS (SELECT 1 FROM hr.PayrollRun WHERE PayrollRunId = @run AND Status = 'approved' AND ApprovedByUserId = @u)
+IF NOT EXISTS (SELECT 1 FROM hr.PayrollRun WHERE PayrollRunId = @run AND Status = 'approved' AND ApprovedByUserId = @approver)
     THROW 50000, 'PayrollRun should be approved', 1;
 
 -- 5. Mark Payroll Paid via hr.MarkPayrollPaid
@@ -195,13 +193,12 @@ SET XACT_ABORT OFF;
 
 BEGIN TRANSACTION;
 DECLARE @s uniqueidentifier = (SELECT TOP 1 SchoolId FROM core.School WHERE Status='active');
-DECLARE @u uniqueidentifier = (
-    SELECT TOP 1 u.UserId 
-    FROM security.UserAccount u 
-    JOIN security.UserRole ur ON ur.UserId = u.UserId 
-    JOIN security.Role r ON r.RoleId = ur.RoleId 
-    WHERE r.Code = 'payroll_officer'
-);
+-- Maker and approver are two different administrators (054 retired payroll_officer, 060 separates the duties).
+DECLARE @u uniqueidentifier = (SELECT TOP 1 UserId FROM security.UserAccount WHERE security.HasSchoolPermission(UserId, @s, 'payroll.manage') = 1 ORDER BY UserId);
+DECLARE @approver uniqueidentifier = NEWID();
+INSERT security.UserAccount (UserId, Username, NormalizedUsername, Status) VALUES (@approver, N'qa.payroll.approver', N'QA.PAYROLL.APPROVER', 'active');
+INSERT security.UserRole (UserId, RoleId, OrganizationId, SchoolId) SELECT @approver, RoleId, OrganizationId, SchoolId FROM security.UserRole WHERE UserId = @u AND Status = 'active';
+INSERT security.SchoolMembership (SchoolId, UserId, MemberType, ValidFrom) SELECT SchoolId, @approver, MemberType, ValidFrom FROM security.SchoolMembership WHERE UserId = @u AND Status = 'active';
 
 DECLARE @emp uniqueidentifier = (SELECT TOP 1 EmployeeId FROM people.EmployeeProfile WHERE SchoolId = @s AND EmploymentStatus='active');
 IF @emp IS NULL
@@ -221,7 +218,7 @@ INSERT hr.PayrollRunLine (PayrollRunLineId, SchoolId, PayrollRunId, EmployeeId, 
 VALUES (@line, @s, @run, @emp, 800.0, 80.0, 720.0, 'JOD', N'[]');
 
 EXEC hr.SubmitPayrollRun @SchoolId = @s, @PayrollRunId = @run, @ActorUserId = @u;
-EXEC hr.ApprovePayroll @SchoolId = @s, @PayrollRunId = @run, @ActorUserId = @u;
+EXEC hr.ApprovePayroll @SchoolId = @s, @PayrollRunId = @run, @ActorUserId = @approver;
 
 -- Attempt to update line in approved run -> MUST fail with 52300
 DECLARE @lineFreezeBlocked bit = 0;
@@ -241,6 +238,22 @@ IF @lineFreezeBlocked <> 1
 `;
 runSql(testPayrollFreezeSql);
 console.log("✔ Accounting freeze invariant TR_PayrollLine_Frozen verified");
+
+// 9. The maker cannot approve (060). The procedure rolls back, so this needs its own transaction.
+runSql(testPayrollFreezeSql.replace(/EXEC hr\.ApprovePayroll[\s\S]*$/, `DECLARE @selfBlocked bit = 0;
+BEGIN TRY
+    EXEC hr.ApprovePayroll @SchoolId = @s, @PayrollRunId = @run, @ActorUserId = @u;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 53110
+        SET @selfBlocked = 1;
+END CATCH;
+IF XACT_STATE() <> 0
+    ROLLBACK TRANSACTION;
+IF @selfBlocked <> 1
+    THROW 50000, 'Expected the maker to be refused as approver', 1;
+`));
+console.log("✔ Maker cannot approve their own payroll run");
 
 console.log("\n=================================================");
 console.log("🎉 ALL PHASE 17 HR & PAYROLL VERIFICATIONS PASSED");

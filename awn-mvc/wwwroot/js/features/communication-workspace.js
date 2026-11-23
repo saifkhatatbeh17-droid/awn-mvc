@@ -815,6 +815,7 @@
     let notifications = [];
     let selectedConvId = null;
     let messages = [];
+    let olderCursor = null; // the server returns the newest page first; this loads the page before it
     let messageError = false;
     let selectionRequest = 0;
     let sending = false;
@@ -844,10 +845,14 @@
           selectedConvId = conversations[0].id;
         }
         if (selectedConvId) {
-          messages = await loadPart("messages", `${commBase}/conversations/${selectedConvId}/messages?limit=50`);
+          const page = await AwnHttp.data(`${commBase}/conversations/${selectedConvId}/messages?limit=50`)
+            .then(data => { errors.delete("messages"); return data; }, () => { errors.add("messages"); return null; });
+          messages = page?.records || [];
+          olderCursor = page?.nextCursor || null;
           messageError = errors.has("messages");
         } else {
           messages = [];
+          olderCursor = null;
         }
       } catch (err) {
         host.innerHTML = `
@@ -934,6 +939,7 @@
                   <h3 tabindex="-1" data-msg-thread-title>${esc(conversation?.subject || "المحادثة")}</h3>
                   ${messageError ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل الرسائل.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : `
                   <div class="chat-messages-container">
+                    ${olderCursor ? '<button type="button" class="awn-btn awn-btn--secondary chat-load-older" data-msg-older>عرض الرسائل الأقدم</button>' : ""}
                     ${messages.length === 0 ? `<p class="comm-subtitle">لا توجد رسائل في هذه المحادثة بعد.</p>` : messages.map(m => `
                       <div class="chat-bubble ${m.isMine ? "chat-bubble--mine" : "chat-bubble--theirs"}">
                         <div class="chat-bubble-meta">
@@ -1078,6 +1084,7 @@
           selectedConvId = id;
           messageError = !result;
           messages = result?.records || [];
+          olderCursor = result?.nextCursor || null;
           render();
           if (activeTab === "conversations") {
             const focus = window.matchMedia?.("(max-width: 740px)").matches
@@ -1085,6 +1092,27 @@
             focus?.focus();
           }
         });
+      });
+
+      host.querySelector("[data-msg-older]")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget, conversationId = selectedConvId, cursor = olderCursor;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        const older = await AwnHttp.data(`${commBase}/conversations/${conversationId}/messages?limit=50&cursor=${encodeURIComponent(cursor)}`).catch(() => null);
+        if (String(selectedConvId) !== String(conversationId) || olderCursor !== cursor) return;
+        if (!older) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          showFeedback(host, "تعذر تحميل الرسائل الأقدم.", "error");
+          return;
+        }
+        messages = [...(older.records || []), ...messages];
+        olderCursor = older.nextCursor || null;
+        const container = host.querySelector(".chat-messages-container");
+        const fromBottom = container ? container.scrollHeight - container.scrollTop : 0;
+        render();
+        const updated = host.querySelector(".chat-messages-container");
+        if (updated) updated.scrollTop = updated.scrollHeight - fromBottom; // keep the reader's place
       });
 
       const replyForm = host.querySelector("[data-form-reply]");

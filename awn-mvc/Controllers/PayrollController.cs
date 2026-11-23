@@ -60,6 +60,10 @@ public sealed class PayrollController(PayrollService service, ILogger<PayrollCon
         {
             return Conflict(new { success = false, message = "الفترة المحاسبية وهوية مسير الرواتب المعتمد مجمدة ولا يمكن تعديلها." });
         }
+        catch (SqlException e) when (e.Number == 53110)
+        {
+            return StatusCode(403, new { success = false, message = "لا يجوز لمن أنشأ المسير أو احتسبه أو قدّمه أن يعتمده. يعتمده مسؤول آخر." });
+        }
         catch (SqlException e) when (e.Number is >= 53100 and <= 53199)
         {
             return Conflict(new { success = false, message = e.Message });

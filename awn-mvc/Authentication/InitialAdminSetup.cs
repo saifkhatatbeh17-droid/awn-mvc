@@ -23,8 +23,8 @@ public static class InitialAdminSetup
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable);
         await using var command = new SqlCommand("""
             IF EXISTS(SELECT 1 FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK)) THROW 52500,'Initial account setup requires an empty UserAccount table.',1;
-            INSERT security.UserAccount(UserId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status)
-                VALUES(@id,@username,@normalized,@hash,@scheme,'active');
+            INSERT security.UserAccount(UserId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status,MustChangePassword)
+                VALUES(@id,@username,@normalized,@hash,@scheme,'active',1);
             INSERT security.UserRole(UserId,RoleId)
                 SELECT @id,RoleId FROM security.Role WHERE Code='admin';
             IF @@ROWCOUNT<>1 THROW 52501,'Expected the existing admin reference role.',1;
@@ -38,7 +38,7 @@ public static class InitialAdminSetup
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Awn", "Setup");
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, "initial-admin-" + account.Id.ToString("N") + ".txt");
-        await File.WriteAllTextAsync(file, $"Username: {username}\nPassword: {password}\nLogin: http://localhost:5065/index.html\nKeep this file private. It is outside the repository.\n");
+        await File.WriteAllTextAsync(file, $"Username: {username}\nPassword: {password}\nSign in on this installation's own address and change the password at first sign-in.\nKeep this file private. It is outside the repository.\n");
         try
         {
             await transaction.CommitAsync();

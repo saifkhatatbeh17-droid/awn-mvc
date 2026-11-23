@@ -19,11 +19,11 @@
     },
     {
       "path": "database/catalog/erd-metadata.json",
-      "sha256": "4a90b4461945fb2d464888db0de2e78c8d12c762b32f4ef405b602479434f290"
+      "sha256": "6eb78f910e429a11e4ae10b88dd68c835ffbea452c139634425239fb8497f90d"
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
-      "sha256": "4fadb62626e1a55c8601ac43eb1fe69f0bf1f4bd8c3f004966df36f9859359fc"
+      "sha256": "cb8950d706c68d1a6c74f57e1661c3053c98b9daa535dd5c2820080ee911a3ed"
     },
     {
       "path": "database/docs/DATABASE-DDL-IMPLEMENTATION-INVENTORY-AR.md",
@@ -147,11 +147,11 @@
     },
     {
       "path": "database/release-status.json",
-      "sha256": "3707e602c5c811ddf9519be3e2f0da2a7c8a30128668aefdb1cff1534cc0054a"
+      "sha256": "f5598f4a33d05d4b40de0b926db5ff67c98c6491b8e44d68df8e0c39a530f883"
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "a75389e07232a043e95f2e612a358877aec32e413b87401e4de5b6e63ab034d3"
+      "sha256": "7346b3f4cdf6b2dcc068157c02e4130f0a6af8857a0ef82311d563510778defc"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -259,7 +259,7 @@
     },
     {
       "path": "scripts/qa/verify-operations-install.ps1",
-      "sha256": "10f5bddf39ff7ed1c965d6533244579078f996660ebf6440fbffd7a3c48fae5b"
+      "sha256": "a00d24739381f828f79e98f6a0d9bcf2e00840199ce8c2ecb797b14a93e862c4"
     },
     {
       "path": "scripts/qa/verify-role-release.ps1",
@@ -311,7 +311,7 @@
     },
     {
       "path": "database/catalog/schema-baseline.json",
-      "sha256": "a1a45d1b386cfd0a9249e7108918bb768106d6ef7143023f31abc6757456d08e"
+      "sha256": "c5cd95ff8592ff1c00a84051e0112ed94a38d477cac409132ab790a1f436bed0"
     },
     {
       "path": "database/migrations/028_grading_workflows.sql",
@@ -430,12 +430,24 @@
       "sha256": "2394f0ea1566cef1040051a12aefd01c21ca9d9566df0910f66845fcf530f4fe"
     },
     {
+      "path": "database/migrations/057_password_lifecycle.sql",
+      "sha256": "23fba50f4e3b836ea44f6d290a8b4ab49dc39e0980189d65e976cd91a4d3285c"
+    },
+    {
+      "path": "database/migrations/058_receipt_verification.sql",
+      "sha256": "477c531279455e90c39c0ae36c187d9076f3a671c636fe597887ad880d125e0a"
+    },
+    {
+      "path": "database/migrations/059_sibling_discount_policy.sql",
+      "sha256": "968758e4bcd20b5070a593b7f919314d75e8d617563abe2d81d87a8bb2e6e8c9"
+    },
+    {
       "path": "scripts/database/legacy-migration-hashes.ps1",
       "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
-  "updatedAt": "2026-11-17T18:52:03.168Z",
-  "previousManifestSha256": "6e6747c80949011b4de841067c159527d4302cd834549a8441b0a29eb12c41f9",
+  "updatedAt": "2026-11-20T16:54:30.868Z",
+  "previousManifestSha256": "c10413d3ec326c1a7a1352a1ef182382374b1a78d9f87a0d07e2f72bbb8bd8dd",
   "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram"
 }

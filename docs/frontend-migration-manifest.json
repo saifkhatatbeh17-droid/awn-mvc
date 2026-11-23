@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Load academic operations data before rendering teacher plan widgets",
+  "scope": "Password change entry in sidebar, admin password reset, sibling discount tab, receipt QR, restored transport/clinic/tenancy",
   "pages": [
     {
       "source": "index.html",
@@ -179,7 +179,7 @@
     },
     {
       "path": "js/components/app-shell.js",
-      "sha256": "c4c3b9e5536f31fca8f95476cff825e3eb66e1ce3e3cef2b63ffded05da365ef"
+      "sha256": "1a8cd08d5a2e7fd7d3781b27a9fba6c00348081403d77ec8a21a8cb0092c0df5"
     },
     {
       "path": "js/components/brand.js",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "151f569a0de15955dfca6c22216df6aa273bd0600a363f06ecbebb6f085922ab",
+      "sha256": "653ae96c5a12c5dd9878ca32e3290e1192149712895a793a2e8a57f761f006e1",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -315,7 +315,7 @@
     },
     {
       "path": "js/services/admin-service.js",
-      "sha256": "cf1288344f08dbd4dfef4b4f6509f82d5ae845224d6dc0dfee60ebb3a56aef59",
+      "sha256": "b25d8475ab33ca4ba168bac90913bbfb9b7bddd599e2f2a8f17c10285e47d537",
       "originalSha256": "d8923d48c03d06d4ab4b9f024cf77c8c9b5392e69f4671eda1633b11a7b1b52a",
       "changeReason": "Real account create/update/status with scope, optimistic revision and server audit."
     },
@@ -387,7 +387,7 @@
     },
     {
       "path": "js/services/session.js",
-      "sha256": "1ba2dfd026106dc1e94b3bf027fc057e83d12b7f4ce4cdcb4e804e93ad03df3c"
+      "sha256": "61ba314a9d0af804d305470614fbe8d137aa2ea3214598f0f3fb950e12350db9"
     },
     {
       "path": "js/services/teacher-assistant-service.js",
@@ -453,7 +453,7 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "3a13356f6701e2779f183ea90708c8d005d639a8021bdbf96fba0c32b78d7858"
+      "sha256": "c9652b7a027a6cad8eeb04ff4a444160e3adeef0f43e613acd25828654458e68"
     },
     {
       "path": "assets/css/operations-workspace.css",
@@ -461,11 +461,11 @@
     },
     {
       "path": "js/features/finance-workspace.js",
-      "sha256": "00d054e1c96f2e467ef9fc944ce880a7cecbd6ec1a821d7e237da743766a755d"
+      "sha256": "9a201c989a8670b50105f7d3aa4ef3347cc45d5471d0f0f4edb04a3f63e2f0f8"
     },
     {
       "path": "assets/css/finance-workspace.css",
-      "sha256": "696b940306c6d838c9f0f207bfe78ba310f161f9a22020f49c71cb017a9ee280"
+      "sha256": "caa990c476e97867708251da60130809de702b08f0bf5093856b4662e5e7d33e"
     },
     {
       "path": "js/features/assessment-workspace.js",
@@ -484,6 +484,6 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-18T19:24:52.382Z",
-  "previousManifestSha256": "a298427b81c2064d71ed96d64abc2cf1c0f6912d073ed149954c0e4f107a9fd4"
+  "updatedAt": "2026-11-20T15:28:00.143Z",
+  "previousManifestSha256": "2e101f4cd206e287e576346bbb95dc3532c16690240bcdff825a4987dd460303"
 }

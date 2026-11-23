@@ -51,6 +51,22 @@ const departmentDefinitions = [
     subtitle: "إدارة ملفات الموظفين والكادر، وإبرام عقود العمل والبدلات، ومراجعة الإجازات وأرصدتها.",
     ids: ["employees", "contracts", "leaves", "balances"],
   },
+  {
+    key: "services",
+    number: "القسم 6",
+    title: "قسم الخدمات المدرسية",
+    icon: "directions_bus",
+    subtitle: "النقل المدرسي والحافلات والمسارات ورحلات الصعود والنزول، والعيادة والملفات الصحية للطلاب.",
+    ids: ["transport", "clinic"],
+  },
+  {
+    key: "platform",
+    number: "القسم 7",
+    title: "إدارة المنصة والتراخيص",
+    icon: "corporate_fare",
+    subtitle: "المؤسسات والفروع وباقات الترخيص وحدودها وفترات سريانها.",
+    ids: ["tenancy"],
+  },
 ];
 
 const serviceDetails = {
@@ -67,6 +83,9 @@ const serviceDetails = {
   contracts: ["description", "عقود عمل الموظفين وتحديد الراتب الأساسي والبدلات والعلاوات"],
   leaves: ["event_busy", "مراجعة طلبات الإجازات الإدارية واتخاذ قرار الاعتماد أو الرفض"],
   balances: ["event_available", "إعداد وتحديث أرصدة الإجازات السنوية والمرضية للكادر"],
+  transport: ["directions_bus", "الحافلات والسائقون والمرافقون والمسارات واشتراكات الطلاب ورحلات الصعود والنزول"],
+  clinic: ["medical_services", "الملفات الصحية المقيدة وزيارات العيادة وإشعار ولي الأمر"],
+  tenancy: ["corporate_fare", "المؤسسات والفروع والمدارس وباقات الترخيص وحدودها"],
 };
 
 const serviceIcon = (id) => serviceDetails[id]?.[0] || "dashboard";
@@ -190,6 +209,21 @@ async function show(id) {
   if (id === "admissions") {
     panel("admissions");
     await AwnAdmissions.mountAdmissions($("[data-admissions-host]"), { school: data.schoolId, role: actor.role });
+    return;
+  }
+  if (id === "transport") {
+    panel("transport");
+    await AwnTransport.mountTransport($("[data-transport-host]"), { school: data.schoolId, role: actor.role });
+    return;
+  }
+  if (id === "clinic") {
+    panel("clinic");
+    await AwnClinic.mountClinic($("[data-clinic-host]"), { school: data.schoolId, role: actor.role });
+    return;
+  }
+  if (id === "tenancy") {
+    panel("tenancy");
+    await AwnTenancy.mountTenancy($("[data-tenancy-host]"), { school: data.schoolId, role: actor.role });
     return;
   }
   if (id === "finance") {

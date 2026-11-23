@@ -1,5 +1,6 @@
 using awn_mvc.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -50,6 +51,9 @@ builder.Services.AddScoped<awn_mvc.Behavior.BehaviorService>();
 builder.Services.AddScoped<awn_mvc.Communication.CommunicationService>();
 builder.Services.AddScoped<awn_mvc.HR.PayrollService>();
 builder.Services.AddScoped<awn_mvc.Admissions.AdmissionsService>();
+builder.Services.AddScoped<awn_mvc.Transport.TransportService>();
+builder.Services.AddScoped<awn_mvc.Health.ClinicService>();
+builder.Services.AddScoped<awn_mvc.Platform.TenancyService>();
 builder.Services.AddScoped<awn_mvc.Integrations.IntegrationService>();
 builder.Services.AddSingleton<FrontendRuntime>();
 builder.Services.AddSingleton<SqlAccountStore>();
@@ -57,6 +61,18 @@ builder.Services.AddScoped<awn_mvc.AccountManagement.AdminAccountManagement>();
 builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
 builder.Services.AddSingleton<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddMemoryCache();
+// Certificate and receipt QR tokens are encrypted with Data Protection. Production installs must keep the
+// key ring in a fixed, backed-up folder; otherwise a restart or move would make printed QR codes unreadable.
+var dataProtection = builder.Services.AddDataProtection();
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+{
+    dataProtection.SetApplicationName("Awn").PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+    if (OperatingSystem.IsWindows())
+        dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+}
+else if (!builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("Set DataProtection:KeysPath to a persistent, backed-up folder before running Awn outside Development.");
 builder.Services.AddScoped<awn_mvc.SmartAssistant.IAssistantAccess, awn_mvc.SmartAssistant.SqlAssistantAccess>();
 builder.Services.AddHttpClient<awn_mvc.SmartAssistant.OpenAiAssistant>(client => client.Timeout = TimeSpan.FromSeconds(55));
 builder.Services.AddSingleton<MemoryTicketStore>();
@@ -107,8 +123,8 @@ if (args.Contains("--set-account-passwords"))
 }
 if (args.Contains("--create-initial-admin"))
 {
-    if (!app.Environment.IsDevelopment())
-        throw new InvalidOperationException("Initial setup is a local Development CLI operation only.");
+    // Every school installation needs this in Production. It is a terminal command, never an endpoint,
+    // and InitialAdminSetup refuses once any account exists.
     var index = Array.IndexOf(args, "--create-initial-admin");
     if (index + 1 >= args.Length)
         throw new ArgumentException("Specify the initial admin username.");
@@ -142,6 +158,26 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
+// An account holding a temporary password may only load the dashboard shell (which opens the change dialog),
+// read itself, change the password or sign out. Every other authenticated page or API is refused.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    var shell = path == "/" || (path.Value?.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ?? false)
+        || path.StartsWithSegments("/api/auth") || path.StartsWithSegments("/Home")
+        || path.StartsWithSegments("/receipts/verify") || path.StartsWithSegments("/certificates/verify")
+        || path.StartsWithSegments("/api/receipts/verify") || path.StartsWithSegments("/api/certificates/verify");
+    if (!shell && context.Items[typeof(awn_mvc.Authentication.AccountSession)] is awn_mvc.Authentication.AccountSession { MustChangePassword: true })
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        if (path.StartsWithSegments("/api"))
+            await context.Response.WriteAsJsonAsync(new { success = false, code = "PASSWORD_CHANGE_REQUIRED", message = "غيّر كلمة المرور المؤقتة قبل متابعة العمل." });
+        else
+            await context.Response.WriteAsync("غيّر كلمة المرور المؤقتة من لوحة التحكم قبل فتح هذه الصفحة.");
+        return;
+    }
+    await next();
+});
 app.MapControllers();
 app.Run();
 

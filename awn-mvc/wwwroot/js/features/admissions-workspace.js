@@ -21,6 +21,31 @@
     }
   }
 
+  // Re-renders after "load more" without losing what the user has open:
+  // the details panel is moved across as it is, and open forms keep their visibility and typed values.
+  function rerenderKeeping(host, render, detailsSelector, formSelectors) {
+    const details = detailsSelector ? host.querySelector(detailsSelector) : null;
+    const saved = formSelectors.map((selector) => {
+      const section = host.querySelector(selector);
+      return section && {
+        selector,
+        open: !section.classList.contains("is-hidden"),
+        values: [...section.querySelectorAll("input,select,textarea")].map((f) => [f.id || f.name, f.type === "checkbox" ? f.checked : f.value]),
+      };
+    }).filter(Boolean);
+    render();
+    if (details) host.querySelector(detailsSelector)?.replaceWith(details);
+    for (const { selector, open, values } of saved) {
+      const section = host.querySelector(selector);
+      if (!section) continue;
+      section.classList.toggle("is-hidden", !open);
+      for (const [key, value] of values) {
+        const field = key && (section.querySelector("#" + CSS.escape(key)) || section.querySelector(`[name="${CSS.escape(key)}"]`));
+        if (field) field.type === "checkbox" ? (field.checked = value) : (field.value = value);
+      }
+    }
+  }
+
   // =========================================================================
   // 1. Mount Admissions (طلبات القبول والتسجيل)
   // =========================================================================
@@ -37,16 +62,19 @@
 
     let options = { schoolYears: [], gradeLevels: [], employees: [] };
     let applications = [];
+    let applicationsCursor = null;
     let activeFilter = "";
+    const applicationsUrl = () => `${base}/applications?limit=50${activeFilter ? `&status=${encodeURIComponent(activeFilter)}` : ""}`;
 
     async function loadData() {
       try {
         const [optRes, appsRes] = await Promise.all([
           AwnHttp.data(`${base}/options`),
-          AwnHttp.data(`${base}/applications?limit=50${activeFilter ? `&status=${encodeURIComponent(activeFilter)}` : ""}`)
+          AwnHttp.data(applicationsUrl())
         ]);
         options = optRes;
         applications = appsRes.records || [];
+        applicationsCursor = appsRes.nextCursor || null;
       } catch (err) {
         host.innerHTML = `
           <div class="adm-workspace">
@@ -193,6 +221,7 @@
                 </table>
               </div>
             `}
+            ${applicationsCursor ? '<button type="button" class="awn-btn awn-btn--secondary adm-load-more" data-more-applications>عرض المزيد من الطلبات</button>' : ""}
           </div>
 
           <div data-app-details-host></div>
@@ -200,6 +229,20 @@
       `;
 
       // Event Listeners
+      host.querySelector("[data-more-applications]")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget, cursor = applicationsCursor, filter = activeFilter;
+        button.disabled = true;
+        try {
+          const next = await AwnHttp.data(`${applicationsUrl()}&cursor=${encodeURIComponent(cursor)}`);
+          if (cursor !== applicationsCursor || filter !== activeFilter) return;
+          applications = [...applications, ...(next.records || [])];
+          applicationsCursor = next.nextCursor || null;
+          rerenderKeeping(host, renderShell, "[data-app-details-host]", ["[data-create-section]"]);
+        } catch (err) {
+          button.disabled = false;
+          showFeedback(host, "تعذر تحميل المزيد: " + err.message, "error");
+        }
+      });
       const filterSel = host.querySelector("[data-filter-status]");
       if (filterSel) {
         filterSel.addEventListener("change", () => {
@@ -439,6 +482,7 @@
 
     let options = { employees: [] };
     let visitors = [];
+    let visitorsCursor = null;
 
     async function loadData() {
       try {
@@ -448,6 +492,7 @@
         ]);
         options = optRes;
         visitors = visRes.records || [];
+        visitorsCursor = visRes.nextCursor || null;
       } catch (err) {
         host.innerHTML = `
           <div class="adm-workspace">
@@ -547,9 +592,25 @@
                 </table>
               </div>
             `}
+            ${visitorsCursor ? '<button type="button" class="awn-btn awn-btn--secondary adm-load-more" data-more-visitors>عرض المزيد من الزيارات</button>' : ""}
           </div>
         </div>
       `;
+
+      host.querySelector("[data-more-visitors]")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget, cursor = visitorsCursor;
+        button.disabled = true;
+        try {
+          const next = await AwnHttp.data(`${base}/visitors?limit=50&cursor=${encodeURIComponent(cursor)}`);
+          if (cursor !== visitorsCursor) return;
+          visitors = [...visitors, ...(next.records || [])];
+          visitorsCursor = next.nextCursor || null;
+          rerenderKeeping(host, render, null, ["[data-create-vis-card]"]);
+        } catch (err) {
+          button.disabled = false;
+          showFeedback(host, "تعذر تحميل المزيد: " + err.message, "error");
+        }
+      });
 
       if (canManage) {
         const toggleBtn = host.querySelector("[data-action-toggle-vis]");

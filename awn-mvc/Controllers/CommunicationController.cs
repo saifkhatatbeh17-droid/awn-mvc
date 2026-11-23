@@ -69,10 +69,11 @@ public sealed class CommunicationController(CommunicationService service, ILogge
     public Task<IActionResult> Circulars(
         Guid school,
         [FromQuery] string? status,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetCirculars(a, school, status, offset, limit, cancellation));
+        Execute(a => service.GetCirculars(a, school, status, cursor, offset, limit, cancellation));
 
     [HttpGet("circulars/audience-options")]
     public Task<IActionResult> CircularAudienceOptions(Guid school, CancellationToken cancellation) =>
@@ -134,10 +135,11 @@ public sealed class CommunicationController(CommunicationService service, ILogge
     public Task<IActionResult> Messages(
         Guid school,
         Guid id,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetMessages(a, school, id, offset, limit, cancellation));
+        Execute(a => service.GetMessages(a, school, id, cursor, offset, limit, cancellation));
 
     [HttpPost("conversations/{id:guid}/messages")]
     public Task<IActionResult> SendMessage(Guid school, Guid id, MessageInput input, CancellationToken cancellation) =>

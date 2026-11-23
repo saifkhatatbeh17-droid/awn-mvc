@@ -26,7 +26,10 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
         ("employees", "ملفات الموظفين والكادر", "profiles.employees.read", "hr"),
         ("contracts", "عقود الموظفين والبدلات", "contracts.read", "hr"),
         ("leaves", "إجازات الإدارة", "leave.decide", "hr"),
-        ("balances", "أرصدة الإجازات", "leave.balances.manage", "hr")
+        ("balances", "أرصدة الإجازات", "leave.balances.manage", "hr"),
+        ("transport", "النقل المدرسي والأسطول", "transport.read", "services"),
+        ("clinic", "العيادة والصحة المدرسية", "clinic.read", "services"),
+        ("tenancy", "المؤسسات والفروع والتراخيص", "tenancy.read", "platform")
     ];
 
     [HttpGet]
@@ -47,9 +50,10 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                 await Scope(c, null, a, selectedSchool.Value, "school.read", cancellation);
             }
             var modules = new List<object>();
-            var allowed = selectedSchool is null ? [] : await SqlPermissionGate.AllowedAsync(c, null, a, Modules.Select(m => m.Permission).Distinct().ToArray(), cancellation);
+            var allowed = await SqlPermissionGate.AllowedAsync(c, null, a, Modules.Select(m => m.Permission).Distinct().ToArray(), cancellation);
+            // Platform administration is organisation-wide: it must open before the first school exists.
             foreach (var m in Modules)
-                if (allowed.Contains(m.Permission))
+                if (allowed.Contains(m.Permission) && (selectedSchool is not null || m.Id == "tenancy"))
                     modules.Add(new
                     {
                         id = m.Id,

@@ -486,7 +486,9 @@ public sealed class PayrollService(SqlAccountStore accounts)
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
             ("@lim", SqlDbType.Int, Math.Clamp(limit, 1, 100)),
-            ("@off", SqlDbType.Int, Math.Max(0, offset))
+            ("@off", SqlDbType.Int, Math.Max(0, offset)),
+            ("@viewer", SqlDbType.UniqueIdentifier, a.Id),
+            ("@canManage", SqlDbType.Bit, await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, null, a, "payroll.manage", ct))
         };
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -503,7 +505,8 @@ public sealed class PayrollService(SqlAccountStore accounts)
             "COALESCE(SUM(prl.GrossAmount), 0) AS totalGross, " +
             "COALESCE(SUM(prl.DeductionAmount), 0) AS totalDeduction, " +
             "COALESCE(SUM(prl.NetAmount), 0) AS totalNet, " +
-            "COUNT(prl.PayrollRunLineId) AS employeeCount " +
+            "COUNT(prl.PayrollRunLineId) AS employeeCount, " +
+            "CONVERT(bit, CASE WHEN @canManage = 1 AND pr.Status = 'submitted' THEN 1 - hr.IsPayrollPreparer(@s, pr.PayrollRunId, @viewer) ELSE 0 END) AS canApprove " +
             "FROM hr.PayrollRun pr " +
             "LEFT JOIN security.UserAccount u ON u.UserId = pr.ApprovedByUserId " +
             "LEFT JOIN people.Person p ON p.PersonId = u.PersonId " +
@@ -537,7 +540,8 @@ public sealed class PayrollService(SqlAccountStore accounts)
                 ["totalGross"] = r.GetDecimal(9),
                 ["totalDeduction"] = r.GetDecimal(10),
                 ["totalNet"] = r.GetDecimal(11),
-                ["employeeCount"] = r.GetInt32(12)
+                ["employeeCount"] = r.GetInt32(12),
+                ["canApprove"] = r.GetBoolean(13)
             });
         }
 
@@ -767,10 +771,11 @@ public sealed class PayrollService(SqlAccountStore accounts)
         // Update run status to calculated
         await ExecCommand(
             c, t,
-            "UPDATE hr.PayrollRun SET Status = 'calculated' WHERE SchoolId = @s AND PayrollRunId = @id;",
+            "EXEC hr.MarkPayrollCalculated @SchoolId = @s, @PayrollRunId = @id, @ActorUserId = @actor;",
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@id", SqlDbType.UniqueIdentifier, runId));
+            ("@id", SqlDbType.UniqueIdentifier, runId),
+            ("@actor", SqlDbType.UniqueIdentifier, a.Id));
 
         await Audit(c, t, a, schoolId, scope.Org, "payroll.calculated", "hr.PayrollRun", runId, new { linesCount = insertedLinesCount }, ct);
         await t.CommitAsync(ct);

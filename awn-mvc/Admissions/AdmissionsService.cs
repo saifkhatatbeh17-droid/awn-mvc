@@ -139,21 +139,27 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
         string? status,
         Guid? schoolYearId,
         Guid? gradeLevelId,
+        string? cursor = null,
         int offset = 0,
         int limit = 50,
         CancellationToken ct = default)
     {
         var schoolId = School(a, school);
+        offset = Math.Max(0, offset);
+        limit = Math.Clamp(limit, 1, 100);
+        var page = Keyset.Parse($"admissions.applications|{schoolId}|{status}|{schoolYearId}|{gradeLevelId}", cursor, offset, limit,
+            new KeyColumn("app.SubmittedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("app.ApplicationId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "admissions.read", ct);
 
         var where = "WHERE app.SchoolId = @s ";
-        var ps = new List<(string, SqlDbType, object)>
+        var ps = new List<(string, SqlDbType, object?)>
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@lim", SqlDbType.Int, Math.Clamp(limit, 1, 100)),
-            ("@off", SqlDbType.Int, Math.Max(0, offset))
+            ("@lim", SqlDbType.Int, page.Fetch),
+            ("@off", SqlDbType.Int, offset)
         };
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -180,20 +186,20 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             "p.PrimaryPhone AS phone, p.PrimaryEmail AS email, p.DateOfBirth AS dateOfBirth, " +
             "app.SchoolYearId AS schoolYearId, sy.Name AS schoolYearName, " +
             "app.DesiredGradeLevelId AS desiredGradeLevelId, gl.Name AS gradeLevelName, " +
-            "app.Status AS status, app.SubmittedAtUtc AS submittedAt " +
+            "app.Status AS status, app.SubmittedAtUtc AS submittedAt" + page.Select + " " +
             "FROM admissions.Application app " +
             "JOIN people.Person p ON p.PersonId = app.ApplicantPersonId " +
             "JOIN core.SchoolYear sy ON sy.SchoolId = app.SchoolId AND sy.SchoolYearId = app.SchoolYearId " +
             "JOIN academic.GradeLevel gl ON gl.SchoolId = app.SchoolId AND gl.GradeLevelId = app.DesiredGradeLevelId " +
-            where +
-            "ORDER BY app.SubmittedAtUtc DESC " +
+            where + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY; " +
-            "SELECT COUNT(*) AS total FROM admissions.Application app " + where + ";";
+            (page.HasCursor ? "" : "SELECT COUNT(*) AS total FROM admissions.Application app " + where + ";");
 
         await using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
-        foreach (var (n, t, v) in ps)
-            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v });
+        foreach (var (n, t, v) in ps.Concat(page.Parameters))
+            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v ?? DBNull.Value });
 
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var records = new List<Dictionary<string, object?>>();
@@ -213,15 +219,18 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
                 ["desiredGradeLevelId"] = r.GetGuid(9),
                 ["gradeLevelName"] = r.GetString(10),
                 ["status"] = r.GetString(11),
-                ["submittedAt"] = r.GetDateTime(12)
+                ["submittedAt"] = r.GetDateTime(12),
+                ["__k0"] = r.GetDateTime(13),
+                ["__k1"] = r.GetGuid(14)
             });
         }
 
-        var total = 0;
-        if (await r.NextResultAsync(ct) && await r.ReadAsync(ct))
+        int? total = null;
+        if (!page.HasCursor && await r.NextResultAsync(ct) && await r.ReadAsync(ct))
             total = r.GetInt32(0);
 
-        return new { records, total, offset, limit };
+        var (pageRecords, nextCursor) = page.Page(records);
+        return new { records = pageRecords, total, offset, limit, nextCursor };
     }
 
     public async Task<object> GetApplication(AccountSession a, Guid school, Guid id, CancellationToken ct)
@@ -400,21 +409,27 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
         Guid school,
         DateOnly? date,
         Guid? hostEmployeeId,
+        string? cursor = null,
         int offset = 0,
         int limit = 50,
         CancellationToken ct = default)
     {
         var schoolId = School(a, school);
+        offset = Math.Max(0, offset);
+        limit = Math.Clamp(limit, 1, 100);
+        var page = Keyset.Parse($"admissions.visitors|{schoolId}|{date:yyyy-MM-dd}|{hostEmployeeId}", cursor, offset, limit,
+            new KeyColumn("vl.ArrivedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("vl.VisitorLogId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "visitors.read", ct);
 
         var where = "WHERE vl.SchoolId = @s ";
-        var ps = new List<(string, SqlDbType, object)>
+        var ps = new List<(string, SqlDbType, object?)>
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@lim", SqlDbType.Int, Math.Clamp(limit, 1, 100)),
-            ("@off", SqlDbType.Int, Math.Max(0, offset))
+            ("@lim", SqlDbType.Int, page.Fetch),
+            ("@off", SqlDbType.Int, offset)
         };
 
         if (date.HasValue)
@@ -433,21 +448,21 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
             "SELECT vl.VisitorLogId AS id, vl.VisitorName AS visitorName, vl.Purpose AS purpose, " +
             "vl.HostEmployeeId AS hostEmployeeId, CONCAT(p.GivenName, N' ', p.FamilyName) AS hostEmployeeName, " +
             "vl.ArrivedAtUtc AS arrivedAt, vl.DepartedAtUtc AS departedAt, " +
-            "CONCAT(recP.GivenName, N' ', recP.FamilyName) AS recordedByName " +
+            "CONCAT(recP.GivenName, N' ', recP.FamilyName) AS recordedByName" + page.Select + " " +
             "FROM operations.VisitorLog vl " +
             "JOIN people.EmployeeProfile emp ON emp.SchoolId = vl.SchoolId AND emp.EmployeeId = vl.HostEmployeeId " +
             "JOIN people.Person p ON p.PersonId = emp.PersonId " +
             "JOIN security.UserAccount u ON u.UserId = vl.RecordedByUserId " +
             "JOIN people.Person recP ON recP.PersonId = u.PersonId " +
-            where +
-            "ORDER BY vl.ArrivedAtUtc DESC " +
+            where + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY; " +
-            "SELECT COUNT(*) AS total FROM operations.VisitorLog vl " + where + ";";
+            (page.HasCursor ? "" : "SELECT COUNT(*) AS total FROM operations.VisitorLog vl " + where + ";");
 
         await using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
-        foreach (var (n, t, v) in ps)
-            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v });
+        foreach (var (n, t, v) in ps.Concat(page.Parameters))
+            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v ?? DBNull.Value });
 
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var records = new List<Dictionary<string, object?>>();
@@ -462,15 +477,18 @@ public sealed class AdmissionsService(SqlAccountStore accounts)
                 ["hostEmployeeName"] = r.GetString(4),
                 ["arrivedAt"] = r.GetDateTime(5),
                 ["departedAt"] = r.IsDBNull(6) ? null : r.GetDateTime(6),
-                ["recordedByName"] = r.GetString(7)
+                ["recordedByName"] = r.GetString(7),
+                ["__k0"] = r.GetDateTime(8),
+                ["__k1"] = r.GetGuid(9)
             });
         }
 
-        var total = 0;
-        if (await r.NextResultAsync(ct) && await r.ReadAsync(ct))
+        int? total = null;
+        if (!page.HasCursor && await r.NextResultAsync(ct) && await r.ReadAsync(ct))
             total = r.GetInt32(0);
 
-        return new { records, total, offset, limit };
+        var (pageRecords, nextCursor) = page.Page(records);
+        return new { records = pageRecords, total, offset, limit, nextCursor };
     }
 
     public async Task<object> LogVisitorArrival(AccountSession a, Guid school, VisitorArrivalInput x, CancellationToken ct)

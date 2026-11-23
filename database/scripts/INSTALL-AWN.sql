@@ -5117,6 +5117,276 @@ ALTER TABLE operations.PrincipalVideoMeeting DROP COLUMN RoomToken;
 
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(56,N''056_zoom_manual_meetings.sql'',0x2394f0ea1566cef1040051a12aefd01c21ca9d9566df0910f66845fcf530f4fe,''executed'');';
+ -- BEGIN 057_password_lifecycle.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+-- Each account gets its own temporary password and must replace it at first sign-in.
+ALTER TABLE security.UserAccount ADD MustChangePassword bit NOT NULL CONSTRAINT DF_UserAccount_MustChangePassword DEFAULT 0;
+ALTER TABLE security.UserAccount ADD PasswordChangedAtUtc datetime2(3) NULL;
+-- Accounts that never signed in were created with the former shared initial password.
+EXEC(N''UPDATE security.UserAccount SET MustChangePassword=1 WHERE LastSignInAtUtc IS NULL AND Status IN(''''active'''',''''pending'''');'');
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(57,N''057_password_lifecycle.sql'',0x23fba50f4e3b836ea44f6d290a8b4ab49dc39e0980189d65e976cd91a4d3285c,''executed'');';
+ -- BEGIN 058_receipt_verification.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+-- Encrypted copy of the receipt verification token so an authorised reprint shows the same QR code.
+-- Receipts issued before this migration have no recoverable token and are reported as not verifiable.
+ALTER TABLE finance.Receipt ADD EncryptedToken nvarchar(2000) NULL;
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(58,N''058_receipt_verification.sql'',0x477c531279455e90c39c0ae36c187d9076f3a671c636fe597887ad880d125e0a,''executed'');';
+ -- BEGIN 059_sibling_discount_policy.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+
+-- Each school decides its own sibling discount. The system only suggests discounts;
+-- every suggestion becomes a normal finance discount request that needs independent approval.
+CREATE TABLE finance.SiblingDiscountPolicy(
+ SchoolId uniqueidentifier NOT NULL CONSTRAINT PK_SiblingDiscountPolicy PRIMARY KEY CONSTRAINT FK_SiblingDiscountPolicy_School REFERENCES core.School(SchoolId),
+ IsEnabled bit NOT NULL CONSTRAINT DF_SiblingDiscountPolicy_Enabled DEFAULT 0,
+ DiscountPercent decimal(5,2) NOT NULL,
+ StartsFromChild tinyint NOT NULL,
+ SiblingOrder varchar(20) NOT NULL,
+ UpdatedByUserId uniqueidentifier NOT NULL CONSTRAINT FK_SiblingDiscountPolicy_User REFERENCES security.UserAccount(UserId),
+ UpdatedAtUtc datetime2(3) NOT NULL CONSTRAINT DF_SiblingDiscountPolicy_Updated DEFAULT SYSUTCDATETIME(),
+ RowVersion rowversion NOT NULL,
+ CONSTRAINT CK_SiblingDiscountPolicy_Percent CHECK(DiscountPercent>0 AND DiscountPercent<=100),
+ CONSTRAINT CK_SiblingDiscountPolicy_Child CHECK(StartsFromChild BETWEEN 2 AND 10),
+ CONSTRAINT CK_SiblingDiscountPolicy_Order CHECK(SiblingOrder IN(''birth_date'',''registration''))
+);
+CREATE TABLE finance.SiblingDiscountFeeItem(
+ SchoolId uniqueidentifier NOT NULL,
+ FeeItemId uniqueidentifier NOT NULL,
+ CONSTRAINT PK_SiblingDiscountFeeItem PRIMARY KEY(SchoolId,FeeItemId),
+ CONSTRAINT FK_SiblingDiscountFeeItem_Policy FOREIGN KEY(SchoolId) REFERENCES finance.SiblingDiscountPolicy(SchoolId),
+ CONSTRAINT FK_SiblingDiscountFeeItem_Item FOREIGN KEY(SchoolId,FeeItemId) REFERENCES finance.FeeItem(SchoolId,FeeItemId)
+);
+GRANT SELECT,INSERT,UPDATE ON finance.SiblingDiscountPolicy TO awn_backend;
+GRANT SELECT,INSERT,DELETE ON finance.SiblingDiscountFeeItem TO awn_backend;
+
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(59,N''059_sibling_discount_policy.sql'',0x968758e4bcd20b5070a593b7f919314d75e8d617563abe2d81d87a8bb2e6e8c9,''executed'');';
+ -- BEGIN 060_critical_access_controls.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+-- Messaging has its own permission: communications.manage stays withdrawn from guardians (007).
+-- Who may write to whom is decided for each participant by the application.
+IF NOT EXISTS(SELECT 1 FROM security.Permission WHERE Code=''communications.send'')
+    INSERT security.Permission(Code,Description) VALUES(''communications.send'',N''إرسال الرسائل إلى جهات الاتصال المسموحة داخل المدرسة'');
+INSERT security.RolePermission(RoleId,PermissionId)
+SELECT r.RoleId,p.PermissionId FROM security.Role r CROSS JOIN security.Permission p
+WHERE r.Code IN(''admin'',''principal'',''supervisor'',''teacher'',''student'',''parent'') AND p.Code=''communications.send''
+  AND NOT EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=r.RoleId AND rp.PermissionId=p.PermissionId);
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER FUNCTION hr.IsPayrollPreparer(@SchoolId uniqueidentifier,@PayrollRunId uniqueidentifier,@UserId uniqueidentifier)
+RETURNS bit AS
+BEGIN
+ IF EXISTS(
+  SELECT 1 FROM audit.AuditEvent e
+  JOIN security.UserAccount reviewer ON reviewer.UserId=@UserId
+  LEFT JOIN security.UserAccount maker ON maker.UserId=e.ActorUserId
+  WHERE e.SchoolId=@SchoolId AND e.EntityType=''hr.PayrollRun'' AND e.EntityId=CONVERT(nvarchar(36),@PayrollRunId)
+    AND e.ActionCode IN(''payroll.run.created'',''payroll.calculated'',''payroll.run.submitted'')
+    AND (e.ActorUserId=@UserId OR maker.PersonId=reviewer.PersonId)) RETURN 1;
+ RETURN 0;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER PROCEDURE hr.ApprovePayroll @SchoolId uniqueidentifier,@PayrollRunId uniqueidentifier,@ActorUserId uniqueidentifier
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ BEGIN TRY
+ BEGIN TRANSACTION;
+ IF security.HasSchoolPermission(@ActorUserId,@SchoolId,''payroll.manage'')=0 THROW 52406,''Payroll permission required.'',1;
+ IF NOT EXISTS(SELECT 1 FROM hr.PayrollRun WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@SchoolId AND PayrollRunId=@PayrollRunId AND Status=''submitted'') THROW 52407,''Submitted payroll required.'',1;
+ IF NOT EXISTS(SELECT 1 FROM hr.PayrollRunLine WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@SchoolId AND PayrollRunId=@PayrollRunId) THROW 52408,''Payroll has no lines.'',1;
+ IF hr.IsPayrollPreparer(@SchoolId,@PayrollRunId,@ActorUserId)=1 THROW 53110,''Payroll approval requires a person who did not prepare the run.'',1;
+ UPDATE hr.PayrollRun SET Status=''approved'',ApprovedByUserId=@ActorUserId,ApprovedAtUtc=SYSUTCDATETIME() WHERE SchoolId=@SchoolId AND PayrollRunId=@PayrollRunId;
+ INSERT audit.AuditEvent(OrganizationId,SchoolId,ActorUserId,ActionCode,EntityType,EntityId,Outcome) SELECT OrganizationId,@SchoolId,@ActorUserId,''payroll.approved'',''hr.PayrollRun'',CONVERT(nvarchar(36),@PayrollRunId),''success'' FROM core.School WHERE SchoolId=@SchoolId;
+ COMMIT;
+ END TRY BEGIN CATCH IF @@TRANCOUNT>0 ROLLBACK; THROW; END CATCH;
+END;
+';
+ EXEC sys.sp_executesql N'
+-- each runs inside the transaction of the service, which also writes the audit event.
+CREATE OR ALTER PROCEDURE hr.MarkPayrollCalculated @SchoolId uniqueidentifier,@PayrollRunId uniqueidentifier,@ActorUserId uniqueidentifier
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ IF @@TRANCOUNT=0 THROW 53111,''Payroll calculation requires its transaction.'',1;
+ IF security.HasSchoolPermission(@ActorUserId,@SchoolId,''payroll.manage'')=0 THROW 52406,''Payroll permission required.'',1;
+ UPDATE hr.PayrollRun SET Status=''calculated'' WHERE SchoolId=@SchoolId AND PayrollRunId=@PayrollRunId AND Status IN(''draft'',''calculated'');
+ IF @@ROWCOUNT<>1 THROW 53112,''Only a draft or calculated payroll can be calculated.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER PROCEDURE learning.ScheduleVisit
+ @SchoolId uniqueidentifier,@VisitId uniqueidentifier,@RubricId uniqueidentifier,@EmployeeId uniqueidentifier,
+ @ActorUserId uniqueidentifier,@ScheduledAtUtc datetime2(3),@DurationMinutes int
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ IF @@TRANCOUNT=0 THROW 52412,''A visit command requires its transaction.'',1;
+ IF security.HasSchoolPermission(@ActorUserId,@SchoolId,''supervision.manage'')=0 THROW 52403,''Supervisor permission required.'',1;
+ INSERT learning.SupervisoryVisit(SupervisoryVisitId,SchoolId,RubricId,EmployeeId,SupervisorUserId,ScheduledAtUtc,DurationMinutes)
+ VALUES(@VisitId,@SchoolId,@RubricId,@EmployeeId,@ActorUserId,@ScheduledAtUtc,@DurationMinutes);
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER PROCEDURE learning.ReviseCompletedVisit
+ @SchoolId uniqueidentifier,@VisitId uniqueidentifier,@NewVisitId uniqueidentifier,@ActorUserId uniqueidentifier,@Reason nvarchar(3000)
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ IF @@TRANCOUNT=0 THROW 52412,''A visit command requires its transaction.'',1;
+ IF security.HasSchoolPermission(@ActorUserId,@SchoolId,''supervision.manage'')=0 THROW 52403,''Supervisor permission required.'',1;
+ INSERT learning.SupervisoryVisit(SupervisoryVisitId,SchoolId,RubricId,EmployeeId,SupervisorUserId,ScheduledAtUtc,Status,Recommendations,SupersedesVisitId,DurationMinutes)
+ SELECT @NewVisitId,SchoolId,RubricId,EmployeeId,@ActorUserId,SYSUTCDATETIME(),''scheduled'',@Reason,SupervisoryVisitId,DurationMinutes
+ FROM learning.SupervisoryVisit WHERE SchoolId=@SchoolId AND SupervisoryVisitId=@VisitId AND Status=''completed'';
+ IF @@ROWCOUNT<>1 THROW 52405,''Completed visit not found.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER PROCEDURE learning.SetVisitStatus
+ @SchoolId uniqueidentifier,@VisitId uniqueidentifier,@ActorUserId uniqueidentifier,@Status varchar(20),@Recommendations nvarchar(3000)
+AS
+BEGIN
+ SET NOCOUNT ON; SET XACT_ABORT ON;
+ IF @@TRANCOUNT=0 THROW 52412,''A visit command requires its transaction.'',1;
+ IF security.HasSchoolPermission(@ActorUserId,@SchoolId,''supervision.manage'')=0 THROW 52403,''Supervisor permission required.'',1;
+ IF @Status NOT IN(''in_progress'',''completed'',''cancelled'') THROW 52413,''Invalid visit status.'',1;
+ UPDATE learning.SupervisoryVisit
+ SET Status=@Status,Recommendations=@Recommendations,CompletedAtUtc=CASE WHEN @Status=''completed'' THEN SYSUTCDATETIME() ELSE NULL END
+ WHERE SchoolId=@SchoolId AND SupervisoryVisitId=@VisitId AND Status IN(''scheduled'',''in_progress'');
+ IF @@ROWCOUNT<>1 THROW 52414,''Open visit not found.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+GRANT EXECUTE ON hr.IsPayrollPreparer TO awn_backend;
+GRANT EXECUTE ON hr.MarkPayrollCalculated TO awn_backend;
+GRANT EXECUTE ON learning.ScheduleVisit TO awn_backend;
+GRANT EXECUTE ON learning.ReviseCompletedVisit TO awn_backend;
+GRANT EXECUTE ON learning.SetVisitStatus TO awn_backend;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(60,N''060_critical_access_controls.sql'',0x5025c795d8ce6c6bf29e1ed59326faafdeb4999db568e47486485222e3ff3865,''executed'');';
+ -- BEGIN 061_backend_least_privilege.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+-- awn_backend could not read the account table, so no installation could run with least privilege.
+-- These are only the object permissions used by the application source, with no schema-wide or fixed-role grant.
+-- GRANT cancels a DENY of the same permission: none of these statements names a permission denied by 009-043.
+-- Keep it that way; tests/clean-install/verify-critical-fixes.cjs proves the denials.
+GRANT SELECT ON academic.Building TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.ClassSection TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.GradeLevel TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.PeriodDefinition TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.Room TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.Stage TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.Subject TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.SubjectWeeklyRequirement TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.SupervisionScope TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.TeacherWeeklyCapacity TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.TeachingAssignment TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON academic.TimetableLesson TO awn_backend;
+GRANT INSERT,SELECT ON assessment.Certificate TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON assessment.Exam TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON assessment.ExamAttempt TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON assessment.ExamQuestion TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON assessment.ExamResponse TO awn_backend;
+GRANT SELECT ON assessment.Gradebook TO awn_backend;
+GRANT SELECT ON assessment.GradebookWorkflowEvent TO awn_backend;
+GRANT DELETE,INSERT,SELECT,UPDATE ON assessment.GradeItem TO awn_backend;
+GRANT SELECT ON assessment.GradePublication TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON assessment.GradingComponent TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON assessment.GradingPolicy TO awn_backend;
+GRANT SELECT ON assessment.PublishedGrade TO awn_backend;
+GRANT INSERT,SELECT ON assessment.Question TO awn_backend;
+GRANT INSERT,SELECT ON assessment.QuestionOption TO awn_backend;
+GRANT SELECT ON assessment.ReopenRequest TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON attendance.AttendanceSession TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON attendance.CoverAssignment TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON attendance.EmployeeAttendance TO awn_backend;
+GRANT INSERT,SELECT ON attendance.LeaveDecision TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON attendance.LeaveEntitlement TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON attendance.LeaveRequest TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON attendance.LeaveUsage TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON attendance.StudentAttendance TO awn_backend;
+GRANT INSERT,SELECT ON audit.AuditEvent TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON core.AcademicTerm TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON core.FileObject TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON core.SchoolYear TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON finance.Charge TO awn_backend;
+GRANT INSERT,SELECT ON finance.ChargeAdjustment TO awn_backend;
+GRANT INSERT,SELECT ON finance.FeeItem TO awn_backend;
+GRANT DELETE,INSERT,SELECT,UPDATE ON finance.Installment TO awn_backend;
+GRANT SELECT ON finance.Payment TO awn_backend;
+GRANT INSERT,SELECT ON finance.PaymentAttempt TO awn_backend;
+GRANT SELECT ON finance.PaymentReversal TO awn_backend;
+GRANT INSERT,SELECT ON finance.Receipt TO awn_backend;
+GRANT INSERT,SELECT ON finance.StudentFeeAccount TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON learning.Assignment TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON learning.AssignmentFile TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON learning.[Plan] TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON learning.PlanProgress TO awn_backend;
+GRANT INSERT,SELECT ON learning.PlanReview TO awn_backend;
+GRANT INSERT,SELECT ON learning.PlanVersion TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON learning.Resource TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON learning.ResourceFile TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON learning.Rubric TO awn_backend;
+GRANT INSERT,SELECT ON learning.RubricCriterion TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON learning.Submission TO awn_backend;
+GRANT INSERT,SELECT ON learning.SubmissionRevision TO awn_backend;
+GRANT INSERT,SELECT ON learning.SubmissionRevisionFile TO awn_backend;
+GRANT SELECT ON learning.SupervisoryVisit TO awn_backend;
+GRANT DELETE,INSERT,SELECT ON learning.VisitRating TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON people.EmployeeProfile TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON people.GuardianProfile TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON people.Person TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON people.StudentEnrollment TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON people.StudentGuardian TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON people.StudentProfile TO awn_backend;
+GRANT EXECUTE ON security.CanSupervise TO awn_backend;
+GRANT EXECUTE ON security.HasSchoolPermission TO awn_backend;
+GRANT SELECT ON security.Permission TO awn_backend;
+GRANT SELECT ON security.Role TO awn_backend;
+GRANT SELECT ON security.RolePermission TO awn_backend;
+GRANT SELECT ON security.RolePermissionScope TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON security.SchoolMembership TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON security.UserAccount TO awn_backend;
+GRANT INSERT,SELECT,UPDATE ON security.UserRole TO awn_backend;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(61,N''061_backend_least_privilege.sql'',0x0131c9ef029bd453d643c7232c018ec967be7640fdc00f9f6340db4d2066214d,''executed'');';
+ -- BEGIN 062_keyset_paging_indexes.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+-- Cursor (keyset) paging reads each page by seeking on the list''s exact sort order.
+-- Every index leads with the list''s equality filter and ends with the primary key as the tie-breaker,
+-- so a page costs the same at row 50 and at row 500,000.
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''learning.Message'') AND name=''IX_Message_ConversationTime'')
+    CREATE INDEX IX_Message_ConversationTime ON learning.Message(SchoolId,ConversationId,SentAtUtc DESC,MessageId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''audit.AuditEvent'') AND name=''IX_AuditEvent_TimeId'')
+    CREATE INDEX IX_AuditEvent_TimeId ON audit.AuditEvent(OccurredAtUtc DESC,AuditEventId DESC) INCLUDE(EntityType,OrganizationId,SchoolId);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''operations.BehaviorEntry'') AND name=''IX_BehaviorEntry_SchoolTime'')
+    CREATE INDEX IX_BehaviorEntry_SchoolTime ON operations.BehaviorEntry(SchoolId,OccurredAtUtc DESC,CreatedAtUtc DESC,BehaviorEntryId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''operations.Incident'') AND name=''IX_Incident_SchoolTime'')
+    CREATE INDEX IX_Incident_SchoolTime ON operations.Incident(SchoolId,OccurredAtUtc DESC,CreatedAtUtc DESC,IncidentId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''operations.VisitorLog'') AND name=''IX_VisitorLog_SchoolArrival'')
+    CREATE INDEX IX_VisitorLog_SchoolArrival ON operations.VisitorLog(SchoolId,ArrivedAtUtc DESC,VisitorLogId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''health.ClinicEncounter'') AND name=''IX_ClinicEncounter_SchoolTime'')
+    CREATE INDEX IX_ClinicEncounter_SchoolTime ON health.ClinicEncounter(SchoolId,OccurredAtUtc DESC,ClinicEncounterId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''admissions.Application'') AND name=''IX_Application_SchoolSubmitted'')
+    CREATE INDEX IX_Application_SchoolSubmitted ON admissions.Application(SchoolId,SubmittedAtUtc DESC,ApplicationId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''operations.ExportJob'') AND name=''IX_ExportJob_SchoolCreated'')
+    CREATE INDEX IX_ExportJob_SchoolCreated ON operations.ExportJob(SchoolId,CreatedAtUtc DESC,ExportJobId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''operations.ImportJob'') AND name=''IX_ImportJob_SchoolCreated'')
+    CREATE INDEX IX_ImportJob_SchoolCreated ON operations.ImportJob(SchoolId,CreatedAtUtc DESC,ImportJobId DESC);
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''attendance.AttendanceSession'') AND name=''IX_AttendanceSession_SchoolDate'')
+    CREATE INDEX IX_AttendanceSession_SchoolDate ON attendance.AttendanceSession(SchoolId,SessionDate DESC,AttendanceSessionId) INCLUDE(Status,SessionType,ClassSectionId,TimetableLessonId);
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(62,N''062_keyset_paging_indexes.sql'',0x370d9f70e8dad08e02921fb683bf8a5e533dccb32af2595fb8215a63319d28af,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

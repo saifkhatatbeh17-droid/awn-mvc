@@ -15,8 +15,21 @@ public sealed class AccountProblem(int status, string message) : Exception(messa
     public int Status { get; } = status;
 }
 
-public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHasher<Account> hasher, IConfiguration configuration, MemoryTicketStore tickets)
+public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHasher<Account> hasher, IConfiguration configuration, IWebHostEnvironment environment, MemoryTicketStore tickets)
 {
+    /// <summary>The temporary password of the account created by the last SaveAsync call on this scoped instance.</summary>
+    public string? IssuedTemporaryPassword { get; private set; }
+
+    // QA tooling may provision accounts with one shared password, but only in Development.
+    // Every other environment issues a unique temporary password that must be changed at first sign-in.
+    private (string Password, bool MustChange) NewCredential()
+    {
+        var shared = configuration["AccountProvisioning:InitialPassword"];
+        if (environment.IsDevelopment() && !string.IsNullOrEmpty(shared) && shared.Length >= 12)
+            return (shared, false);
+        return (PasswordRules.Temporary(), true);
+    }
+
     public static bool CanManage(AccountSession actor) => actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin";
     private static void RequireManager(AccountSession actor)
     {
@@ -133,12 +146,11 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
             await personCommand.ExecuteNonQueryAsync(cancellation);
         if (id is null)
         {
-            var initial = configuration["AccountProvisioning:InitialPassword"];
-            if (string.IsNullOrEmpty(initial) || initial.Length < 12)
-                throw new AccountProblem(503, "إعداد كلمة المرور الأولية غير متوفر. تواصل مع مسؤول التشغيل.");
+            var (initial, mustChange) = NewCredential();
             var account = new Account(target, username, name, "", AccountRules.Scheme, "active", 0, null);
-            await using var create = Command(connection, transaction, "INSERT security.UserAccount(UserId,PersonId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status) VALUES(@id,@person,@username,@normalized,@hash,@scheme,'active');", ("@id", SqlDbType.UniqueIdentifier, target), ("@person", SqlDbType.UniqueIdentifier, person), ("@username", SqlDbType.NVarChar, username), ("@normalized", SqlDbType.NVarChar, normalized), ("@hash", SqlDbType.NVarChar, hasher.HashPassword(account, initial)), ("@scheme", SqlDbType.NVarChar, AccountRules.Scheme));
+            await using var create = Command(connection, transaction, "INSERT security.UserAccount(UserId,PersonId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status,MustChangePassword) VALUES(@id,@person,@username,@normalized,@hash,@scheme,'active',@must);", ("@must", SqlDbType.Bit, mustChange), ("@id", SqlDbType.UniqueIdentifier, target), ("@person", SqlDbType.UniqueIdentifier, person), ("@username", SqlDbType.NVarChar, username), ("@normalized", SqlDbType.NVarChar, normalized), ("@hash", SqlDbType.NVarChar, hasher.HashPassword(account, initial)), ("@scheme", SqlDbType.NVarChar, AccountRules.Scheme));
             await create.ExecuteNonQueryAsync(cancellation);
+            IssuedTemporaryPassword = mustChange ? initial : null;
         }
         else
         {
@@ -200,6 +212,38 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         await transaction.CommitAsync(cancellation);
         tickets.RevokeUser(id);
     }
+    /// <summary>Issues a new temporary password, unlocks the account and ends its sessions.</summary>
+    public async Task<string> ResetPasswordAsync(AccountSession actor, Guid id, CancellationToken cancellation)
+    {
+        RequireManager(actor);
+        if (actor.Id == id)
+            throw new AccountProblem(409, "غيّر كلمة مرور حسابك من نافذة تغيير كلمة المرور.");
+        await using var connection = accounts.Connect();
+        await connection.OpenAsync(cancellation);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
+        if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation))
+            throw new AccountProblem(403, "لا تملك صلاحية تعديل الحسابات.");
+        string username;
+        await using (var check = Command(connection, transaction, "SELECT Username,Status FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE UserId=@id;", ("@id", SqlDbType.UniqueIdentifier, id)))
+        await using (var reader = await check.ExecuteReaderAsync(cancellation))
+        {
+            if (!await reader.ReadAsync(cancellation))
+                throw new AccountProblem(404, "الحساب غير موجود.");
+            if (reader.GetString(1) is "closed")
+                throw new AccountProblem(409, "لا يمكن إعادة تعيين كلمة مرور حساب مغلق.");
+            username = reader.GetString(0);
+        }
+        var temporary = PasswordRules.Temporary();
+        var account = new Account(id, username, username, "", AccountRules.Scheme, "active", 0, null);
+        await using (var update = Command(connection, transaction, "UPDATE security.UserAccount SET CredentialHash=@hash,CredentialScheme=@scheme,MustChangePassword=1,PasswordChangedAtUtc=SYSUTCDATETIME(),FailedSignInCount=0,LockedUntilUtc=NULL WHERE UserId=@id;",
+            ("@hash", SqlDbType.NVarChar, hasher.HashPassword(account, temporary)), ("@scheme", SqlDbType.NVarChar, AccountRules.Scheme), ("@id", SqlDbType.UniqueIdentifier, id)))
+            await update.ExecuteNonQueryAsync(cancellation);
+        await AuditAsync(connection, transaction, actor, id, "users.password.reset", null, null, cancellation);
+        await transaction.CommitAsync(cancellation);
+        tickets.RevokeUser(id);
+        return temporary;
+    }
+
     private static async Task AuditAsync(SqlConnection c, SqlTransaction t, AccountSession actor, Guid target, string action, Guid? org, Guid? school, CancellationToken cancellation)
     {
         await using var audit = Command(c, t, "INSERT audit.AuditEvent(OrganizationId,SchoolId,ActorUserId,ActionCode,EntityType,EntityId,Outcome,MetadataJson) VALUES(@org,@school,@actor,@action,'security.UserAccount',@target,'success',@metadata);", ("@org", SqlDbType.UniqueIdentifier, org), ("@school", SqlDbType.UniqueIdentifier, school), ("@actor", SqlDbType.UniqueIdentifier, actor.Id), ("@action", SqlDbType.VarChar, action), ("@target", SqlDbType.NVarChar, target.ToString()), ("@metadata", SqlDbType.NVarChar, JsonSerializer.Serialize(new

@@ -65,10 +65,11 @@ public sealed class IntegrationController(IntegrationService service, ILogger<In
     public Task<IActionResult> Exports(
         Guid school,
         [FromQuery] string? entityType,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetExportJobs(a, school, entityType, offset, limit, cancellation));
+        Execute(a => service.GetExportJobs(a, school, entityType, cursor, offset, limit, cancellation));
 
     [HttpPost("exports")]
     public Task<IActionResult> RequestExport(Guid school, RequestExportInput input, CancellationToken cancellation) =>
@@ -78,10 +79,11 @@ public sealed class IntegrationController(IntegrationService service, ILogger<In
     [HttpGet("imports")]
     public Task<IActionResult> Imports(
         Guid school,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetImportJobs(a, school, offset, limit, cancellation));
+        Execute(a => service.GetImportJobs(a, school, cursor, offset, limit, cancellation));
 
     [HttpGet("imports/{id:guid}/errors")]
     public Task<IActionResult> ImportErrors(Guid school, Guid id, CancellationToken cancellation) =>

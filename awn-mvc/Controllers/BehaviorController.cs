@@ -69,10 +69,11 @@ public sealed class BehaviorController(BehaviorService service, ILogger<Behavior
         Guid school,
         [FromQuery] Guid? studentId,
         [FromQuery] Guid? classId,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetEntries(a, school, studentId, classId, offset, limit, cancellation));
+        Execute(a => service.GetEntries(a, school, studentId, classId, cursor, offset, limit, cancellation));
 
     [HttpPost("entries")]
     public Task<IActionResult> RecordEntry(Guid school, BehaviorEntryInput input, CancellationToken cancellation) =>
@@ -87,10 +88,11 @@ public sealed class BehaviorController(BehaviorService service, ILogger<Behavior
         Guid school,
         [FromQuery] string? status,
         [FromQuery] string? severity,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetIncidents(a, school, status, severity, offset, limit, cancellation));
+        Execute(a => service.GetIncidents(a, school, status, severity, cursor, offset, limit, cancellation));
 
     [HttpGet("incidents/{id:guid}")]
     public Task<IActionResult> Incident(Guid school, Guid id, CancellationToken cancellation) =>

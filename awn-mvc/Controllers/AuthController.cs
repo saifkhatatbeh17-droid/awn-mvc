@@ -12,7 +12,7 @@ namespace awn_mvc.Controllers;
 
 [ApiController, Route("api/auth")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antiforgery) : ControllerBase
+public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antiforgery, MemoryTicketStore tickets) : ControllerBase
 {
     [HttpPost("login"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellation)
@@ -29,14 +29,7 @@ public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antifo
                 success = false,
                 message = "تعذر تسجيل الدخول. تحقق من بياناتك أو حاول لاحقًا."
             });
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]{
-            new Claim(ClaimTypes.NameIdentifier,session.Id.ToString()),new Claim(ClaimTypes.Name,session.Username),
-            new Claim(ClaimTypes.Role,session.Role),new Claim("awn:sql-role",session.SqlRole),
-            new Claim("awn:grant",session.GrantId.ToString()),new Claim("awn:stamp",session.Stamp)
-        }, CookieAuthenticationDefaults.AuthenticationScheme));
-        await HttpContext.SignInAsync(principal, new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30), AllowRefresh = false });
-        HttpContext.User = principal;
-        Response.Headers["X-XSRF-TOKEN"] = antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+        await IssueCookieAsync(session);
         return Ok(new
         {
             success = true,
@@ -46,6 +39,42 @@ public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antifo
             }
         });
     }
+    private async Task IssueCookieAsync(AccountSession session)
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]{
+            new Claim(ClaimTypes.NameIdentifier,session.Id.ToString()),new Claim(ClaimTypes.Name,session.Username),
+            new Claim(ClaimTypes.Role,session.Role),new Claim("awn:sql-role",session.SqlRole),
+            new Claim("awn:grant",session.GrantId.ToString()),new Claim("awn:stamp",session.Stamp)
+        }, CookieAuthenticationDefaults.AuthenticationScheme));
+        await HttpContext.SignInAsync(principal, new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(30), AllowRefresh = false });
+        HttpContext.User = principal;
+        Response.Headers["X-XSRF-TOKEN"] = antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+    }
+
+    /// <summary>Self-service password change. Other sessions of the account end because the credential stamp changes.</summary>
+    [HttpPost("password"), Authorize, ValidateAntiForgeryToken, EnableRateLimiting("login")]
+    public async Task<IActionResult> ChangePassword(PasswordChangeRequest request, CancellationToken cancellation)
+    {
+        if (HttpContext.Items[typeof(AccountSession)] is not AccountSession current)
+            return Unauthorized();
+        AccountSession? renewed;
+        try
+        {
+            if (await accounts.ChangePasswordAsync(current.Id, request.CurrentPassword, request.NewPassword, cancellation) is string problem)
+                return BadRequest(new { success = false, message = problem });
+            renewed = await accounts.RefreshAsync(current.Id, current.GrantId, cancellation);
+        }
+        catch (SqlException) { return StatusCode(503, new { success = false, message = "تعذر الاتصال بخدمة الحسابات. لم تتغير كلمة المرور." }); }
+        tickets.RevokeUser(current.Id);
+        if (renewed is null)
+        {
+            await HttpContext.SignOutAsync();
+            return Ok(new { success = true, data = new { signedOut = true } });
+        }
+        await IssueCookieAsync(renewed);
+        return Ok(new { success = true, data = new { user = renewed.PublicUser } });
+    }
+
     [HttpGet("me"), Authorize]
     public IActionResult Me() => Ok(new { success = true, data = new { user = ((AccountSession)HttpContext.Items[typeof(AccountSession)]!).PublicUser } });
 

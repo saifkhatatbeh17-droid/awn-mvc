@@ -169,7 +169,7 @@ async function createUser(input) {
     const user = normalizeUser(input);
     if (config().apiBaseUrl) {
       const payload = await request("/api/admin/users", { method: "POST", body: JSON.stringify(user) });
-      const created = payload?.user ?? payload?.data ?? payload;
+      const created = { ...(payload?.user ?? payload?.data ?? payload), temporaryPassword: payload?.temporaryPassword || null };
       return response(true, created, "تم إنشاء الحساب بنجاح");
     }
     if (!config().demoMode) throw new Error("ADMIN_API_NOT_CONFIGURED");
@@ -237,6 +237,17 @@ async function setUserStatus(id, isActive, revision) {
   }
 }
 
+async function resetPassword(id) {
+  try {
+    AwnRoles.requirePermission("users:write");
+    if (!config().apiBaseUrl) throw new Error("ADMIN_API_NOT_CONFIGURED");
+    const payload = await request("/api/admin/users/" + encodeURIComponent(id) + "/password-reset", { method: "POST" });
+    return response(true, payload, "أُصدرت كلمة مرور مؤقتة");
+  } catch (err) {
+    return response(false, null, err.message || "تعذر إعادة تعيين كلمة المرور");
+  }
+}
+
 async function listAuditEvents() {
   if (!AwnRoles.can("audit:read")) return response(false, [], "FORBIDDEN");
   if (config().apiBaseUrl) {
@@ -253,6 +264,7 @@ window.AdminService = Object.freeze({
   createUser,
   updateUser,
   setUserStatus,
+  resetPassword,
   listAuditEvents,
   roleLabels: ROLE_LABELS,
 });

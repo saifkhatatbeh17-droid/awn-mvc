@@ -81,7 +81,6 @@
 
     function render() {
       const canManage = role === "admin";
-      const isApprover = ["principal", "admin"].includes(role);
 
       host.innerHTML = `
         <div class="payroll-workspace">
@@ -178,10 +177,13 @@
                             ${canManage && r.status === "calculated" ? `
                               <button type="button" class="payroll-action-btn payroll-action-btn--submit" data-action-submit="${esc(r.id)}">تقديم للاعتماد</button>
                             ` : ""}
-                            ${isApprover && r.status === "submitted" ? `
+                            ${canManage && r.canApprove ? `
                               <button type="button" class="payroll-action-btn payroll-action-btn--approve" data-action-approve="${esc(r.id)}">اعتماد رسمي</button>
                             ` : ""}
-                            ${isApprover && r.status === "approved" ? `
+                            ${canManage && r.status === "submitted" && !r.canApprove ? `
+                              <span class="status-pill">بانتظار اعتماد مسؤول آخر</span>
+                            ` : ""}
+                            ${canManage && r.status === "approved" ? `
                               <button type="button" class="payroll-action-btn payroll-action-btn--pay" data-action-pay="${esc(r.id)}">صرف الرواتب</button>
                             ` : ""}
                             ${canManage && (r.status === "draft" || r.status === "calculated" || r.status === "submitted") ? `
@@ -298,7 +300,7 @@
             const id = btn.dataset.actionSubmit;
             const confirmed = await confirmModal(
               "تقديم المسير للاعتماد",
-              "هل أنت متأكد من تقديم هذا المسير للمدير للاعتماد الرسمي؟",
+              "هل أنت متأكد من تقديم هذا المسير؟ يعتمده مسؤول نظام آخر لم يشارك في إعداده.",
               "تقديم للاعتماد"
             );
             if (!confirmed) return;

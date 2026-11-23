@@ -118,11 +118,17 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
         AccountSession a,
         Guid school,
         string? entityType,
+        string? cursor = null,
         int offset = 0,
         int limit = 50,
         CancellationToken ct = default)
     {
         var schoolId = School(a, school);
+        offset = Math.Max(0, offset);
+        limit = Math.Clamp(limit, 1, 100);
+        var page = Keyset.Parse($"integrations.exports|{schoolId}|{a.Id}|{entityType?.Trim()}", cursor, offset, limit,
+            new KeyColumn("ej.CreatedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("ej.ExportJobId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "integrations.read", ct);
@@ -132,8 +138,8 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
         var ps = new List<(string, SqlDbType, object?)>
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@lim", SqlDbType.Int, Math.Clamp(limit, 1, 100)),
-            ("@off", SqlDbType.Int, Math.Max(0, offset)),
+            ("@lim", SqlDbType.Int, page.Fetch),
+            ("@off", SqlDbType.Int, offset),
             ("@studentsRead", SqlDbType.Bit, access.Students),
             ("@employeesRead", SqlDbType.Bit, access.Employees)
         };
@@ -148,19 +154,19 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
             "SELECT ej.ExportJobId AS id, ej.EntityType AS entityType, ej.FormatCode AS formatCode, " +
             "ej.Status AS status, ej.CreatedAtUtc AS createdAt, " +
             "COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(p.GivenName, N' ', p.FamilyName))), N''), u.Username) AS requestedByName, " +
-            "ej.FileObjectId AS fileObjectId " +
+            "ej.FileObjectId AS fileObjectId" + page.Select + " " +
             "FROM operations.ExportJob ej " +
             "JOIN security.UserAccount u ON u.UserId = ej.RequestedByUserId " +
             "LEFT JOIN people.Person p ON p.PersonId = u.PersonId " +
-            where +
-            "ORDER BY ej.CreatedAtUtc DESC " +
+            where + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY; " +
-            "SELECT COUNT(*) AS total FROM operations.ExportJob ej " + where + ";";
+            (page.HasCursor ? "" : "SELECT COUNT(*) AS total FROM operations.ExportJob ej " + where + ";");
 
         await using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
-        foreach (var (n, t, v) in ps)
-            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v });
+        foreach (var (n, t, v) in ps.Concat(page.Parameters))
+            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v ?? DBNull.Value });
 
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var records = new List<Dictionary<string, object?>>();
@@ -174,15 +180,18 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
                 ["status"] = r.GetString(3),
                 ["createdAt"] = DateTime.SpecifyKind(r.GetDateTime(4), DateTimeKind.Utc),
                 ["requestedByName"] = r.GetString(5),
-                ["fileObjectId"] = r.IsDBNull(6) ? null : r.GetGuid(6)
+                ["fileObjectId"] = r.IsDBNull(6) ? null : r.GetGuid(6),
+                ["__k0"] = r.GetDateTime(7),
+                ["__k1"] = r.GetGuid(8)
             });
         }
 
-        var total = 0;
-        if (await r.NextResultAsync(ct) && await r.ReadAsync(ct))
+        int? total = null;
+        if (!page.HasCursor && await r.NextResultAsync(ct) && await r.ReadAsync(ct))
             total = r.GetInt32(0);
 
-        return new { records, total, offset, limit };
+        var (pageRecords, nextCursor) = page.Page(records);
+        return new { records = pageRecords, total, offset, limit, nextCursor };
     }
 
     private static string EscapeCsv(object? value)
@@ -346,11 +355,17 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
     public async Task<object> GetImportJobs(
         AccountSession a,
         Guid school,
+        string? cursor = null,
         int offset = 0,
         int limit = 50,
         CancellationToken ct = default)
     {
         var schoolId = School(a, school);
+        offset = Math.Max(0, offset);
+        limit = Math.Clamp(limit, 1, 100);
+        var page = Keyset.Parse($"integrations.imports|{schoolId}|{a.Id}", cursor, offset, limit,
+            new KeyColumn("ij.CreatedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("ij.ImportJobId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "integrations.read", ct);
@@ -362,22 +377,24 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
             "ij.ImportedRows AS importedRows, ij.RejectedRows AS rejectedRows, " +
             "ij.CreatedAtUtc AS createdAt, ij.CompletedAtUtc AS completedAt, " +
             "COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(p.GivenName, N' ', p.FamilyName))), N''), u.Username) AS createdByName, " +
-            "ij.RowVersion AS revision " +
+            "ij.RowVersion AS revision" + page.Select + " " +
             "FROM operations.ImportJob ij " +
             "JOIN security.UserAccount u ON u.UserId = ij.CreatedByUserId " +
             "LEFT JOIN people.Person p ON p.PersonId = u.PersonId " +
-            "WHERE ij.SchoolId = @s AND " + VisibleEntities("ij") + " " +
-            "ORDER BY ij.CreatedAtUtc DESC " +
+            "WHERE ij.SchoolId = @s AND " + VisibleEntities("ij") + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY; " +
-            "SELECT COUNT(*) AS total FROM operations.ImportJob ij WHERE ij.SchoolId = @s AND " + VisibleEntities("ij") + ";";
+            (page.HasCursor ? "" : "SELECT COUNT(*) AS total FROM operations.ImportJob ij WHERE ij.SchoolId = @s AND " + VisibleEntities("ij") + ";");
 
         await using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
         cmd.Parameters.Add(new SqlParameter("@s", SqlDbType.UniqueIdentifier) { Value = schoolId });
         cmd.Parameters.Add(new SqlParameter("@studentsRead", SqlDbType.Bit) { Value = access.Students });
         cmd.Parameters.Add(new SqlParameter("@employeesRead", SqlDbType.Bit) { Value = access.Employees });
-        cmd.Parameters.Add(new SqlParameter("@lim", SqlDbType.Int) { Value = Math.Clamp(limit, 1, 100) });
-        cmd.Parameters.Add(new SqlParameter("@off", SqlDbType.Int) { Value = Math.Max(0, offset) });
+        cmd.Parameters.Add(new SqlParameter("@lim", SqlDbType.Int) { Value = page.Fetch });
+        cmd.Parameters.Add(new SqlParameter("@off", SqlDbType.Int) { Value = offset });
+        foreach (var (n, t, v) in page.Parameters)
+            cmd.Parameters.Add(new SqlParameter(n, t) { Value = v });
 
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var records = new List<Dictionary<string, object?>>();
@@ -396,15 +413,18 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
                 ["createdAt"] = DateTime.SpecifyKind(r.GetDateTime(8), DateTimeKind.Utc),
                 ["completedAt"] = r.IsDBNull(9) ? null : DateTime.SpecifyKind(r.GetDateTime(9), DateTimeKind.Utc),
                 ["createdByName"] = r.GetString(10),
-                ["revision"] = Convert.ToBase64String((byte[])r.GetValue(11))
+                ["revision"] = Convert.ToBase64String((byte[])r.GetValue(11)),
+                ["__k0"] = r.GetDateTime(12),
+                ["__k1"] = r.GetGuid(13)
             });
         }
 
-        var total = 0;
-        if (await r.NextResultAsync(ct) && await r.ReadAsync(ct))
+        int? total = null;
+        if (!page.HasCursor && await r.NextResultAsync(ct) && await r.ReadAsync(ct))
             total = r.GetInt32(0);
 
-        return new { records, total, offset, limit };
+        var (pageRecords, nextCursor) = page.Page(records);
+        return new { records = pageRecords, total, offset, limit, nextCursor };
     }
 
     public async Task<object> GetImportErrors(AccountSession a, Guid school, Guid importJobId, CancellationToken ct)

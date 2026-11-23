@@ -147,14 +147,17 @@
       await refreshLedgerTable(container.querySelector("[data-ledger-body]"));
     }
 
-    async function refreshLedgerTable(target) {
+    // cursor: append the next page to the rows already shown instead of reloading the first page.
+    async function refreshLedgerTable(target, cursor = null) {
       try {
         let url = `${base}/entries?limit=50`;
         if (entriesState.classId) url += `&classId=${encodeURIComponent(entriesState.classId)}`;
         if (entriesState.studentId) url += `&studentId=${encodeURIComponent(entriesState.studentId)}`;
+        if (cursor) url += `&cursor=${encodeURIComponent(cursor)}`;
         const res = await AwnHttp.data(url);
-        entriesState.records = res.records || [];
-        entriesState.total = res.total || 0;
+        entriesState.records = cursor ? [...entriesState.records, ...(res.records || [])] : (res.records || []);
+        entriesState.nextCursor = res.nextCursor || null;
+        if (!cursor) entriesState.total = res.total || 0;
         entriesState.netPoints = res.netPoints;
 
         let summaryHtml = "";
@@ -219,8 +222,13 @@
               </tbody>
             </table>
           </div>
+          ${entriesState.nextCursor ? '<button type="button" class="awn-btn awn-btn--secondary behavior-load-more" data-more-entries>عرض المزيد من القيود</button>' : ""}
         `;
 
+        target.querySelector("[data-more-entries]")?.addEventListener("click", (event) => {
+          event.currentTarget.disabled = true;
+          refreshLedgerTable(target, entriesState.nextCursor);
+        });
         target.querySelectorAll("[data-reverse-id]").forEach(btn => {
           btn.addEventListener("click", async () => {
             const entryId = btn.dataset.reverseId;
@@ -377,14 +385,16 @@
       await refreshIncidentsTable(container.querySelector("[data-incidents-body]"));
     }
 
-    async function refreshIncidentsTable(target) {
+    async function refreshIncidentsTable(target, cursor = null) {
       try {
         let url = `${base}/incidents?limit=50`;
         if (incidentsState.status) url += `&status=${encodeURIComponent(incidentsState.status)}`;
         if (incidentsState.severity) url += `&severity=${encodeURIComponent(incidentsState.severity)}`;
 
+        if (cursor) url += `&cursor=${encodeURIComponent(cursor)}`;
         const res = await AwnHttp.data(url);
-        incidentsState.records = res.records || [];
+        incidentsState.records = cursor ? [...incidentsState.records, ...(res.records || [])] : (res.records || []);
+        incidentsState.nextCursor = res.nextCursor || null;
 
         if (incidentsState.records.length === 0) {
           target.innerHTML = `<p class="behavior-subtitle">لا توجد حوادث مسجلة وفق التصفية المختارة.</p>`;
@@ -423,7 +433,12 @@
               </tbody>
             </table>
           </div>
+          ${incidentsState.nextCursor ? '<button type="button" class="awn-btn awn-btn--secondary behavior-load-more" data-more-incidents>عرض المزيد من الحوادث</button>' : ""}
         `;
+        target.querySelector("[data-more-incidents]")?.addEventListener("click", (event) => {
+          event.currentTarget.disabled = true;
+          refreshIncidentsTable(target, incidentsState.nextCursor);
+        });
       } catch (err) {
         target.innerHTML = `<p class="behavior-msg" data-kind="error" role="alert">تعذر جلب الحوادث: ${esc(err.message)}</p>`;
       }

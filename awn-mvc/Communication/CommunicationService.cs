@@ -117,12 +117,17 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         AccountSession a,
         Guid school,
         string? status,
+        string? cursor,
         int offset,
         int limit,
         CancellationToken ct)
     {
         var schoolId = School(a, school);
-        Paging(offset, limit);
+        // Drafts have no PublishedAtUtc; they sort last, exactly as NULL does under DESC.
+        var page = Keyset.Parse($"comm.circulars|{schoolId}|{a.Id}|{status}", cursor, offset, limit,
+            new KeyColumn("ISNULL(c.PublishedAtUtc, CONVERT(datetime2, '0001-01-01'))", SqlDbType.DateTime2, true),
+            new KeyColumn("c.CreatedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("c.CircularId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, schoolId, "circulars.read", ct);
@@ -135,7 +140,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             ("@role", SqlDbType.VarChar, a.Role),
             ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)),
             ("@off", SqlDbType.Int, offset),
-            ("@lim", SqlDbType.Int, limit)
+            ("@lim", SqlDbType.Int, page.Fetch)
         };
 
         if (a.Role is "admin" or "principal")
@@ -153,28 +158,29 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             filter = "WHERE c.SchoolId = @s AND c.Status = 'published' AND (c.ExpiresOn IS NULL OR c.ExpiresOn >= @today) " + NonManagerCircularAudiencePredicate;
         }
 
-        var count = await QueryRows(c, null, $"SELECT COUNT(*) AS n FROM learning.Circular c {filter};", ct, ps.ToArray());
+        object? total = page.HasCursor ? null : (await QueryRows(c, null, $"SELECT COUNT(*) AS n FROM learning.Circular c {filter};", ct, ps.ToArray()))[0]["n"];
 
         var sql =
             "SELECT c.CircularId AS id, c.Title AS title, c.Body AS body,c.EventKind AS eventKind,c.EventStartsAtUtc AS eventStartsAt,c.EventEndsAtUtc AS eventEndsAt,c.EventLocation AS eventLocation, c.Status AS status, c.VersionNo AS version, " +
             "c.PublishedAtUtc AS publishedAt, c.ExpiresOn AS expiresOn, c.CreatedAtUtc AS createdAt, " +
             "u.Username AS createdBy, " +
             "CASE WHEN EXISTS (SELECT 1 FROM learning.CircularAcknowledgement ack WHERE ack.SchoolId = c.SchoolId AND ack.CircularId = c.CircularId AND ack.UserId = @u) THEN 1 ELSE 0 END AS isAcknowledged, " +
-            "(SELECT COUNT(*) FROM learning.CircularAcknowledgement ack WHERE ack.SchoolId = c.SchoolId AND ack.CircularId = c.CircularId) AS ackCount " +
+            "(SELECT COUNT(*) FROM learning.CircularAcknowledgement ack WHERE ack.SchoolId = c.SchoolId AND ack.CircularId = c.CircularId) AS ackCount" + page.Select + " " +
             "FROM learning.Circular c " +
             "LEFT JOIN security.UserAccount u ON u.UserId = c.CreatedByUserId " +
-            filter +
-            " ORDER BY c.PublishedAtUtc DESC, c.CreatedAtUtc DESC " +
+            filter + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;";
 
-        var records = await QueryRows(c, null, sql, ct, ps.ToArray());
+        var (records, nextCursor) = page.Page(await QueryRows(c, null, sql, ct, ps.Concat(page.Parameters).ToArray()));
 
         return new
         {
             records,
-            total = count[0]["n"],
+            total,
             offset,
-            limit
+            limit,
+            nextCursor
         };
     }
 
@@ -694,22 +700,8 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         var schoolId = School(a, school);
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
-        await Scope(c, null, a, schoolId, "communications.read", ct);
-
-        var rows = await QueryRows(
-            c, null,
-            "SELECT sm.UserId AS id, u.Username AS username, " +
-            "COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(p.GivenName, N' ', p.FamilyName))), N''), u.Username) AS name, " +
-            "sm.MemberType AS roleCode " +
-            "FROM security.SchoolMembership sm " +
-            "JOIN security.UserAccount u ON u.UserId = sm.UserId " +
-            "LEFT JOIN people.Person p ON p.PersonId = u.PersonId " +
-            "WHERE sm.SchoolId = @s AND sm.Status = 'active' AND sm.UserId <> @u " +
-            "ORDER BY sm.MemberType, name;",
-            ct,
-            ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@u", SqlDbType.UniqueIdentifier, a.Id));
-
+        var scope = await Scope(c, null, a, schoolId, "communications.read", ct);
+        var rows = await MessagingPolicy.Recipients(c, null, a, schoolId, scope.Today, ct);
         return new { recipients = rows };
     }
 
@@ -750,7 +742,9 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var scope = await Scope(c, t, a, schoolId, "communications.manage", ct);
+        var scope = await Scope(c, t, a, schoolId, "communications.send", ct);
+        var others = x.ParticipantUserIds.Where(id => id != a.Id).Distinct().ToList();
+        await MessagingPolicy.RequireParticipants(c, t, a, schoolId, scope.Today, others, ct);
 
         var convId = Guid.NewGuid();
         var now = DateTime.UtcNow;
@@ -766,7 +760,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             ("@u", SqlDbType.UniqueIdentifier, a.Id),
             ("@now", SqlDbType.DateTime2, now));
 
-        var participants = x.ParticipantUserIds.Append(a.Id).Where(id => id != Guid.Empty).Distinct().ToList();
+        var participants = others.Append(a.Id).ToList();
         foreach (var uid in participants)
         {
             await ExecCommand(
@@ -800,10 +794,13 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         return new { id = convId, messageId = msgId };
     }
 
-    public async Task<object> GetMessages(AccountSession a, Guid school, Guid conversationId, int offset, int limit, CancellationToken ct)
+    /// <summary>Newest page first; records inside a page are oldest→newest. nextCursor loads older messages.</summary>
+    public async Task<object> GetMessages(AccountSession a, Guid school, Guid conversationId, string? cursor, int offset, int limit, CancellationToken ct)
     {
         var schoolId = School(a, school);
-        Paging(offset, limit);
+        var page = Keyset.Parse($"comm.messages|{schoolId}|{conversationId}", cursor, offset, limit,
+            new KeyColumn("m.SentAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("m.MessageId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "communications.read", ct);
@@ -826,22 +823,27 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             "SELECT m.MessageId AS id, m.Body AS body, m.SentAtUtc AS sentAt, " +
             "COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(p.GivenName, N' ', p.FamilyName))), N''), u.Username) AS senderUsername, " +
             "m.AttachmentFileObjectId AS attachmentId, " +
-            "CASE WHEN m.SenderUserId = @u THEN 1 ELSE 0 END AS isMine " +
+            "CASE WHEN m.SenderUserId = @u THEN 1 ELSE 0 END AS isMine" + page.Select + " " +
             "FROM learning.Message m " +
             "JOIN security.UserAccount u ON u.UserId = m.SenderUserId " +
             "LEFT JOIN people.Person p ON p.PersonId = u.PersonId " +
-            "WHERE m.SchoolId = @s AND m.ConversationId = @cvId " +
-            "ORDER BY m.SentAtUtc ASC " +
+            "WHERE m.SchoolId = @s AND m.ConversationId = @cvId" + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;";
 
-        var records = await QueryRows(c, null, sql, ct,
-            ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@cvId", SqlDbType.UniqueIdentifier, conversationId),
-            ("@u", SqlDbType.UniqueIdentifier, a.Id),
-            ("@off", SqlDbType.Int, offset),
-            ("@lim", SqlDbType.Int, limit));
+        var rows = await QueryRows(c, null, sql, ct,
+            new (string, SqlDbType, object?)[]
+            {
+                ("@s", SqlDbType.UniqueIdentifier, schoolId),
+                ("@cvId", SqlDbType.UniqueIdentifier, conversationId),
+                ("@u", SqlDbType.UniqueIdentifier, a.Id),
+                ("@off", SqlDbType.Int, offset),
+                ("@lim", SqlDbType.Int, page.Fetch)
+            }.Concat(page.Parameters).ToArray());
 
-        return new { records, offset, limit };
+        var (records, nextCursor) = page.Page(rows);
+        records.Reverse();
+        return new { records, offset, limit, nextCursor };
     }
 
     public async Task<object> SendMessage(AccountSession a, Guid school, Guid conversationId, MessageInput x, CancellationToken ct)
@@ -852,20 +854,17 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var scope = await Scope(c, t, a, schoolId, "communications.manage", ct);
-
-        // Verify active member
-        var memCheck = await QueryRows(
+        var scope = await Scope(c, t, a, schoolId, "communications.send", ct);
+        await MessagingPolicy.RequireReply(c, t, a, schoolId, scope.Today, conversationId, ct);
+        if (x.AttachmentFileId is Guid attachment && (await QueryRows(
             c, t,
-            "SELECT ConversationMemberId FROM learning.ConversationMember WHERE SchoolId = @s AND ConversationId = @cvId AND UserId = @u AND LeftAtUtc IS NULL;",
+            "SELECT FileObjectId FROM core.FileObject WHERE SchoolId = @s AND FileObjectId = @file AND UploadedByUserId = @u AND Status = 'active';",
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@cvId", SqlDbType.UniqueIdentifier, conversationId),
-            ("@u", SqlDbType.UniqueIdentifier, a.Id));
-
-        if (memCheck.Count == 0 && a.Role != "admin")
+            ("@file", SqlDbType.UniqueIdentifier, attachment),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id))).Count == 0)
         {
-            throw new OperationProblem(403, "لا يمكنك إرسال رسائل في محادثة لست عضواً فيها.");
+            throw new OperationProblem(404, "المرفق غير متاح.");
         }
 
         var msgId = Guid.NewGuid();

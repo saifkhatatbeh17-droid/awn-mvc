@@ -303,7 +303,15 @@ function renderUsers() {
         escapeHtml(user.name) +
         '">' +
         (active ? "إيقاف" : "تفعيل") +
-        "</button></div></td></tr>"
+        "</button>" +
+        (connectedMode
+          ? '<button class="admin-table-action" type="button" data-user-action="reset" data-user-id="' +
+            escapeHtml(user.id) +
+            '" aria-label="إعادة تعيين كلمة مرور ' +
+            escapeHtml(user.name) +
+            '">كلمة المرور</button>'
+          : "") +
+        "</div></td></tr>"
       );
     })
     .join("");
@@ -311,8 +319,38 @@ function renderUsers() {
     document.querySelectorAll("[data-user-action]").forEach((button) => {
       const user = users.find((entry) => String(entry.id) === button.dataset.userId);
       button.disabled =
-        !user?.canEdit || (button.dataset.userAction === "toggle" && String(user.id) === String(session.id));
+        !user?.canEdit ||
+        (["toggle", "reset"].includes(button.dataset.userAction) && String(user.id) === String(session.id));
     });
+}
+// The temporary password is shown once; it is never stored by the browser or the server in plain text.
+function showTemporaryPassword(username, password) {
+  if (!password) return;
+  const box = document.createElement("dialog");
+  box.className = "admin-dialog admin-credential-dialog";
+  box.setAttribute("aria-labelledby", "admin-credential-title");
+  box.innerHTML =
+    '<div class="admin-dialog__body" style="display:grid;gap:14px;padding:24px;max-width:440px">' +
+    '<h2 id="admin-credential-title" style="margin:0">كلمة المرور المؤقتة</h2>' +
+    "<p style=\"margin:0;line-height:1.7\">سلّمها لصاحب الحساب بشكل آمن. تظهر هذه المرة فقط، وسيُطلب منه تغييرها عند أول دخول.</p>" +
+    '<dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px"><dt>اسم الدخول</dt><dd style="margin:0" dir="ltr"><code>' +
+    escapeHtml(username) +
+    '</code></dd><dt>كلمة المرور</dt><dd style="margin:0" dir="ltr"><code data-temp-password style="font-size:1.15rem;letter-spacing:.06em">' +
+    escapeHtml(password) +
+    "</code></dd></dl>" +
+    '<div class="admin-dialog__actions"><button class="admin-secondary-button" type="button" data-copy-temp>نسخ كلمة المرور</button><button class="admin-primary-button" type="button" data-close-temp>تم التسليم</button></div></div>';
+  document.body.append(box);
+  box.addEventListener("close", () => box.remove());
+  box.querySelector("[data-close-temp]").addEventListener("click", () => box.close());
+  box.querySelector("[data-copy-temp]").addEventListener("click", async (event) => {
+    try {
+      await navigator.clipboard.writeText(password);
+      event.currentTarget.textContent = "نُسخت";
+    } catch {
+      event.currentTarget.textContent = "انسخها يدويًا";
+    }
+  });
+  box.showModal();
 }
 function dateText(value) {
   return AwnUtils.formatDate(value, { dateStyle: "short", timeStyle: "short" });
@@ -653,6 +691,20 @@ document.addEventListener("click", async (event) => {
   const user = users.find((item) => String(item.id) === action.dataset.userId);
   if (!user) return;
   if (action.dataset.userAction === "edit") return openUserDialog(user);
+  if (action.dataset.userAction === "reset") {
+    if (!window.confirm("ستصدر كلمة مرور مؤقتة جديدة لحساب " + user.name + "، وتنتهي جلساته المفتوحة، ويُطلب منه تغييرها عند الدخول. هل تريد المتابعة؟")) return;
+    action.disabled = true;
+    try {
+      const result = AwnUtils.unwrap(await adminService.resetPassword(user.id));
+      showTemporaryPassword(user.username, result?.temporaryPassword);
+      status.textContent = "أُصدرت كلمة مرور مؤقتة للحساب.";
+    } catch (error) {
+      showError(error.message || "تعذر إعادة تعيين كلمة المرور.");
+    } finally {
+      action.disabled = false;
+    }
+    return;
+  }
   if (action.dataset.userAction === "toggle") {
     const nextIsActive = user.isActive === false;
     if (!nextIsActive && user.username === session.username) {
@@ -714,7 +766,8 @@ form.addEventListener("submit", async (event) => {
       AwnUtils.unwrap(await adminService.updateUser(editingUserId, values));
       status.textContent = "تم حفظ تعديلات الحساب.";
     } else {
-      AwnUtils.unwrap(await adminService.createUser(values));
+      const created = AwnUtils.unwrap(await adminService.createUser(values));
+      if (created?.temporaryPassword) showTemporaryPassword(values.username, created.temporaryPassword);
       status.textContent =
         window.AWN_CONFIG?.demoMode === true
           ? "أضيف سجل المستخدم إلى بيانات العرض."

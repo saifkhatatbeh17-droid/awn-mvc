@@ -1,6 +1,6 @@
-# قاموس البيانات الفعلي — إصدار 056
+# قاموس البيانات الفعلي — إصدار 059
 
-134 جدولًا، 1116 عمودًا، 308 علاقة FK. مستخرج من localhost/Awn بعد التحقق من النسخة المستعادة. SQL والترحيلات مرجع القيود والإجراءات؛ الأعداد لا تعني اكتمال ربط جميع الوحدات.
+136 جدولًا، 1129 عمودًا، 312 علاقة FK. مستخرج من localhost/Awn بعد التحقق من النسخة المستعادة. SQL والترحيلات مرجع القيود والإجراءات؛ الأعداد لا تعني اكتمال ربط جميع الوحدات.
 
 ## academic.Building
 
@@ -1135,8 +1135,35 @@
 | `IssuedAtUtc` | `datetime2(3)` | لا | — |
 | `VoidedAtUtc` | `datetime2(3)` | نعم | — |
 | `VoidReason` | `nvarchar(1000)` | نعم | — |
+| `EncryptedToken` | `nvarchar(2000)` | نعم | — |
 
 - FK_Receipt_Payment → `finance.Payment`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"PaymentId","parentColumn":"PaymentId","nullable":false}]
+
+## finance.SiblingDiscountFeeItem
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `FeeItemId` | `uniqueidentifier` | لا | نعم |
+
+- FK_SiblingDiscountFeeItem_Item → `finance.FeeItem`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"FeeItemId","parentColumn":"FeeItemId","nullable":false}]
+- FK_SiblingDiscountFeeItem_Policy → `finance.SiblingDiscountPolicy`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+
+## finance.SiblingDiscountPolicy
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `IsEnabled` | `bit` | لا | — |
+| `DiscountPercent` | `decimal(5,2)` | لا | — |
+| `StartsFromChild` | `tinyint` | لا | — |
+| `SiblingOrder` | `varchar(20)` | لا | — |
+| `UpdatedByUserId` | `uniqueidentifier` | لا | — |
+| `UpdatedAtUtc` | `datetime2(3)` | لا | — |
+| `RowVersion` | `timestamp` | لا | — |
+
+- FK_SiblingDiscountPolicy_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+- FK_SiblingDiscountPolicy_User → `security.UserAccount`: [{"childColumn":"UpdatedByUserId","parentColumn":"UserId","nullable":false}]
 
 ## finance.StudentFeeAccount
 
@@ -2051,6 +2078,8 @@
 | `LastSignInAtUtc` | `datetime2(3)` | نعم | — |
 | `CreatedAtUtc` | `datetime2(3)` | لا | — |
 | `RowVersion` | `timestamp` | لا | — |
+| `MustChangePassword` | `bit` | لا | — |
+| `PasswordChangedAtUtc` | `datetime2(3)` | نعم | — |
 
 - FK_UserAccount_Person → `people.Person`: [{"childColumn":"PersonId","parentColumn":"PersonId","nullable":true}]
 

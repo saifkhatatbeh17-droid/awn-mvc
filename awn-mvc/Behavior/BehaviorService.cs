@@ -232,12 +232,16 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         Guid school,
         Guid? studentId,
         Guid? classId,
+        string? cursor,
         int offset,
         int limit,
         CancellationToken ct)
     {
         var schoolId = School(a, school);
-        Paging(offset, limit);
+        var page = Keyset.Parse($"behavior.entries|{schoolId}|{a.Id}|{studentId}|{classId}", cursor, offset, limit,
+            new KeyColumn("e.OccurredAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("e.CreatedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("e.BehaviorEntryId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, schoolId, "behavior.read", ct);
@@ -248,7 +252,7 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
             ("@off", SqlDbType.Int, offset),
-            ("@lim", SqlDbType.Int, limit)
+            ("@lim", SqlDbType.Int, page.Fetch)
         };
 
         if (a.Role == "student")
@@ -284,25 +288,25 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         }
 
         var countSql = "SELECT COUNT(*) AS n FROM operations.BehaviorEntry e JOIN people.StudentProfile s ON s.StudentId = e.StudentId WHERE e.SchoolId = @s " + roleFilter;
-        var count = await QueryRows(c, null, countSql, ct, ps.ToArray());
+        object? total = page.HasCursor ? null : (await QueryRows(c, null, countSql, ct, ps.ToArray()))[0]["n"];
 
         var listSql =
             "SELECT e.BehaviorEntryId AS id, e.StudentId AS studentId, CONCAT(p.GivenName, N' ', p.FamilyName) AS studentName, " +
             "s.StudentNumber AS studentNumber, c.Name AS categoryName, c.Code AS categoryCode, e.Points AS points, e.Note AS note, " +
             "e.OccurredAtUtc AS occurredAt, e.CreatedAtUtc AS createdAt, e.ReversesBehaviorEntryId AS reversesId, " +
             "CASE WHEN r.BehaviorEntryId IS NOT NULL THEN 1 ELSE 0 END AS isReversed, " +
-            "u.Username AS recordedBy " +
+            "u.Username AS recordedBy" + page.Select + " " +
             "FROM operations.BehaviorEntry e " +
             "JOIN people.StudentProfile s ON s.StudentId = e.StudentId " +
             "JOIN people.Person p ON p.PersonId = s.PersonId " +
             "JOIN operations.BehaviorCategory c ON c.BehaviorCategoryId = e.BehaviorCategoryId " +
             "LEFT JOIN security.UserAccount u ON u.UserId = e.RecordedByUserId " +
             "LEFT JOIN operations.BehaviorEntry r ON r.SchoolId = e.SchoolId AND r.ReversesBehaviorEntryId = e.BehaviorEntryId " +
-            "WHERE e.SchoolId = @s " + roleFilter +
-            "ORDER BY e.OccurredAtUtc DESC, e.CreatedAtUtc DESC " +
+            "WHERE e.SchoolId = @s " + roleFilter + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;";
 
-        var records = await QueryRows(c, null, listSql, ct, ps.ToArray());
+        var (records, nextCursor) = page.Page(await QueryRows(c, null, listSql, ct, ps.Concat(page.Parameters).ToArray()));
 
         // Net points summary if a student is filtered:
         decimal? netPoints = null;
@@ -319,10 +323,11 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         return new
         {
             records,
-            total = count[0]["n"],
+            total,
             netPoints,
             offset,
-            limit
+            limit,
+            nextCursor
         };
     }
 
@@ -475,12 +480,16 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         Guid school,
         string? status,
         string? severity,
+        string? cursor,
         int offset,
         int limit,
         CancellationToken ct)
     {
         var schoolId = School(a, school);
-        Paging(offset, limit);
+        var page = Keyset.Parse($"behavior.incidents|{schoolId}|{a.Role}|{status}|{severity}", cursor, offset, limit,
+            new KeyColumn("i.OccurredAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("i.CreatedAtUtc", SqlDbType.DateTime2, true),
+            new KeyColumn("i.IncidentId", SqlDbType.UniqueIdentifier, true));
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "incidents.read", ct);
@@ -495,7 +504,7 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
             ("@off", SqlDbType.Int, offset),
-            ("@lim", SqlDbType.Int, limit)
+            ("@lim", SqlDbType.Int, page.Fetch)
         };
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -510,27 +519,28 @@ public sealed class BehaviorService(SqlAccountStore accounts)
             ps.Add(("@sev", SqlDbType.VarChar, severity));
         }
 
-        var count = await QueryRows(c, null, $"SELECT COUNT(*) AS n FROM operations.Incident i {filter};", ct, ps.ToArray());
+        object? total = page.HasCursor ? null : (await QueryRows(c, null, $"SELECT COUNT(*) AS n FROM operations.Incident i {filter};", ct, ps.ToArray()))[0]["n"];
 
         var listSql =
             "SELECT i.IncidentId AS id, i.OccurredAtUtc AS occurredAt, i.CategoryCode AS categoryCode, " +
             "i.Severity AS severity, i.Summary AS summary, i.FollowUp AS followUp, i.Confidentiality AS confidentiality, " +
             "i.Status AS status, i.CreatedAtUtc AS createdAt, i.RowVersion AS revision, u.Username AS reportedBy, " +
-            "(SELECT COUNT(*) FROM operations.IncidentParty p WHERE p.SchoolId = i.SchoolId AND p.IncidentId = i.IncidentId) AS partyCount " +
+            "(SELECT COUNT(*) FROM operations.IncidentParty p WHERE p.SchoolId = i.SchoolId AND p.IncidentId = i.IncidentId) AS partyCount" + page.Select + " " +
             "FROM operations.Incident i " +
             "LEFT JOIN security.UserAccount u ON u.UserId = i.ReportedByUserId " +
-            filter +
-            " ORDER BY i.OccurredAtUtc DESC, i.CreatedAtUtc DESC " +
+            filter + page.Where +
+            page.OrderBy +
             "OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;";
 
-        var records = await QueryRows(c, null, listSql, ct, ps.ToArray());
+        var (records, nextCursor) = page.Page(await QueryRows(c, null, listSql, ct, ps.Concat(page.Parameters).ToArray()));
 
         return new
         {
             records,
-            total = count[0]["n"],
+            total,
             offset,
-            limit
+            limit,
+            nextCursor
         };
     }
 

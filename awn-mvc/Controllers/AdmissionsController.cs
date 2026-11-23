@@ -72,10 +72,11 @@ public sealed class AdmissionsController(AdmissionsService service, ILogger<Admi
         [FromQuery] string? status,
         [FromQuery] Guid? schoolYearId,
         [FromQuery] Guid? gradeLevelId,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetApplications(a, school, status, schoolYearId, gradeLevelId, offset, limit, cancellation));
+        Execute(a => service.GetApplications(a, school, status, schoolYearId, gradeLevelId, cursor, offset, limit, cancellation));
 
     [HttpGet("applications/{id:guid}")]
     public Task<IActionResult> Application(Guid school, Guid id, CancellationToken cancellation) =>
@@ -95,10 +96,11 @@ public sealed class AdmissionsController(AdmissionsService service, ILogger<Admi
         Guid school,
         [FromQuery] DateOnly? date,
         [FromQuery] Guid? hostEmployeeId,
+        [FromQuery] string? cursor,
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 50,
         CancellationToken cancellation = default) =>
-        Execute(a => service.GetVisitors(a, school, date, hostEmployeeId, offset, limit, cancellation));
+        Execute(a => service.GetVisitors(a, school, date, hostEmployeeId, cursor, offset, limit, cancellation));
 
     [HttpPost("visitors")]
     public Task<IActionResult> LogArrival(Guid school, VisitorArrivalInput input, CancellationToken cancellation) =>
