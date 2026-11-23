@@ -4,6 +4,7 @@
 "use strict";
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const { JSDOM } = require("jsdom");
+const { contentSha256 } = require("../content-hash.cjs");
 const root = path.resolve(__dirname, "../..");
 const base = process.env.MVC_URL || "http://localhost:5063";
 const scope = process.argv[2];
@@ -29,7 +30,7 @@ const normalize = html => {
   }
   manifest.assets = manifest.assets
     .filter(asset => fs.existsSync(path.join(root, "awn-mvc/wwwroot", asset.path)))
-    .map(asset => ({ ...asset, sha256: sha(fs.readFileSync(path.join(root, "awn-mvc/wwwroot", asset.path))) }));
+    .map(asset => ({ ...asset, sha256: contentSha256(path.join(root, "awn-mvc/wwwroot", asset.path)) }));
   manifest.previousManifestSha256 = sha(raw);
   manifest.updatedAt = new Date().toISOString();
   manifest.scope = scope;

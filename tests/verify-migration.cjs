@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
 const target=path.resolve(__dirname,"..");
 const {JSDOM}=require('jsdom');
+const {contentSha256}=require('../scripts/content-hash.cjs');
 const base=process.env.MVC_URL||'http://localhost:5063';
 const manifest=JSON.parse(fs.readFileSync(path.join(target,'docs/frontend-migration-manifest.json'),'utf8'));
 const normalize=html=>{
@@ -30,10 +31,8 @@ const normalize=html=>{
   console.log('PASS Razor route, DOM parity, demo mode: '+page.route);
  }
  for(const link of links){const r=await fetch(base+link);assert.equal(r.status,200,'Local reference '+link);}
- for(const file of manifest.assets){
-  const copied=fs.readFileSync(path.join(target,'awn-mvc/wwwroot',file.path));
-  assert.equal(crypto.createHash('sha256').update(copied).digest('hex'),file.sha256,'Asset parity '+file.path);
- }
+ for(const file of manifest.assets)
+  assert.equal(contentSha256(path.join(target,'awn-mvc/wwwroot',file.path)),file.sha256,'Asset parity '+file.path);
  for(const route of ['/Program.cs','/appsettings.json','/Views/Home/Index.cshtml','/database/scripts/INSTALL-AWN.sql','/nonexistent.html']) assert.equal((await fetch(base+route)).status,404,route);
  assert.equal((await fetch(base+'/')).status,200);
  console.log(`PASS ${links.size} local references, ${manifest.assets.length} exact asset hashes, private-file 404s, default route.`);

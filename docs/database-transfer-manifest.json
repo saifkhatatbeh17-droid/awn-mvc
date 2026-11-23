@@ -15,7 +15,7 @@
   "files": [
     {
       "path": "database/README-AR.md",
-      "sha256": "ae70a8a8c187bc183854d7e904de6db94663034a596038bcc81660ac09a3d739"
+      "sha256": "3dde259e1c7a7f690a0a9d8f479a87aace90bcb2bf0505b3ddab4096689e0f40"
     },
     {
       "path": "database/catalog/erd-metadata.json",
@@ -27,19 +27,19 @@
     },
     {
       "path": "database/docs/DATABASE-DDL-IMPLEMENTATION-INVENTORY-AR.md",
-      "sha256": "c9f136baf3fff700d5ef2467c56e305c90f4fb815d57a670bd0cb88432cf783b"
+      "sha256": "dca6f7e9e616a2dad37f96890099c0afb97bc4c2d2bbcb5b577ca5d7ff833019"
     },
     {
       "path": "database/docs/DATABASE-ERD-DATA-DICTIONARY-AR.md",
-      "sha256": "d8645bf9b560d0063ad90113e06246919f9c5ec45d027eb67c314d092235b271"
+      "sha256": "aa8b745a4c08b1e239f8a279a3b4d9529d4cec7bfaaa667d608f46cbba53c947"
     },
     {
       "path": "database/docs/DATABASE-SCOPE-AR.md",
-      "sha256": "d5d56de572f266dd39b13b7ca7811ff141b824cf7dced1c6185129b88c737070"
+      "sha256": "84c523250bf89760cad4c7690aa1494478ae19f256b79e6cf8468164ae9b0945"
     },
     {
       "path": "database/docs/MIGRATIONS-AR.md",
-      "sha256": "6ddc38103bd61c668516987eee1670ae3bc7886cc210c3fc6261a3d146c0b3d6"
+      "sha256": "89a9d20c34e683f1d7f0a4af7234e8639d900ebbd5452744b21ca06d45e93dc2"
     },
     {
       "path": "database/docs/REQUIREMENTS-TRACEABILITY-AR.md",
@@ -47,31 +47,31 @@
     },
     {
       "path": "database/docs/SQL-BACKEND-CONTRACT-AR.md",
-      "sha256": "29a29942a43060fe1b3b7e95f383ada64589916b1e21d7264e2ef3a6e0063244"
+      "sha256": "af766fa25b8b909504027adfcd0786e3c2cb18a228764d84abb0f1d1e9b988d9"
     },
     {
       "path": "database/migrations/001_core_identity.sql",
-      "sha256": "62bef398f37e2ae5602697ac21fa3706ea806482d68babe5dad1b4215c9e0379"
+      "sha256": "0eac3ee2a2a121860f2d39f562e12a8f59980c372dbc886d51b27bb32731cc33"
     },
     {
       "path": "database/migrations/002_academic_structure.sql",
-      "sha256": "2ed6ddca804b2ec595caf75d6d9481327d6733e994f4f0d641d8b48843291eec"
+      "sha256": "e32fcb050bc268351f87c1dbc13ad0a7f10f51506cb356595dfa619cc85673bf"
     },
     {
       "path": "database/migrations/003_learning_assessment.sql",
-      "sha256": "6fee9880e52f2384f484f38f8f78ea20eceef450d6678c10853651dde351b39f"
+      "sha256": "0922ded4259b3593730427b259530c8ab00a31936b6ed38f01c92aab2988c6ef"
     },
     {
       "path": "database/migrations/004_operations.sql",
-      "sha256": "11fc11fd5c3cb44a97fe6300d2292dc9b7ee78d79e874105ea1ad500ab358304"
+      "sha256": "422848a1fcfbb954e6e5636c85391b0eff2b768e9b62f1fc58f1899720e99297"
     },
     {
       "path": "database/migrations/005_seed_reference_data.sql",
-      "sha256": "a4317edd7f4f8c037bffe9d249bc26ed0f05fb654c03c72c5362f94856763cdf"
+      "sha256": "df061648617ff61932d1996113086941683e811f03bf81d4ed5ac24c02b27916"
     },
     {
       "path": "database/migrations/006_business_invariants.sql",
-      "sha256": "32bdd0f75c1214eded6a4b1c96c7e98106b424b150657c3f2c71511ae85ba1bb"
+      "sha256": "650a601bffde69058fc75dc81e9bac2663dd49d58ae747c71d6bf1a4d795a2ca"
     },
     {
       "path": "database/migrations/007_reference_integrity.sql",
@@ -83,11 +83,11 @@
     },
     {
       "path": "database/migrations/009_grade_workflow.sql",
-      "sha256": "78b6bee752b1b2a710fefd058be447921df0ade12976ee3087a4bc7d2c6f817e"
+      "sha256": "93570ef1ebd263654fe5a817578cef4a04e338ab23088b2a9ce78f847f77ecdd"
     },
     {
       "path": "database/migrations/010_finance_commands.sql",
-      "sha256": "a1c07d9ea28aeaeac3dfddcdfc9ba82b295b926a0ce21fa7b3bc7c689cd4bb6e"
+      "sha256": "a634f0723c1b7fb449f3754c6ee7ea73b6405b0b9b876abb3e8a651eae2dd6b4"
     },
     {
       "path": "database/migrations/011_learning_and_appointments.sql",
@@ -107,7 +107,7 @@
     },
     {
       "path": "database/migrations/015_platform_and_audiences.sql",
-      "sha256": "bd2504aa90f1e70b2bb1c8002dfa5e2d8205a6703d342945628b6bba1557b7c6"
+      "sha256": "b5e21156262b09360d4dd4309ef457e8f671a30fb26d9ff96994b707196379ee"
     },
     {
       "path": "database/migrations/016_operational_integrity.sql",
@@ -131,7 +131,7 @@
     },
     {
       "path": "database/migrations/021_submission_workflow_contracts.sql",
-      "sha256": "76df2d3836cc53263a4d18724e698f143a4faa5c97c8d972c960887dd22470a1"
+      "sha256": "46c7c0074ed36896a0e851ad1c053ae596da9be335b64055339bae4e58229405"
     },
     {
       "path": "database/migrations/022_require_gradebook_revision.sql",
@@ -143,7 +143,7 @@
     },
     {
       "path": "database/migrations/024_operational_role_boundaries.sql",
-      "sha256": "77e184a7d2128c83b09e948645d68fef4495795cc17bb7a5715d0a1c4d840693"
+      "sha256": "d2b1ccd2f58a13daf2e4a39b8bad51c2675b4473c8300e1d5737b83e92467aa2"
     },
     {
       "path": "database/release-status.json",
@@ -151,87 +151,87 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "4a159df8815bb3c143749602a4624e268e27dd6929dd2dbe743d28ff713eae0b"
+      "sha256": "3a85b3dacf777d72812d3a91a90e9a77b3864e72697a33930e5a972b304fb223"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
-      "sha256": "bf5d4a5c6f47e7ecbb7e21ce1cf01ee5a8f9f67ffd9a6c747e0b04b2f839e183"
+      "sha256": "9ba1769b9f48033bab557daf7e479cead4a56230f01343dd27f31a1bdb8810ae"
     },
     {
       "path": "database/scripts/validation/COMPARE-SCHEMA-DEFINITIONS.sql",
-      "sha256": "07e5144556efcf569a0405adabfc7e0e2f583e8351481992026baa46c8995b8c"
+      "sha256": "9136ff588a450fd457e41a6e76b86e489956a7f5fa94669faa69e82752c703cd"
     },
     {
       "path": "database/scripts/validation/EXPORT-ERD-METADATA.sql",
-      "sha256": "11d7af195dc6916501d8e7f6733db185aa7151bf1b9905f37eac6f05c63cb465"
+      "sha256": "1b8f16211512c38ce83d533408ba15b52014e5f60f61059f7c0beb4d381b0b31"
     },
     {
       "path": "database/scripts/validation/VERIFY-BUSINESS-RULES.sql",
-      "sha256": "8c1116b84135ebd6a0031edcd08edc94a7a70e3c9022b7e649bfecc7772b74c8"
+      "sha256": "8234d5fa838115c046529b5d669a827b121d6d782c992986f4ec0666928d7e1d"
     },
     {
       "path": "database/scripts/validation/VERIFY-INSTALL.sql",
-      "sha256": "8c1116b84135ebd6a0031edcd08edc94a7a70e3c9022b7e649bfecc7772b74c8"
+      "sha256": "8234d5fa838115c046529b5d669a827b121d6d782c992986f4ec0666928d7e1d"
     },
     {
       "path": "database/tests/TEST-BACKEND-ROLE.sql",
-      "sha256": "b2ef2ce84fa8ed95be329270b77a578bd7c8cfef3ffb68658b771606ff16f2ce"
+      "sha256": "bc1c725b24840520362ad075ed2a596f4a381d74e4e29f33a14105c6edafbf53"
     },
     {
       "path": "database/tests/TEST-BUSINESS-RULES.sql",
-      "sha256": "5f0cfb0429c566a8f52aa75847311322cce2a0bc5834560d48c1c10b85b88c30"
+      "sha256": "5467ef89dfc8b3f8c606933bcfca43f6b7e166c5467bb870acf47d160a9b274a"
     },
     {
       "path": "database/tests/TEST-DEEP-DATA-INTEGRITY.sql",
-      "sha256": "63b113127596b1a1b6d0fcb341069a778a45fc61adbeb18fee47524f497d3a3f"
+      "sha256": "bcf9ee76eee74e3501d0b2c335dc394f606228a9ab3fa1fa5a176a40b041a3a8"
     },
     {
       "path": "database/tests/TEST-DOMAIN-INTEGRITY.sql",
-      "sha256": "f53ad284ded6735d3fa0255815710743c808aebabaf88905380d9231a7107136"
+      "sha256": "ce15eca5056c2a39c0e2e348ddb52dd338cde6f501556a0f475dcfcab531b461"
     },
     {
       "path": "database/tests/TEST-FINAL-BUSINESS-RULES.sql",
-      "sha256": "8d91f8b444bf5d5e4605383d90706ac81d23bc5662a2f1716409720d31a956ee"
+      "sha256": "d7d6c54453ed940b4cfa9c58f74fb92fb43b2ce34ad25c72a56a8246a0cf3093"
     },
     {
       "path": "database/tests/TEST-FINANCE-BOOKING-CONCURRENCY.ps1",
-      "sha256": "4368da3581d6c283a79387a785a2d7e5346a766c126bcb6cd4c3fcbece8bcc78"
+      "sha256": "46ac006847ea1cdab049684415f9bb88844989905ec2797924e72e6d0f796928"
     },
     {
       "path": "database/tests/TEST-LEARNING-COVERAGE.sql",
-      "sha256": "40f74767d8cef32c8eab8849116bcb5db177007feb27cc51f115805a2cd1026c"
+      "sha256": "182e2fbdeab8944422cdd7afd2cf0ea0bb0b2ea0218e9effcf41049bb1ef45be"
     },
     {
       "path": "database/tests/TEST-LICENSE-CONCURRENCY.ps1",
-      "sha256": "9c8968da4506ff8d21a0a17b86212e60ac50f4e699ab0b20979dd7d58369b4d8"
+      "sha256": "6ac627d069135d68683823b23355f266fe784ef8b17bd6972e176f31ff68036f"
     },
     {
       "path": "database/tests/TEST-OPERATIONAL-COVERAGE.sql",
-      "sha256": "7c9618ada187e548a953e4a661c4aa6802d24a0818b6aced158677849d33140e"
+      "sha256": "951fe40c7761859c48d69eb9956a02e03385d6b6f0859e253187598755205c7f"
     },
     {
       "path": "database/tests/TEST-REFERENCE-INTEGRITY.sql",
-      "sha256": "c1b7700f4c00da2b14dcdc2b1ff8b513f3fe019f224f947c7d988c151aaa0556"
+      "sha256": "0d37ecb858c07306b7a57c9331ea2d3e1c4c94966d658320362bc0277766e57d"
     },
     {
       "path": "database/tests/TEST-RELATIONSHIPS.sql",
-      "sha256": "8a38a6b58f36e70cb37b1905344027c43820e1c5f1b98f057162d247b431db13"
+      "sha256": "bd3162576b264e66c2a2e80bfa91d700add5cb84ce5c602d2d02008e45e3a79c"
     },
     {
       "path": "database/tests/TEST-REVISION-INPUTS.sql",
-      "sha256": "8e6f27a128526e233e79f4bd9111fcea9886173fab5088b46bf2041dbab96a93"
+      "sha256": "dd969babafcf718d1fc4d16102cbd8031f004d0f01ec4df15693de8efaa2e6f0"
     },
     {
       "path": "database/tests/TEST-SUBMISSION-CONTRACTS.sql",
-      "sha256": "811bfe7307dc8a069603697a54277f567b8ad6a3a67b85865a7cfd8c8d50c60a"
+      "sha256": "0b788249a6757f7f464edae8397f9b7457ae0dd9bfae3008d90c640e59484801"
     },
     {
       "path": "database/tests/TEST-WORKFLOW-AND-PARENT-UPDATES.sql",
-      "sha256": "1aff0d5fc8079f076e1e360ca4a16734b8229c9e0e00311ec5066d55208a4ac4"
+      "sha256": "29f9ae3d726c8fabd4a90d6e23e21b55066dea3d384a146983face5f5aa8ef19"
     },
     {
       "path": "scripts/database/build-erd.cjs",
-      "sha256": "e85d32d95a6fce4d70986737f5d745386740cb52b62c8a986cf174c2b97104b6"
+      "sha256": "9cd8eb1dcbb8dbf83ade8120f93b679c1cc8ab3b09ef3551eded06a1d06503c1"
     },
     {
       "path": "scripts/database/build-install.cjs",
@@ -239,67 +239,67 @@
     },
     {
       "path": "scripts/database/domain-rules.cjs",
-      "sha256": "31b6185dcf2c4f2371e1d76ae0dbc6b7a13dd446777f9fab5925a8880d095be4"
+      "sha256": "d19865973d7d0564b31b261e9189c742c30cd9e76818b6d1882d25c82c1e82bb"
     },
     {
       "path": "scripts/database/migrate.ps1",
-      "sha256": "8ee161164c35ce131008ddc1d16f236294db1fe2f92cb525ad82c41add29f70d"
+      "sha256": "c3c63ee5cba134344a9d2eedcd816ed9d85cd4f332fce2ed23a90501d7cb6693"
     },
     {
       "path": "scripts/database/package-release.ps1",
-      "sha256": "971decd69166c804f2cccc193e751937badb269869a796545fa0414853890190"
+      "sha256": "75f2e3ac787daa0758421261c56cd5285cb979330ca55373b74ab587d6286a43"
     },
     {
       "path": "scripts/qa/role-boundaries-qa.ps1",
-      "sha256": "80ca4628106694edc07866a7adc89a5e872f03048c472be1d5a30c0c534ba633"
+      "sha256": "40de508ab5f0eb8478ae10022a4af2a1a1235e822df2fceff16b0a03436dcb61"
     },
     {
       "path": "scripts/qa/verify-live-release.ps1",
-      "sha256": "ad54f6a9c788b7b268055819141f9aaeeeee1903238ce6d39bb0a63349b8cf51"
+      "sha256": "2f27914e562d350c923c82d27da4cf267b515d8ad2e46ece744afe723d9ac789"
     },
     {
       "path": "scripts/qa/verify-operations-install.ps1",
-      "sha256": "a00d24739381f828f79e98f6a0d9bcf2e00840199ce8c2ecb797b14a93e862c4"
+      "sha256": "e6ccf77e139b48801b5cb41a9c96e52c3a742a950ce3493dd5f09771b343e134"
     },
     {
       "path": "scripts/qa/verify-role-release.ps1",
-      "sha256": "d3c719d052e555c9fca5ba1c525d4d1cf2ff44f32f90429d9954988dd29951c8"
+      "sha256": "ee75ec4d75f942928873bcb91ceb8be51613f3beb89d0c8519872ab35e9c0cab"
     },
     {
       "path": "database/migrations/025_finance_workflows.sql",
-      "sha256": "17ec21cab1cf7f56c9f4db8b341e821070e575b97c0bdb0e616e1edfe1ecf106"
+      "sha256": "ef56dd65861ee2e1fda9dfa98e82de614104a01520486e909424ab1c6d350040"
     },
     {
       "path": "scripts/qa/verify-finance-release.ps1",
-      "sha256": "c43863bdfaaa5e7b6e4d98c013a1885d13d9b193eb7b0947381fa78752c1501c"
+      "sha256": "ca70e68ddfcfd140e9d19ebf24b0aebd0fc54ffe9fc13e4e7b3974815354096c"
     },
     {
       "path": "scripts/qa/verify-finance-runtime.ps1",
-      "sha256": "49550f9fc7f8daac3d2ddcc8e9e55dd737b5c9c5fd497a67471fd2de9093d4ad"
+      "sha256": "f34b3ffce915aa0fde961103414677910e43d25ace8195cf59b0efe3b4d9b0e3"
     },
     {
       "path": "database/migrations/026_assessment_workflows.sql",
-      "sha256": "14eb0b7124eacccd4fc6b482f1b5e1569164f97ab67d01cad3ba5adf54349fde"
+      "sha256": "be554d76942bdb60c0ee55910c1dc67d198220e47a68eb85e9c981294c8afd75"
     },
     {
       "path": "scripts/qa/verify-assessment-runtime.ps1",
-      "sha256": "d874dbb7dbfe2784aa8b98abb08d51afeee688349ad2517b0c97e1b0fea3b369"
+      "sha256": "48894e4137137a88a743af5cee78b02545afb2cc70c0a456aff2a85f77943ac5"
     },
     {
       "path": "scripts/qa/verify-assessment-release.ps1",
-      "sha256": "314506fceb59088a4240e60d82b157cd68ba0af48a652b0138839e6ec69f1c54"
+      "sha256": "edfa5d5ffeb753995ac2d78c781ba94a9a4a093d2001889a6bdaba5e1e739f25"
     },
     {
       "path": "database/migrations/027_learning_workflows.sql",
-      "sha256": "07a181b286c879c4d007d23bd03728cced6a4d9c4ebf6515755065b8dc2fd8fd"
+      "sha256": "bf55e5fcd4dc627cf9c7ece9de6cf85e8256ae95f3100557f5d07e2a6ee6bb67"
     },
     {
       "path": "scripts/qa/verify-learning-runtime.ps1",
-      "sha256": "c96fef8f2ea6063917bb08284cf17be6e6712e0892b088ce04c13482090089df"
+      "sha256": "7fb1593afa260a98a607c7c5bc6336a473bf87323714ecdf7dbecc3b3757e663"
     },
     {
       "path": "scripts/qa/verify-learning-release.ps1",
-      "sha256": "cc3910f7ab51a0d18f5a42ffe0a048b96ff7bc6a107096c3e5c5796c8a61876d"
+      "sha256": "a39fdc141c12926432c5b5eb99c8110bf6ec0299069c94799b47a37cddbfdc6a"
     },
     {
       "path": "scripts/output-paths.cjs",
@@ -307,7 +307,7 @@
     },
     {
       "path": "scripts/output-paths.ps1",
-      "sha256": "bb3f6973cc7bd0cea58d15ba7a5d6ed0046d0cda3d20faeb8191fe49ceb9dda0"
+      "sha256": "d4ce39066e526a59b06116f9bde6ff65cda626ab28452db305ed336609bcff0c"
     },
     {
       "path": "database/catalog/schema-baseline.json",
@@ -315,7 +315,7 @@
     },
     {
       "path": "database/migrations/028_grading_workflows.sql",
-      "sha256": "e29dd305b8338ccea448a8a96f454e88febcd5c3f5ce33b4ea2fcba7b4263991"
+      "sha256": "78199e7f667d770d774db40b461688215a6af1e72ea0d46216d70e33f59b37ef"
     },
     {
       "path": "database/migrations/029_behavior_workflows.sql",
@@ -359,47 +359,47 @@
     },
     {
       "path": "database/migrations/039_department_data_permissions.sql",
-      "sha256": "5e913e1552aeb53e1738735f5f49820b9c46f81a453a9a3163db8e7476fb2a5a"
+      "sha256": "6a4858bae0ff9b853bc403887fd92f58a92d7dfe17139101bdd221ec424294ca"
     },
     {
       "path": "database/migrations/040_homeroom_registry.sql",
-      "sha256": "98c78a36670a569a52d3fccaca0f075afc65f3a79faf2767e35414d0372eb533"
+      "sha256": "9597db88a8da6f7b1f24195261a4d7e32c8fe9735b8e9989d3719467bbdb7195"
     },
     {
       "path": "database/migrations/041_homeroom_grade_review.sql",
-      "sha256": "5286d99bd2873dbaf0b4c9d823404704d095515e64f9c5be598546b2d260a692"
+      "sha256": "29bf63fb9991374b9767fcabc26d533e646581fe6c3267f913d487e998904aac"
     },
     {
       "path": "database/migrations/042_teacher_grade_sheet.sql",
-      "sha256": "03f45829bcd4261647b9d9365bba7b23e6a8882373c6c2baa63064c947943be5"
+      "sha256": "a2bdd77a20669c3bd59e23017eeab1f3f96b479f82e15af9d9153145576d78eb"
     },
     {
       "path": "database/migrations/043_teacher_communication.sql",
-      "sha256": "c6962e920cad51087937331abcfc3228d1ceee7b0a858d01daae6d95fe459a39"
+      "sha256": "1c766dff56ad5cb6cc8827703dbe789de2e8abf66a021987e4e759fedb9143c9"
     },
     {
       "path": "database/migrations/044_cover_recorded_absence.sql",
-      "sha256": "86ef22eb2b3a0e277dfa724abd5472cbc1b449c35ed91c6399d4246f4dc118bd"
+      "sha256": "cefe6ae578b196f6a624dd1e8f91b22b0f598cfe4c32c476093874caf47143a3"
     },
     {
       "path": "database/migrations/045_department_export_ownership.sql",
-      "sha256": "bf4503e0ca58a9e0314b146a343d2dfc93f940e04494f6433b52e6a20ab8b0d7"
+      "sha256": "bbc27cb7cba5f2cc8b9bb601823276a3b5cf7d6e98d55e787c15d0ec3bd41389"
     },
     {
       "path": "database/migrations/046_principal_teaching_load.sql",
-      "sha256": "66e3010b0275e241046f60a8a9611a63b1c452152fb235fd4eea0a67381d02d4"
+      "sha256": "00ee68a64261f7de58fd17b4a58f995dba26562d44de6f8fed2af8ed371184fe"
     },
     {
       "path": "database/migrations/047_principal_employment_boundary.sql",
-      "sha256": "84956eb5400df7de49242ee18d15ed558baa0a146fbee3a3d05000746d20474e"
+      "sha256": "fdd83d20ad518f02aad580e2c8c2436d544403f5de177abd0f8fb6b8ca712e4c"
     },
     {
       "path": "database/migrations/048_school_workload_configuration.sql",
-      "sha256": "8e1baf836d035d2a0dcd14817cbc8c161d60acd32f4efcd36716304028f39948"
+      "sha256": "a15b66b84ee8eb2f133956590004989fcd8c4549dfd70fb5f4d135aec6366af0"
     },
     {
       "path": "database/migrations/049_principal_leave_hr_review.sql",
-      "sha256": "57de0161fe5e6c66b27a2cb6c0d89b7f912fbad2cde905473300709e670b64ae"
+      "sha256": "0d87968a8421e86ec00374de4d7188a8f310f57c6940196a430f270ad7404db6"
     },
     {
       "path": "database/migrations/050_finance_independent_review.sql",
@@ -459,7 +459,8 @@
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
-  "updatedAt": "2026-11-23T07:03:04.083Z",
-  "previousManifestSha256": "62765c78e64baf708e9a2056f60a2d4acf005e86a642be4583aa0ca626dace40",
-  "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram"
+  "updatedAt": "2026-11-23T07:14:19.601Z",
+  "previousManifestSha256": "f90df6d726ba814c030b0e833eeb179aaa97a3228fec459b27deddc291fd52a9",
+  "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram",
+  "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
