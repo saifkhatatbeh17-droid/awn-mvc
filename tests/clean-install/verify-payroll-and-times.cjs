@@ -121,6 +121,19 @@ const zoned = (iso, zone) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, 
     const expected = paid ? zoned(paid.settledAt, zone) : "";
     check("the receipt states the school's local time", receipt.status === 200 && receipt.text.includes(expected) && receipt.text.includes("بتوقيت المدرسة"), receipt.status + " expected " + expected + " :: " + (receipt.text.match(/تاريخ الإصدار[\s\S]{0,200}/) || [""])[0]);
     check("the receipt no longer prints UTC", !/\d\d:\d\d UTC/.test(receipt.text));
+    // The cashier's own reference reaches the receipt; a cash payment without one shows none.
+    check("the receipt shows the cashier's reference", receipt.text.includes("CASH-77"), (receipt.text.match(/مرجع الاستلام[\s\S]{0,120}/) || [""])[0]);
+    await must(admin, "payment without reference", `${F}/installments/${statement.installments[0].id}/payments`, "POST", { requestId: crypto.randomUUID(), amount: 10, method: "cash", reference: null });
+    statement = json(await must(admin, "statement", `${F}/accounts/${account}`)).data;
+    const plain = statement.payments.find((p) => p.receiptId && Number(p.amount) === 10);
+    const plainReceipt = await admin.request(`/finance/receipts/${school}/${plain?.receiptId}`);
+    check("a cash receipt without a reference shows none, not a generated code", plainReceipt.status === 200 && !/CASH-[0-9a-f]{32}/.test(plainReceipt.text), plainReceipt.status + " " + (plainReceipt.text.match(/مرجع الاستلام[\s\S]{0,120}/) || [""])[0]);
+    r = await admin.request(`${F}/installments/${statement.installments[0].id}/payments`, "POST", { requestId: crypto.randomUUID(), amount: 5, method: "bank_transfer", reference: null });
+    check("a bank transfer still needs its reference", r.status === 400, r.status);
+    // The account picker says which students already hold an account, and for which year.
+    const catalog = json(await must(admin, "catalog", `${F}/catalog?limit=50&offset=0&search=`)).data;
+    const holder = catalog.students.find((s) => s.id === student);
+    check("the account picker knows the student already has this year's account", String(holder?.accountYearIds || "").toLowerCase().includes(String(year).toLowerCase()), holder);
   } catch (error) {
     failed.push("crash");
     console.error(error);

@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Parent dashboard counts unread homework; success messages survive re-rendering; truthful licence and department texts",
+  "scope": "Receipt keeps the cashier reference; attendance tally after submission; account picker marks existing accounts",
   "pages": [
     {
       "source": "index.html",
@@ -445,7 +445,7 @@
     },
     {
       "path": "js/features/school-workflows.js",
-      "sha256": "8fd817a3a791991cbd0034e0353d02c87ae69f3e9f3a9684abef86690908c79c"
+      "sha256": "8e5d83d9d2064b67c76eafaafda311469dbebd8cae8e1ad12a9ee5d4c70fe0a2"
     },
     {
       "path": "js/features/session-contexts.js",
@@ -461,7 +461,7 @@
     },
     {
       "path": "js/features/finance-workspace.js",
-      "sha256": "a4ee06000bd91d899d76213bd78de2980cc04c99a56f0c0527ad4e67f61c6bed"
+      "sha256": "4c03e629b236eaff33db4acafb7626df1017efc504d60bba33f042851aaab587"
     },
     {
       "path": "assets/css/finance-workspace.css",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T18:00:20.608Z",
-  "previousManifestSha256": "7b45ae73ca89d29120c5e76e92d2e5c1ace2ab8b5b509caade0478efd32581ad",
+  "updatedAt": "2026-11-23T18:37:33.056Z",
+  "previousManifestSha256": "02fcfd86342f6bf6e9c7941cdc285f5fc537fded9a515dd7d6951d095fb59753",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

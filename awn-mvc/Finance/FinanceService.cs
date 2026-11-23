@@ -160,7 +160,10 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         await Scope(c, null, a, school, "finance.read", ct);
-        var students = await Rows(c, null, "SELECT s.StudentId AS id,s.StudentNumber AS code,CONCAT(p.GivenName,N' ',p.FamilyName) AS name,COUNT(*) OVER() AS total FROM people.StudentProfile s JOIN people.Person p ON p.PersonId=s.PersonId WHERE s.SchoolId=@s AND s.Status='active' AND(@q=N'' OR CHARINDEX(@q,CONCAT(s.StudentNumber,N' ',p.GivenName,N' ',p.FamilyName))>0) ORDER BY s.StudentNumber,s.StudentId OFFSET @o ROWS FETCH NEXT @l ROWS ONLY;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@q", SqlDbType.NVarChar, search?.Trim() ?? ""), ("@o", SqlDbType.Int, offset), ("@l", SqlDbType.Int, limit));
+        var students = await Rows(c, null, "SELECT s.StudentId AS id,s.StudentNumber AS code,CONCAT(p.GivenName,N' ',p.FamilyName) AS name,COUNT(*) OVER() AS total," +
+            // The years a student already has an account for, so the picker does not offer a duplicate silently.
+            "(SELECT STRING_AGG(CONVERT(nvarchar(36),fa.SchoolYearId),N',') FROM finance.StudentFeeAccount fa WHERE fa.SchoolId=s.SchoolId AND fa.StudentId=s.StudentId) AS accountYearIds " +
+            "FROM people.StudentProfile s JOIN people.Person p ON p.PersonId=s.PersonId WHERE s.SchoolId=@s AND s.Status='active' AND(@q=N'' OR CHARINDEX(@q,CONCAT(s.StudentNumber,N' ',p.GivenName,N' ',p.FamilyName))>0) ORDER BY s.StudentNumber,s.StudentId OFFSET @o ROWS FETCH NEXT @l ROWS ONLY;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@q", SqlDbType.NVarChar, search?.Trim() ?? ""), ("@o", SqlDbType.Int, offset), ("@l", SqlDbType.Int, limit));
         var years = await Rows(c, null, "SELECT SchoolYearId AS id,Name AS name,Status AS status FROM core.SchoolYear WHERE SchoolId=@s ORDER BY StartDate DESC,SchoolYearId;", ct, ("@s", SqlDbType.UniqueIdentifier, school));
         var items = await Rows(c, null, "SELECT FeeItemId AS id,Code AS code,Name AS name,Description AS description,Status AS status FROM finance.FeeItem WHERE SchoolId=@s ORDER BY Code,FeeItemId;", ct, ("@s", SqlDbType.UniqueIdentifier, school));
         return new
@@ -174,6 +177,10 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
             canApprove = await CanApprove(c, null, a, ct)
         };
     }
+    // Cash without a cashier reference is stored as CASH-<request id>; that is not a reference anyone wrote.
+    private static bool IsGeneratedCashReference(string? reference) =>
+        reference is not null && System.Text.RegularExpressions.Regex.IsMatch(reference, "^CASH-[0-9a-f]{32}$");
+
     public async Task<object> ListAccounts(AccountSession a, Guid school, Guid? student, string? search, int offset, int limit, CancellationToken ct)
     {
         RequireReader(a);
@@ -354,7 +361,8 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
         if ((string)row["storedStatus"]! == "cancelled" || (string)charge["storedStatus"]! is "cancelled" or "reversed" or "waived" || x.Amount > Money(row, "balance"))
             throw new OperationProblem(409, "المبلغ يتجاوز المتبقي أو القسط مغلق. حدّث الكشف.");
         var attempt = Guid.NewGuid();
-        var reference = x.Method == "cash" ? "CASH-" + x.RequestId.ToString("N") : x.Reference!.Trim();
+        // The reference the cashier wrote (a voucher number) is kept; a cash payment without one gets a generated reference.
+        var reference = string.IsNullOrWhiteSpace(x.Reference) ? "CASH-" + x.RequestId.ToString("N") : x.Reference.Trim();
         await using (var cmd = Command(c, t, "INSERT finance.PaymentAttempt(PaymentAttemptId,SchoolId,InstallmentId,ProviderCode,IdempotencyKey,Amount,CurrencyCode)VALUES(@id,@s,@i,@method,@key,@a,@currency);", ("@id", SqlDbType.UniqueIdentifier, attempt), ("@s", SqlDbType.UniqueIdentifier, school), ("@i", SqlDbType.UniqueIdentifier, installment), ("@method", SqlDbType.VarChar, "manual_" + x.Method), ("@key", SqlDbType.NVarChar, x.RequestId.ToString()), ("@a", SqlDbType.Decimal, x.Amount), ("@currency", SqlDbType.Char, currency)))
             await cmd.ExecuteNonQueryAsync(ct);
         Guid payment;
@@ -540,6 +548,7 @@ WHERE a.SchoolId=@s AND a.StudentFeeAccountId=@id AND(@parent=0 OR EXISTS(SELECT
             catch (CryptographicException) { throw new OperationProblem(503, "مفتاح التحقق من الإيصال غير متاح؛ راجع إعدادات حماية البيانات."); }
         }
         row.Remove("token");
+        if (IsGeneratedCashReference(row["reference"] as string)) row["reference"] = null;
         return new
         {
             receipt = row,

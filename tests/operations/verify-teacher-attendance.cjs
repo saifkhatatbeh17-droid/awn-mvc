@@ -47,7 +47,9 @@ function fixture({locked=false,empty=false}={}){
   assert(!host.querySelector('[name="lesson"]').disabled,'Failure restores controls without losing marks');
   f.setLeave(false);const filter=host.querySelector('[data-wf-form="attendance-filter"]');filter.elements.date.value='2026-11-03';filter.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await settle();assert.equal(filter.elements.date.value,'2026-11-04');
  }finally{f.dom.window.close();}
- const readOnly=fixture({locked:true});try{await readOnly.w.AwnSchoolWorkflows.mount(readOnly.host,'attendance',{school:'school',role:'teacher'});assert([...readOnly.host.querySelectorAll('input[type=radio]')].every(n=>n.disabled));assert(!readOnly.host.querySelector('[data-wf-action="all-present"]'));assert(!readOnly.host.querySelector('[value="submit"]'));}finally{readOnly.dom.window.close();}
+ const readOnly=fixture({locked:true});try{await readOnly.w.AwnSchoolWorkflows.mount(readOnly.host,'attendance',{school:'school',role:'teacher'});assert([...readOnly.host.querySelectorAll('input[type=radio]')].every(n=>n.disabled));assert(!readOnly.host.querySelector('[data-wf-action="all-present"]'));assert(!readOnly.host.querySelector('[value="submit"]'));
+  // Found walking the school cycle: a submitted sheet disables its choices and the tally read 0 for everything.
+  const tally=readOnly.host.querySelector('[data-ta-summary]').textContent;assert(tally.includes('0 حاضر · 1 غائب · 1 متأخر · 1 حالة أخرى مسجلة · 1 لم يُحدد'),tally);}finally{readOnly.dom.window.close();}
  const empty=fixture({empty:true});try{await empty.w.AwnSchoolWorkflows.mount(empty.host,'attendance',{school:'school',role:'teacher'});assert(empty.host.querySelector('.ta-empty'));}finally{empty.dom.window.close();}
  console.log('PASS simplified teacher attendance: direct marks, all-present, no fabricated defaults, legacy data, validation, payloads, pending/failure recovery, context cancellation, locked and empty states');
 })().catch(e=>{console.error(e);process.exitCode=1;});

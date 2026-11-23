@@ -108,12 +108,13 @@
   function attendanceSummary(s) {
     const form = s.host.querySelector('[data-wf-form="attendance-save"]');
     if (!form?.closest('.teacher-attendance')) return;
-    const values = new FormData(form);
+    // Read the checked choice itself: a submitted sheet disables its choices, and FormData skips disabled inputs.
+    const status = (i) => form.querySelector(`[name="status-${i}"]:checked`)?.value || form.querySelector(`[name="status-${i}"][data-ta-legacy]`)?.value || '';
     const counts = { present: 0, absent: 0, late: 0, other: 0, unmarked: 0 };
-    s.marks.forEach((_, i) => { const value = values.get('status-' + i); if (!value) counts.unmarked++; else if (value in counts) counts[value]++; else counts.other++; });
+    s.marks.forEach((_, i) => { const value = status(i); if (!value) counts.unmarked++; else if (value in counts) counts[value]++; else counts.other++; });
     const summary = s.host.querySelector('[data-ta-summary]');
     if (summary) summary.textContent = `${counts.present} حاضر · ${counts.absent} غائب · ${counts.late} متأخر${counts.other ? ` · ${counts.other} حالة أخرى مسجلة` : ''}${counts.unmarked ? ` · ${counts.unmarked} لم يُحدد` : ''}`;
-    form.querySelectorAll('[data-ta-student]').forEach((row, i) => row.dataset.status = values.get('status-' + i) || 'unmarked');
+    form.querySelectorAll('[data-ta-student]').forEach((row, i) => row.dataset.status = status(i) || 'unmarked');
   }
   function teacherAttendance(s, r, editable, filter) {
     const choices = [['present', 'حاضر', '✓'], ['absent', 'غائب', '−'], ['late', 'متأخر', '◷']];
