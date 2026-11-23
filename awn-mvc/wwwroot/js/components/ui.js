@@ -40,6 +40,9 @@
   // A nonblocking notification preserves the caller's form and focus.
   function notify(target, text, kind = 'info') {
     let host;
+    // Successes and warnings are announced on the page, not inside a section that is about to re-render.
+    // Errors stay next to the form the user is correcting.
+    if (target?.nodeType === 1 && (kind === 'success' || kind === 'warning')) { const message = String(text ?? ''); text = kind; target = message; }
     if (target?.nodeType === 1) host = target;
     else {
       kind = text || 'info'; text = String(target ?? '');

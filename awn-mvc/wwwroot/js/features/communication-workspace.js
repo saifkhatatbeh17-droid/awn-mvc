@@ -373,6 +373,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
               statusMsg.textContent = chosenStatus === "published" ? "تم حفظ ونشر التعميم بنجاح!" : "تم حفظ التعميم كمسودة.";
               statusMsg.dataset.kind = "success";
+              if (!principal) showFeedback(host, statusMsg.textContent, "success");
               savedCircularId = null;
               if (principal) {
                 feedback = statusMsg.textContent;
@@ -677,6 +678,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
               statusEl.textContent = "تمت إضافة فترة الساعات المكتبية بنجاح!";
               statusEl.dataset.kind = "success";
+              showFeedback(host, statusEl.textContent, "success");
               setTimeout(() => loadData(), 600);
             } catch (err) {
               statusEl.textContent = "فشل إضافة الفترة: " + err.message;
@@ -771,6 +773,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(bookingForm);
               statusEl.textContent = "تم تأكيد حجز الموعد بنجاح!";
               statusEl.dataset.kind = "success";
+              showFeedback(host, statusEl.textContent, "success");
               setTimeout(() => {
                 bookingCard.classList.add("is-hidden");
                 loadData();
@@ -1059,6 +1062,7 @@
             selectedConvId = res?.id || selectedConvId;
             activeTab = "conversations";
             await loadAll();
+            showFeedback(host, "أُرسلت الرسالة.", "success");
             host.querySelector("[data-msg-thread-title]")?.focus();
           } catch (err) {
             st.textContent = "تعذر إرسال الرسالة: " + err.message;

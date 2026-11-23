@@ -442,8 +442,13 @@ public sealed class TenancyService(SqlAccountStore accounts)
             await LogAudit(c, t, a, schoolId, orgId.Value, "core.school.created", "core.School", schoolId, new { x.Code, x.Name, x.Status }, ct);
         }
 
+        // The organisation's licence as it stands: no licence configured is evaluation mode (see core.AssertOrganizationLicense).
+        var licence = await QueryRows(c, t,
+            "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM core.OrganizationLicense WHERE OrganizationId = @org) THEN 'evaluation' " +
+            "WHEN EXISTS (SELECT 1 FROM core.OrganizationLicense WHERE OrganizationId = @org AND Status = 'active' AND CONVERT(date, SYSUTCDATETIME()) BETWEEN ValidFrom AND ValidTo) THEN 'active' " +
+            "ELSE 'inactive' END AS state;", ct, ("@org", SqlDbType.UniqueIdentifier, orgId.Value));
         await t.CommitAsync(ct);
-        return new { id = schoolId, code = x.Code };
+        return new { id = schoolId, code = x.Code, licenseState = (string)licence[0]["state"]! };
     }
 
     // =========================================================================

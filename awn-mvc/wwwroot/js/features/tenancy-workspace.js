@@ -350,9 +350,13 @@
         };
 
         try {
-          await AwnHttp.post("/api/tenancy/schools", payload);
+          const created = await AwnHttp.post("/api/tenancy/schools", payload);
           if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(schForm);
-          showFeedback("تم إنشاء المدرسة بنجاح وضمن حدود الترخيص المصرح به.");
+          const licence = created?.licenseState ?? created?.data?.licenseState;
+          if (licence === "inactive")
+            window.AwnUI?.notify(host, "أُنشئت المدرسة، لكن ترخيص المؤسسة غير فعّال؛ لن يتمكن مستخدموها من الدخول حتى يُجدَّد الترخيص.", "warning");
+          else
+            showFeedback(licence === "active" ? "أُنشئت المدرسة ضمن ترخيص المؤسسة الفعّال." : "أُنشئت المدرسة. لا يوجد ترخيص مُعدّ للمؤسسة بعد، فهي تعمل في وضع التقييم.");
           dialog.innerHTML = "";
           loadTab();
         } catch (err) {

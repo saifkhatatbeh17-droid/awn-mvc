@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Payroll names who a run leaves out and sets employee salary items; times shown in the school's time zone",
+  "scope": "Parent dashboard counts unread homework; success messages survive re-rendering; truthful licence and department texts",
   "pages": [
     {
       "source": "index.html",
@@ -22,7 +22,7 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "2bfd235827e7fc8a86c45293e0fabeb5e814043d7b05b004150823896effda7d"
+      "domSha256": "0d643041e60c914f21e414a2abf1d9a1bf6c729b70907c107a306e6a191dec23"
     },
     {
       "source": "principal-dashboard.html",
@@ -207,7 +207,7 @@
     },
     {
       "path": "js/components/ui.js",
-      "sha256": "249639c9a4cc5c43c92ee7e6f1dd206e508d99d01284dd6a9f9a7cda279c55be"
+      "sha256": "2be6ab7cdfd85ff650fb1c9f0bae97d2d49b2765c598cb9f2d4a4005366affe4"
     },
     {
       "path": "js/config/app-config.js",
@@ -437,7 +437,7 @@
     },
     {
       "path": "js/features/sql-role-dashboard.js",
-      "sha256": "cb5732be42e47eaa5e4c67913f5e3cb4d76e31ab8341e429f3c0093b8404f472"
+      "sha256": "c89b55f17ccff25ca9ed37689f7f23778575c5513b64da37f7e790f9f559a048"
     },
     {
       "path": "assets/css/sql-role-dashboard.css",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T17:37:54.170Z",
-  "previousManifestSha256": "4342a69fac7998f3fe1796f2f85bdfae8a5e06940537b4fa52f5fadebf0f638c",
+  "updatedAt": "2026-11-23T18:00:20.608Z",
+  "previousManifestSha256": "7b45ae73ca89d29120c5e76e92d2e5c1ace2ab8b5b509caade0478efd32581ad",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

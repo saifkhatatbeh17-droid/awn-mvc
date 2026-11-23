@@ -13,6 +13,13 @@ const {JSDOM}=require(path.join(root,'node_modules/jsdom'));
   assert(w.document.querySelector('form input'));assert.equal(w.document.querySelector('form input').value,'Retained draft');
   assert(!w.document.querySelector('img'));assert.equal(w.document.querySelector('[data-awn-feedback]').getAttribute('role'),'alert');assert.equal(w.document.activeElement,trigger);
   await w.AwnUI.notify('Section not found','info');assert(w.document.querySelector('[data-awn-toast-stack]'));assert(!w.document.querySelector('dialog'));
+  // A success or warning outlives the section re-rendering right after it.
+  const section=w.document.querySelector('#feedback');
+  await w.AwnUI.notify(section,'Saved','success');section.innerHTML='';
+  const saved=[...w.document.querySelectorAll('[data-awn-toast-stack] [data-awn-feedback]')].find(n=>n.textContent.includes('Saved'));
+  assert(saved);assert.equal(saved.dataset.kind,'success');assert.equal(saved.getAttribute('role'),'status');
+  await w.AwnUI.notify(section,'Left out','warning');section.innerHTML='';
+  assert.equal(w.document.querySelector('[data-awn-toast-stack] [data-awn-feedback]').dataset.kind,'warning');
   const cancelled=w.AwnUI.confirm({title:'Danger',body:'<script>unsafe</script>',danger:true});
   let modal=w.document.querySelector('dialog');assert(!modal.querySelector('script'));assert.equal(w.document.activeElement.textContent,'إلغاء');
   modal.querySelector('button[type="button"]').click();assert.equal(await cancelled,false);assert.equal(w.document.activeElement,trigger);

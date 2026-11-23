@@ -703,12 +703,13 @@ async function renderParentOverview() {
   await loadChildren();
   const [circularsResult, noticesResult] = await Promise.allSettled([
     AwnHttp.data(`/api/communication/${encodeURIComponent(user.schoolId)}/circulars?limit=10`),
-    AwnHttp.data(`/api/learning/${encodeURIComponent(user.schoolId)}/homework-notices?limit=10`),
+    AwnHttp.data(`/api/integrations/${encodeURIComponent(user.schoolId)}/notifications?unreadOnly=true`),
   ]);
   const circulars = circularsResult.status === "fulfilled" ? circularsResult.value?.records || [] : [];
   const totalCirculars = circularsResult.status === "fulfilled" ? circularsResult.value?.total ?? circulars.length : 0;
-  const notices = noticesResult.status === "fulfilled" ? noticesResult.value?.records || [] : [];
-  const totalNotices = noticesResult.status === "fulfilled" ? noticesResult.value?.total ?? notices.length : 0;
+  // Same rule as the homework page: a homework notification is titled "واجب جديد · <subject>".
+  const notices = noticesResult.status === "fulfilled" ? (noticesResult.value?.records || []).filter((n) => String(n.title || "").startsWith("واجب جديد · ")) : [];
+  const totalNotices = notices.length;
   const gradesEnabled = children.filter((c) => c.canViewGrades).length;
   const attendanceEnabled = children.filter((c) => c.canViewAttendance).length;
 
@@ -758,7 +759,7 @@ async function renderParentOverview() {
         <span class="reh-stat__icon reh-stat__icon--purple material-symbols-outlined" aria-hidden="true">notifications_active</span>
         <span class="reh-stat__label">التعاميم وإشعارات الواجبات</span>
         <strong>${totalCirculars + totalNotices}</strong>
-        <small>${totalNotices} إشعار واجب · ${totalCirculars} تعميم مدرسي</small>
+        <small>${noticesResult.status === "fulfilled" ? `${totalNotices} إشعار واجب جديد` : "تعذر تحميل إشعارات الواجبات"} · ${totalCirculars} تعميم مدرسي</small>
       </article>
     </div>
 

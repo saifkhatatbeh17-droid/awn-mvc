@@ -272,6 +272,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
               statusMsg.textContent = "تم إنشاء دورة الرواتب بنجاح!";
               statusMsg.dataset.kind = "success";
+              showFeedback(host, statusMsg.textContent, "success");
               setTimeout(() => loadData(), 700);
             } catch (err) {
               statusMsg.textContent = "فشل إنشاء الدورة: " + err.message;
@@ -883,6 +884,7 @@
               editingContract = null;
               statusEl.textContent = "تم توثيق العقد بنجاح!";
               statusEl.dataset.kind = "success";
+              showFeedback(host, statusEl.textContent, "success");
               setTimeout(async () => {
                 await loadData();
                 activeTab = "contracts";

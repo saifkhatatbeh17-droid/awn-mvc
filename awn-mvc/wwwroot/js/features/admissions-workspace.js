@@ -362,6 +362,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
               statusMsg.textContent = "تم تسجيل طلب القبول بنجاح!";
               statusMsg.dataset.kind = "success";
+              showFeedback(host, statusMsg.textContent, "success");
               setTimeout(() => loadData(), 700);
             } catch (err) {
               statusMsg.textContent = "فشل تسجيل الطلب: " + err.message;
@@ -584,6 +585,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(decForm);
               statusMsg.textContent = "تم تثبيت القرار بنجاح!";
               statusMsg.dataset.kind = "success";
+              showFeedback(host, statusMsg.textContent, "success");
               setTimeout(async () => {
                 await loadData();
                 await loadAppDetails(id);
@@ -802,6 +804,7 @@
               if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(form);
               statusEl.textContent = "تم تسجيل دخول الزائر بنجاح!";
               statusEl.dataset.kind = "success";
+              showFeedback(host, statusEl.textContent, "success");
               setTimeout(() => loadData(), 700);
             } catch (err) {
               statusEl.textContent = "فشل تسجيل الزيارة: " + err.message;
