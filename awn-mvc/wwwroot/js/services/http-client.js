@@ -38,7 +38,8 @@
     }
     if (!res.ok) { const error=new ApiError(payload?.message || `API_${res.status}`,res.status); error.conflicts=Array.isArray(payload?.conflicts)?payload.conflicts:[]; throw error; }
     if (payload?.success === false) throw new ApiError(payload.message || 'تعذر تنفيذ الطلب',res.status,'API_REJECTED');
-    return payload && typeof payload.success === 'boolean' ? { success:true, data:payload.data ?? null, message:payload.message || '' } : { success:true, data:payload, message:'' };
+    // nextCursor sits beside data when data is a plain list (the admin audit log's cursor paging).
+    return payload && typeof payload.success === 'boolean' ? { success:true, data:payload.data ?? null, message:payload.message || '', ...(payload.nextCursor !== undefined ? { nextCursor:payload.nextCursor } : {}) } : { success:true, data:payload, message:'' };
   }
   const dirtyForms = new WeakSet();
   function isTrackedForm(form) {

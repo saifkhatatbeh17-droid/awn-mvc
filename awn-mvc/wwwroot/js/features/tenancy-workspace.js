@@ -506,8 +506,9 @@
     // 4. Licenses & Capacity View
     // =========================================================================
     async function loadLicensesView(container) {
-      const res = await AwnHttp.data("/api/tenancy/licenses");
+      const [res, plansRes] = await Promise.all([AwnHttp.data("/api/tenancy/licenses"), AwnHttp.data("/api/tenancy/plans")]);
       licenses = res.records || [];
+      const plans = plansRes.records || [];
 
       container.innerHTML = `
         <div class="tn-card">
@@ -566,7 +567,75 @@
         </div>
 
         <div id="tn-lic-dialog"></div>
+
+        <div class="tn-card">
+          <div class="tn-header-row">
+            <h3>خطط الترخيص</h3>
+          </div>
+          <p class="tn-empty-state">التراخيص تُمنح من هذه الخطط. تعديل حدود خطة لا يقبل أقل مما تستخدمه مؤسسة مرخصة بها.</p>
+          ${plans.length === 0 ? `<p class="tn-empty-state" data-tn-no-plans>لا توجد خطط بعد. أنشئ خطة قبل منح أي ترخيص.</p>` : `
+            <div class="tn-table-wrap">
+              <table class="tn-table">
+                <caption class="sr-only">خطط الترخيص وحدودها</caption>
+                <thead><tr><th scope="col">الخطة</th><th scope="col">الرمز</th><th scope="col">أقصى عدد مدارس</th><th scope="col">أقصى عدد طلاب</th><th scope="col"><span class="sr-only">تعديل</span></th></tr></thead>
+                <tbody>
+                  ${plans.map((p) => `<tr>
+                    <td><strong>${esc(p.name)}</strong></td>
+                    <td><code><span class="tn-ltr-code">${esc(p.code)}</span></code></td>
+                    <td><span class="tn-ltr-code">${esc(p.maxSchools)}</span></td>
+                    <td><span class="tn-ltr-code">${esc(p.maxStudents)}</span></td>
+                    <td><button type="button" class="tn-btn tn-btn-secondary" data-tn-edit-plan="${esc(p.id)}">تعديل</button></td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`}
+          <form class="tn-form-grid" data-tn-plan-form>
+            <input type="hidden" name="id" />
+            <div class="tn-form-group"><label for="plan-name">اسم الخطة *</label><input id="plan-name" name="name" class="tn-input" maxlength="160" required /></div>
+            <div class="tn-form-group"><label for="plan-code">الرمز *</label><input id="plan-code" name="code" class="tn-input" dir="ltr" pattern="[a-z0-9_]+(-[a-z0-9_]+)*" minlength="2" maxlength="50" required placeholder="school-basic" /></div>
+            <div class="tn-form-group"><label for="plan-schools">أقصى عدد مدارس *</label><input id="plan-schools" name="maxSchools" type="number" min="1" max="100000" class="tn-input" required /></div>
+            <div class="tn-form-group"><label for="plan-students">أقصى عدد طلاب *</label><input id="plan-students" name="maxStudents" type="number" min="1" max="10000000" class="tn-input" required /></div>
+            <div class="tn-actions">
+              <button type="reset" class="tn-btn tn-btn-secondary" data-tn-plan-reset>خطة جديدة</button>
+              <button type="submit" class="tn-btn tn-btn-primary" data-tn-plan-submit>حفظ الخطة</button>
+            </div>
+          </form>
+        </div>
       `;
+
+      const planForm = container.querySelector("[data-tn-plan-form]");
+      container.querySelectorAll("[data-tn-edit-plan]").forEach((button) => button.addEventListener("click", () => {
+        const plan = plans.find((p) => String(p.id) === button.dataset.tnEditPlan);
+        if (!plan) return;
+        planForm.elements.id.value = plan.id;
+        planForm.elements.name.value = plan.name;
+        planForm.elements.code.value = plan.code;
+        planForm.elements.maxSchools.value = plan.maxSchools;
+        planForm.elements.maxStudents.value = plan.maxStudents;
+        planForm.elements.name.focus();
+      }));
+      planForm.addEventListener("reset", () => { planForm.elements.id.value = ""; });
+      planForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submit = planForm.querySelector("[data-tn-plan-submit]");
+        submit.disabled = true;
+        try {
+          await AwnHttp.post("/api/tenancy/plans", {
+            id: planForm.elements.id.value || null,
+            code: planForm.elements.code.value.trim(),
+            name: planForm.elements.name.value.trim(),
+            maxSchools: Number(planForm.elements.maxSchools.value),
+            maxStudents: Number(planForm.elements.maxStudents.value),
+          });
+          if (window.AwnUnsavedDrafts) window.AwnUnsavedDrafts.markClean(planForm);
+          showFeedback("تم حفظ خطة الترخيص.");
+          loadTab();
+        } catch (err) {
+          showFeedback(err.message, true);
+        } finally {
+          submit.disabled = false;
+        }
+      });
 
       container.querySelectorAll(".tn-progress-fill[data-percent]").forEach(el => {
         const p = Math.max(0, Math.min(100, Number(el.getAttribute("data-percent")) || 0));
@@ -590,6 +659,11 @@
 
       const activeOrgs = orgsRes.records || [];
       const availablePlans = plansRes.records || [];
+      if (availablePlans.length === 0) {
+        dialog.innerHTML = `<div class="tn-card tn-dialog-card"><p class="tn-empty-state" role="alert">لا توجد خطط ترخيص. أنشئ خطة من قسم «خطط الترخيص» ثم امنح الترخيص.</p><div class="tn-actions"><button type="button" class="tn-btn tn-btn-secondary" id="tn-cancel-lic-btn">إغلاق</button></div></div>`;
+        dialog.querySelector("#tn-cancel-lic-btn").addEventListener("click", () => { dialog.innerHTML = ""; });
+        return;
+      }
 
       const today = new Date().toISOString().slice(0, 10);
       const nextYear = new Date();

@@ -76,6 +76,8 @@ else if (!builder.Environment.IsDevelopment())
 builder.Services.AddScoped<awn_mvc.SmartAssistant.IAssistantAccess, awn_mvc.SmartAssistant.SqlAssistantAccess>();
 builder.Services.AddHttpClient<awn_mvc.SmartAssistant.OpenAiAssistant>(client => client.Timeout = TimeSpan.FromSeconds(55));
 builder.Services.AddSingleton<MemoryTicketStore>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LoginFailureThrottle>();
 builder.Services.AddScoped<SessionValidation>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
@@ -102,9 +104,14 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
+    // H1: a whole school signs in from one public address. This cap only protects the server;
+    // failed attempts per address are limited by LoginFailureThrottle and per account by the lockout.
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+    options.AddPolicy("password", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
     options.AddPolicy("public-verify", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));

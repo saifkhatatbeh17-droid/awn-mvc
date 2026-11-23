@@ -12,17 +12,22 @@ namespace awn_mvc.Controllers;
 
 [ApiController, Route("api/auth")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antiforgery, MemoryTicketStore tickets) : ControllerBase
+public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antiforgery, MemoryTicketStore tickets, LoginFailureThrottle failures) : ControllerBase
 {
     [HttpPost("login"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellation)
     {
+        var client = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (failures.IsBlocked(client))
+            return StatusCode(429, new { success = false, message = "محاولات دخول فاشلة كثيرة من هذه الشبكة. انتظر بضع دقائق ثم حاول مجددًا." });
         AccountSession? session;
         try
         {
             session = await accounts.SignInAsync(request.Username, request.Password, cancellation);
         }
         catch (SqlException) { return StatusCode(503, new { success = false, message = "تعذر الاتصال بخدمة الحسابات. حاول لاحقًا." }); }
+        if (session is null)
+            failures.RecordFailure(client);
         if (session is null)
             return Unauthorized(new
             {
@@ -52,7 +57,7 @@ public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antifo
     }
 
     /// <summary>Self-service password change. Other sessions of the account end because the credential stamp changes.</summary>
-    [HttpPost("password"), Authorize, ValidateAntiForgeryToken, EnableRateLimiting("login")]
+    [HttpPost("password"), Authorize, ValidateAntiForgeryToken, EnableRateLimiting("password")]
     public async Task<IActionResult> ChangePassword(PasswordChangeRequest request, CancellationToken cancellation)
     {
         if (HttpContext.Items[typeof(AccountSession)] is not AccountSession current)

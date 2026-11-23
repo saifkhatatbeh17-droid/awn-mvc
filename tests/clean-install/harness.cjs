@@ -41,13 +41,14 @@ function client(base, label = "anonymous") {
       try { json = JSON.parse(text); } catch { /* HTML or empty response */ }
       return { status: response.status, text, data: json?.data, id: json?.data?.id };
     },
-    async login(username, password) {
+    // retry: wait out a 429 (the production rate limiter stays unchanged); false returns the first answer.
+    async login(username, password, { retry = true } = {}) {
       const page = await self.request("/index.html");
       csrf = page.text.match(/name="awn-csrf-token" content="([^"]+)"/)?.[1] || "";
       for (let attempt = 0; ; attempt++) {
         const response = await self.request("/api/auth/login", "POST", { username, password });
-        if (response.status !== 429 || attempt === 8) return response;
-        await sleep(10000); // the production rate limiter stays unchanged
+        if (response.status !== 429 || !retry || attempt === 8) return response;
+        await sleep(10000);
       }
     },
   };

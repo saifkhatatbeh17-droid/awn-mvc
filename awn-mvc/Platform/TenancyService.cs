@@ -30,6 +30,15 @@ public sealed record SchoolInput(
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record LicensePlanInput(
+    Guid? Id,
+    [Required, StringLength(50)] string Code,
+    [Required, StringLength(160)] string Name,
+    [Range(1, 100000)] int MaxSchools,
+    [Range(1, 10000000)] int MaxStudents
+);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AssignLicenseInput(
     [Required] Guid OrganizationId,
     [Required] Guid LicensePlanId,
@@ -428,6 +437,8 @@ public sealed class TenancyService(SqlAccountStore accounts)
                 ("@cult", SqlDbType.NVarChar, culture),
                 ("@st", SqlDbType.VarChar, x.Status));
 
+            // H5: a new school starts with standard behavior categories and salary components.
+            await ExecCommand(c, t, "EXEC core.SeedSchoolReferenceData @SchoolId = @id;", ct, ("@id", SqlDbType.UniqueIdentifier, schoolId));
             await LogAudit(c, t, a, schoolId, orgId.Value, "core.school.created", "core.School", schoolId, new { x.Code, x.Name, x.Status }, ct);
         }
 
@@ -453,6 +464,55 @@ public sealed class TenancyService(SqlAccountStore accounts)
             ct);
 
         return new { records = rows };
+    }
+
+    /// <summary>H6: the platform owner defines the plans that licenses are issued from.</summary>
+    public async Task<object> SaveLicensePlan(AccountSession a, LicensePlanInput x, CancellationToken ct)
+    {
+        RequirePlatformOwner(a);
+        var code = x.Code.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z0-9_-]{2,50}$"))
+            throw new OperationProblem(400, "رمز الخطة: أحرف إنجليزية صغيرة وأرقام و_ أو - فقط.");
+        if (string.IsNullOrWhiteSpace(x.Name))
+            throw new OperationProblem(400, "اكتب اسم الخطة.");
+
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await EnsureTenancyPermissionAsync(c, t, a, "platform.manage", ct);
+        if ((await QueryRows(c, t, "SELECT 1 FROM core.LicensePlan WITH (UPDLOCK, HOLDLOCK) WHERE Code = @code AND (@id IS NULL OR LicensePlanId <> @id);", ct,
+                ("@code", SqlDbType.NVarChar, code), ("@id", SqlDbType.UniqueIdentifier, x.Id))).Count > 0)
+            throw new OperationProblem(409, "يوجد خطة بنفس الرمز.");
+
+        var id = x.Id ?? Guid.NewGuid();
+        try
+        {
+            if (x.Id is Guid existing)
+            {
+                // Lowering a limit below what a licensed organization already uses is refused by TR_LicensePlan_LicenseCapacity.
+                var rows = await ExecCommand(c, t, "UPDATE core.LicensePlan SET Code = @code, Name = @name, MaximumSchools = @ms, MaximumStudents = @mst WHERE LicensePlanId = @id;", ct,
+                    ("@id", SqlDbType.UniqueIdentifier, existing), ("@code", SqlDbType.NVarChar, code), ("@name", SqlDbType.NVarChar, x.Name.Trim()),
+                    ("@ms", SqlDbType.Int, x.MaxSchools), ("@mst", SqlDbType.Int, x.MaxStudents));
+                if (rows == 0) throw new OperationProblem(404, "خطة الترخيص غير موجودة.");
+            }
+            else
+                await ExecCommand(c, t, "INSERT core.LicensePlan (LicensePlanId, Code, Name, MaximumSchools, MaximumStudents) VALUES (@id, @code, @name, @ms, @mst);", ct,
+                    ("@id", SqlDbType.UniqueIdentifier, id), ("@code", SqlDbType.NVarChar, code), ("@name", SqlDbType.NVarChar, x.Name.Trim()),
+                    ("@ms", SqlDbType.Int, x.MaxSchools), ("@mst", SqlDbType.Int, x.MaxStudents));
+        }
+        catch (SqlException e) when (e.Number >= 50000)
+        {
+            throw new OperationProblem(409, "الحدود الجديدة أقل مما تستخدمه مؤسسة مرخصة بهذه الخطة.");
+        }
+        await LogAudit(c, t, a, null, null, x.Id is null ? "core.license.plan.created" : "core.license.plan.updated", "core.LicensePlan", id, new { code, x.Name, x.MaxSchools, x.MaxStudents }, ct);
+        await t.CommitAsync(ct);
+        return new { id, code };
+    }
+
+    private static void RequirePlatformOwner(AccountSession a)
+    {
+        if (!AdminAccountManagement.CanManage(a))
+            throw new OperationProblem(403, "خطط التراخيص ومنحها مقتصرة على مالك المنصة.");
     }
 
     public async Task<object> GetOrganizationLicenses(AccountSession a, Guid? orgId, CancellationToken ct)
@@ -487,8 +547,8 @@ public sealed class TenancyService(SqlAccountStore accounts)
 
     public async Task<object> AssignLicense(AccountSession a, AssignLicenseInput x, CancellationToken ct)
     {
-        if (a.Role != "admin")
-            throw new OperationProblem(403, "منح وتجديد تراخيص المؤسسات مقتصر على مالك المنصة.");
+        // An organization's own administrator must not license their own organization.
+        RequirePlatformOwner(a);
 
         if (x.ValidTo < x.ValidFrom)
             throw new OperationProblem(400, "تاريخ انتهاء الترخيص يجب أن يلي تاريخ بدئه.");

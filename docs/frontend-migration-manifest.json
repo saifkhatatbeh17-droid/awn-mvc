@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Password change entry in sidebar, admin password reset, sibling discount tab, receipt QR, restored transport/clinic/tenancy",
+  "scope": "H2 audit load-more button and module labels, H6 license plans, AwnHttp keeps nextCursor",
   "pages": [
     {
       "source": "index.html",
@@ -22,7 +22,7 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "4f84dcb8bc82eb496a6266adbfe8afa6ebf5afdfa135c0de502dfa6d6ac29887"
+      "domSha256": "2bfd235827e7fc8a86c45293e0fabeb5e814043d7b05b004150823896effda7d"
     },
     {
       "source": "principal-dashboard.html",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "ece2f27c73fb0bfda6598d62d3364a0672ace7c46bec0083947849469aa620c3",
+      "sha256": "91f2847682a7c395dc6bba00afd6525a6f0cb0f88e7bbf12a0f84ac4c0157cc5",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -315,7 +315,7 @@
     },
     {
       "path": "js/services/admin-service.js",
-      "sha256": "4c68741ab590cb96576222e3859646705c3b265ddfe04bbca93e50cc1da2579f",
+      "sha256": "dfd822e4d506233b45ed84f7aead5a6fc3483a760ea6a36eb12bbf8cf613c256",
       "originalSha256": "d8923d48c03d06d4ab4b9f024cf77c8c9b5392e69f4671eda1633b11a7b1b52a",
       "changeReason": "Real account create/update/status with scope, optimistic revision and server audit."
     },
@@ -365,7 +365,7 @@
     },
     {
       "path": "js/services/http-client.js",
-      "sha256": "1571d384131d1e20681fb679c4db6b441478dc9fa554818fdeb419690cebffb8",
+      "sha256": "71400822a9b1ca600927ea74ab39eacf9bef50e3718733c29ede435742ca72d6",
       "originalSha256": "5c7233e5427479c841b2ea7049a145f875ea25cbd2c143571aaef1d04c426012",
       "changeReason": "Rotate CSRF token after real SQL login; original demo behavior retained."
     },
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T07:14:19.601Z",
-  "previousManifestSha256": "4859a95a56029e5d5d170147641f0ad21fade07a0564d502b4b705a8f6dfc22c",
+  "updatedAt": "2026-11-23T07:57:10.749Z",
+  "previousManifestSha256": "83550bf35e150df1759d736c33c6c923b1e50b5740b967ee67181f369807f64f",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

@@ -150,7 +150,7 @@ const T0 = "CONVERT(datetime2(3),'2026-10-01T08:00:00')";
         { records: (b) => b.data.records.map((r) => ({ id: r.date + "|" + r.studentId })) },
         `SELECT CONCAT(CONVERT(char(10),se.SessionDate,23),'|',st.StudentId) FROM attendance.StudentAttendance sa JOIN attendance.AttendanceSession se ON se.AttendanceSessionId=sa.AttendanceSessionId JOIN people.StudentEnrollment e ON e.EnrollmentId=sa.EnrollmentId JOIN people.StudentProfile st ON st.StudentId=e.StudentId WHERE sa.SchoolId=${S} ORDER BY se.SessionDate DESC,se.AttendanceSessionId,e.EnrollmentId`],
       ["admin audit log", admin, `/api/admin/audit`, { records: (b) => b.data, next: (b) => b.nextCursor },
-        `SELECT AuditEventId FROM audit.AuditEvent WHERE EntityType IN('security.UserAccount','security.UserRole') ORDER BY OccurredAtUtc DESC,AuditEventId DESC`],
+        `SELECT AuditEventId FROM audit.AuditEvent ORDER BY OccurredAtUtc DESC,AuditEventId DESC`],
     ];
     for (const [label, who, route, options, order] of lists) {
       const expected = ids(order);
@@ -233,6 +233,7 @@ const T0 = "CONVERT(datetime2(3),'2026-10-01T08:00:00')";
     const cursorPage = json(await admin.request(`${behaviorRoute}?limit=5&cursor=${encodeURIComponent(bc)}`)).data;
     check("cursor pages skip COUNT(*)", cursorPage.total === null);
     check("first page keeps total for existing screens", typeof json(await admin.request(`${behaviorRoute}?limit=5`)).data.total === "number");
+    check("audit log default request (as the admin screen sends it) is served", await status(admin, "/api/admin/audit") === 200);
     check("no hidden key columns leak", !/__k\d/.test(JSON.stringify(cursorPage)));
 
     // ---- speed at volume: 100,000 messages in one conversation; a deep page must cost what the first page costs
@@ -270,7 +271,7 @@ const T0 = "CONVERT(datetime2(3),'2026-10-01T08:00:00')";
       SELECT 'users.updated','security.UserAccount',CONVERT(nvarchar(36),'${teacher.user}'),'success','${org}',${S},'${principal.user}',DATEADD(ms,-(i/3),${T0}) FROM ${numbers(VOLUME)};
       UPDATE STATISTICS audit.AuditEvent;`);
     const ownerId = ids("SELECT UserId FROM security.UserAccount WHERE Username='qa.owner'")[0];
-    const auditDeep = app.sql(`SELECT CONCAT(DATEDIFF_BIG(microsecond,'0001-01-01',OccurredAtUtc)*10,'|',AuditEventId) FROM audit.AuditEvent WHERE EntityType IN('security.UserAccount','security.UserRole') ORDER BY OccurredAtUtc DESC,AuditEventId DESC OFFSET ${VOLUME - 1000} ROWS FETCH NEXT 1 ROWS ONLY;`).trim().split("|");
+    const auditDeep = app.sql(`SELECT CONCAT(DATEDIFF_BIG(microsecond,'0001-01-01',OccurredAtUtc)*10,'|',AuditEventId) FROM audit.AuditEvent ORDER BY OccurredAtUtc DESC,AuditEventId DESC OFFSET ${VOLUME - 1000} ROWS FETCH NEXT 1 ROWS ONLY;`).trim().split("|");
     const auditHash = crypto.createHash("sha256").update(`awn.keyset.v1|admin.audit|${ownerId}`).digest().subarray(0, 12).toString("base64");
     const auditCursor = Buffer.from(JSON.stringify({ S: auditHash, K: auditDeep })).toString("base64url");
     const adminTimed = async (route) => { const t = process.hrtime.bigint(); const r = await admin.request(route); return { r, ms: Number(process.hrtime.bigint() - t) / 1e6 }; };

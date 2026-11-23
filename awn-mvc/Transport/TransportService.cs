@@ -843,6 +843,25 @@ public sealed class TransportService(SqlAccountStore accounts)
 
         var boardedAt = DateTime.UtcNow;
 
+        // H4: a seat is taken from boarding until alighting. The run row is locked so two boardings cannot
+        // both take the last seat; a student already on board may be recorded again.
+        var load = await QueryRows(
+            c, t,
+            "SELECT v.Capacity AS capacity, " +
+            "(SELECT COUNT(*) FROM transport.StudentRide sr WITH (UPDLOCK, HOLDLOCK) WHERE sr.SchoolId = rr.SchoolId AND sr.RouteRunId = rr.RouteRunId " +
+            "AND sr.BoardedAtUtc IS NOT NULL AND sr.AlightedAtUtc IS NULL AND sr.TransportEnrollmentId <> @en) AS onBoard " +
+            "FROM transport.RouteRun rr WITH (UPDLOCK, HOLDLOCK) " +
+            "LEFT JOIN transport.Vehicle v ON v.SchoolId = rr.SchoolId AND v.VehicleId = rr.VehicleId " +
+            "WHERE rr.SchoolId = @s AND rr.RouteRunId = @run;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@run", SqlDbType.UniqueIdentifier, runId),
+            ("@en", SqlDbType.UniqueIdentifier, transportEnrollmentId));
+        if (load.Count == 0)
+            throw new OperationProblem(404, "الرحلة غير موجودة.");
+        if (load[0]["capacity"] is short capacity && Convert.ToInt32(load[0]["onBoard"]) >= capacity)
+            throw new OperationProblem(409, $"الحافلة ممتلئة: {capacity} مقعداً مشغولاً. سجّل نزول طالب أو اختر حافلة أكبر.");
+
         var rows = await ExecCommand(
             c, t,
             "UPDATE transport.StudentRide SET BoardedAtUtc = @dt, RecordedByUserId = @u " +

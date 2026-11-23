@@ -97,6 +97,10 @@ public sealed class TenancyController(TenancyService service, ILogger<TenancyCon
     public Task<IActionResult> LicensePlans(CancellationToken cancellation) =>
         Execute(a => service.GetLicensePlans(a, cancellation));
 
+    [HttpPost("plans")]
+    public Task<IActionResult> SaveLicensePlan(LicensePlanInput input, CancellationToken cancellation) =>
+        Execute(a => service.SaveLicensePlan(a, input, cancellation), 201);
+
     [HttpGet("licenses")]
     public Task<IActionResult> OrganizationLicenses([FromQuery] Guid? organizationId, CancellationToken cancellation) =>
         Execute(a => service.GetOrganizationLicenses(a, organizationId, cancellation));

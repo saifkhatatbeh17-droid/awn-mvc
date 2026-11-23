@@ -1,5 +1,6 @@
 using System.Data;
 using awn_mvc.Authentication;
+using awn_mvc.AccountManagement;
 using awn_mvc.Planning;
 using awn_mvc.Leaves;
 using awn_mvc.Supervision;
@@ -57,9 +58,13 @@ public sealed class WorkflowController(PlanningService plans, LeaveService leave
         var school = School(a, schoolId);
         await using var c = accounts.Connect();
         await c.OpenAsync(cancellation);
-        var scope = await Scope(c, null, a, school, kind == "employees" ? "supervision.manage" : "plans.read", cancellation);
         if (kind is not ("employees" or "assignments"))
             throw new OperationProblem(400, "نوع المرجع غير صالح.");
+        // The employee list serves both supervision and leave-balance screens (H3): either permission opens it.
+        if (kind == "employees" && !await SqlPermissionGate.AllowsAsync(c, null, a, "supervision.manage", cancellation)
+            && !await SqlPermissionGate.AllowsAsync(c, null, a, "leave.balances.manage", cancellation))
+            throw new OperationProblem(403, "لا تملك صلاحية هذا الإجراء.");
+        var scope = await Scope(c, null, a, school, kind == "employees" ? null : "plans.read", cancellation);
         var own = a.Role == "teacher" ? " AND EXISTS(SELECT 1 FROM security.UserAccount u WHERE u.UserId=@u AND u.PersonId=e.PersonId)" : "";
         var from = kind == "employees" ? "FROM people.EmployeeProfile e JOIN people.Person p ON p.PersonId=e.PersonId WHERE e.SchoolId=@s AND e.EmploymentStatus='active'" : "FROM academic.TeachingAssignment ta JOIN people.EmployeeProfile e ON e.EmployeeId=ta.EmployeeId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId JOIN core.AcademicTerm t ON t.TermId=ta.TermId WHERE ta.SchoolId=@s AND ta.Status='active' AND t.Status IN('active','planned')" + own;
         if (a.Role == "supervisor")

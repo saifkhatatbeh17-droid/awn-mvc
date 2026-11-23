@@ -156,7 +156,9 @@ const password = () => "Madrasa" + crypto.randomBytes(8).toString("hex") + "7k";
 
     // B3
     const pay = "/api/payroll/" + school;
-    const component = (await must(admin, "component", pay + "/components", "POST", { code: "basic", name: "الأساسي", componentType: "earning" })).id;
+    // H5: a new school already has the standard salary components.
+    const component = (await must(admin, "components", pay + "/components")).data.records.find((c) => c.code === "basic")?.id;
+    if (!component) throw new Error("Setup: the seeded basic salary component is missing");
     await must(admin, "contract", pay + "/contracts", "POST", { employeeId: teacher.id, contractNumber: "C-1", contractType: "fixed_term", startDate: from, endDate: until, status: "active" });
     await must(admin, "salary", `${pay}/employees/${teacher.id}/components`, "POST", { employeeId: teacher.id, salaryComponentId: component, effectiveFrom: from, amount: 500, currencyCode: "JOD" });
     const newRun = async (runNo) => (await must(admin, "payroll run", pay + "/runs", "POST", { periodStart: day(-10), periodEnd: day(-1), runNo, currencyCode: "JOD" })).id;

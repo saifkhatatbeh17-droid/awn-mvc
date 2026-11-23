@@ -122,6 +122,40 @@ let statusFilter = "all";
 let organizationFilter = "all";
 let auditQuery = "";
 let auditActionFilter = "all";
+// Loaded audit pages; filters and search work on what is loaded, "load more" adds the next page.
+let auditCache = null;
+const auditModules = {
+  users: "الحسابات", people: "الملفات الشخصية", academic: "الإعداد الأكاديمي", timetable: "الجدول", links: "الروابط المدرسية",
+  workload: "الأنصبة", enrollments: "التسجيل", homeroom: "الصف", school: "المدرسة", supervision: "الإشراف",
+  transport: "النقل", grading: "العلامات", exam: "الاختبارات", questions: "بنك الأسئلة", core: "المنصة", integrations: "التكامل",
+  health: "العيادة", circular: "التعاميم", behavior: "السلوك", incident: "الحوادث", access: "الصلاحيات", visitor: "الزوار",
+  salary: "الرواتب", payroll: "الرواتب", contract: "العقود", employee: "شؤون الموظفين", plans: "الخطط", leave: "الإجازات",
+  files: "الملفات", cover: "حصص الإشغال", assignment: "الواجبات", appointment: "المواعيد", admissions: "القبول",
+  resource: "المصادر", notifications: "الإشعارات", message: "المراسلات", conversation: "المراسلات", finance: "المالية",
+  attendance: "الحضور",
+};
+const auditVerbs = {
+  create: "إنشاء", created: "إنشاء", update: "تعديل", updated: "تعديل", archive: "أرشفة", archived: "أرشفة",
+  delete: "حذف", deleted: "حذف", submitted: "تقديم", approved: "اعتماد", rejected: "رفض", paid: "صرف",
+  calculated: "احتساب", cancelled: "إلغاء", published: "نشر", recorded: "تسجيل", assigned: "إسناد",
+  reversed: "عكس قيد", decided: "قرار", boarded: "صعود", alighted: "نزول", issued: "إصدار", sent: "إرسال",
+  scheduled: "جدولة", completed: "إكمال", reopened: "إعادة فتح", locked: "قفل", imported: "استيراد", exported: "تصدير",
+};
+function auditActionLabel(action) {
+  if (actionLabels[action]) return actionLabels[action];
+  const parts = String(action || "").split(".");
+  const module = auditModules[parts[0]];
+  if (!module) return "نشاط إداري";
+  const verb = auditVerbs[parts[parts.length - 1]];
+  return module + " · " + (verb || parts.slice(1).join(" "));
+}
+async function loadAuditEvents(reset = false) {
+  if (!reset && auditCache) return auditCache;
+  const res = await adminService.listAuditEvents();
+  if (res?.success === false) throw new Error(res.message || "تعذر تحميل سجل التدقيق");
+  auditCache = { items: res?.data || (Array.isArray(res) ? res : []), nextCursor: res?.nextCursor || null };
+  return auditCache;
+}
 let editingUserId = null;
 let userDialogBusy = false;
 let userDialogOpening = false;
@@ -356,12 +390,10 @@ function dateText(value) {
   return AwnUtils.formatDate(value, { dateStyle: "short", timeStyle: "short" });
 }
 async function filteredAuditEvents() {
-  const res = await adminService.listAuditEvents();
-  if (res?.success === false) throw new Error(res.message || "تعذر تحميل سجل التدقيق");
-  const rawList = res?.data || (Array.isArray(res) ? res : []);
+  const rawList = (await loadAuditEvents()).items;
   return rawList.filter((item) => {
     const search = auditQuery.trim().toLocaleLowerCase("ar");
-    const text = [item.actor, item.targetName, item.targetUsername, item.detail, actionLabels[item.action]]
+    const text = [item.actor, item.targetName, item.targetUsername, item.detail, auditActionLabel(item.action)]
       .join(" ")
       .toLocaleLowerCase("ar");
     return (
@@ -374,7 +406,7 @@ function auditRow(item, includeActor) {
     "<td>" + escapeHtml(dateText(item.createdAt)) + "</td>",
     includeActor ? "<td>" + escapeHtml(item.actor || "—") + "</td>" : "",
     '<td><span class="admin-event-label">' +
-      escapeHtml(actionLabels[item.action] || "نشاط إداري") +
+      escapeHtml(auditActionLabel(item.action)) +
       "</span></td>",
     "<td><strong>" +
       escapeHtml(item.targetName || "—") +
@@ -388,12 +420,7 @@ function auditRow(item, includeActor) {
 async function renderRecentAudit() {
   const demoMode = window.AWN_CONFIG?.demoMode === true && !window.AWN_CONFIG?.apiBaseUrl;
   let items = [];
-  if (demoMode || connectedMode) {
-    const res = await adminService.listAuditEvents();
-    if (res?.success === false) throw new Error(res.message || "تعذر تحميل سجل التدقيق");
-    const rawList = res?.data || (Array.isArray(res) ? res : []);
-    items = rawList.slice(0, 5);
-  }
+  if (demoMode || connectedMode) items = (await loadAuditEvents(true)).items.slice(0, 5);
   document.querySelector("[data-recent-activity-note]").textContent = demoMode
     ? "تغييرات محلية تجريبية في هذا المتصفح."
     : "إجراءات موثقة في سجل الخادم.";
@@ -413,9 +440,26 @@ async function renderAudit() {
     return;
   }
   const items = await filteredAuditEvents();
-  document.querySelector("[data-audit-count]").textContent = items.length + " نشاط";
+  document.querySelector("[data-audit-count]").textContent = items.length + " نشاط" + (auditCache?.nextCursor ? " (المحمّل حتى الآن)" : "");
   document.querySelector("[data-audit-empty]").hidden = items.length > 0;
   document.querySelector("[data-audit-body]").innerHTML = items.map((item) => auditRow(item, true)).join("");
+  document.querySelector("[data-audit-more]").hidden = !auditCache?.nextCursor;
+}
+async function loadMoreAudit(button) {
+  const cursor = auditCache?.nextCursor;
+  if (!cursor) return;
+  button.disabled = true;
+  try {
+    const res = await adminService.listAuditEvents(cursor);
+    if (res?.success === false) throw new Error(res.message || "تعذر تحميل المزيد");
+    if (auditCache?.nextCursor !== cursor) return;
+    auditCache = { items: [...auditCache.items, ...(res.data || [])], nextCursor: res.nextCursor || null };
+    await renderAudit();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 function setView(view) {
   if (view === "school-services") {
@@ -469,7 +513,7 @@ function setView(view) {
   if (view === "school-links") window.AwnSchoolLinks?.render();
   if (view === "enrollments") window.AwnEnrollments?.render();
   if (view === "people") window.AwnPeople?.render();
-  if (view === "activity") renderAudit().catch((error) => showError(error.message));
+  if (view === "activity") loadAuditEvents(true).then(renderAudit).catch((error) => showError(error.message));
   if (view === "school-management") window.AwnSchoolAdmin?.render();
   if (view === "data-exchange") window.AwnOpenEMIS?.render();
   AwnUI.enhance();
@@ -535,7 +579,7 @@ async function exportAudit() {
     rows.push([
       dateText(item.createdAt),
       item.actor,
-      actionLabels[item.action] || "نشاط إداري",
+      auditActionLabel(item.action),
       item.targetName,
       item.targetUsername,
       item.detail,
@@ -746,6 +790,7 @@ document.querySelector("[data-audit-search]").addEventListener("input", (event) 
   auditQuery = event.target.value;
   renderAudit();
 });
+document.querySelector("[data-audit-more]").addEventListener("click", (event) => loadMoreAudit(event.currentTarget));
 document.querySelector("[data-audit-action-filter]").addEventListener("change", (event) => {
   auditActionFilter = event.target.value;
   renderAudit();

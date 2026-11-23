@@ -248,10 +248,14 @@ async function resetPassword(id) {
   }
 }
 
-async function listAuditEvents() {
+// cursor: the nextCursor of the previous page; the result carries nextCursor for the page after it.
+async function listAuditEvents(cursor = null) {
   if (!AwnRoles.can("audit:read")) return response(false, [], "FORBIDDEN");
   if (config().apiBaseUrl) {
-    try { return response(true, await request("/api/admin/audit"), "تم جلب سجل النشاط"); }
+    try {
+      const body = await AwnHttp.request("/api/admin/audit" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""));
+      return { ...response(true, body?.data || [], "تم جلب سجل النشاط"), nextCursor: body?.nextCursor || null };
+    }
     catch (error) { return response(false, [], error.message); }
   }
   if (!config().demoMode) return response(false, [], "ADMIN_API_NOT_CONFIGURED");

@@ -13,14 +13,14 @@ namespace awn_mvc.Controllers;
 public sealed class AdminAuditController(SqlAccountStore accounts) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] string? cursor, [FromQuery] int limit = 300, CancellationToken cancellation = default)
+    public async Task<IActionResult> List([FromQuery] string? cursor, [FromQuery] int limit = 200, CancellationToken cancellation = default)
     {
         if (HttpContext.Items[typeof(AccountSession)] is not AccountSession actor)
             return Unauthorized();
         Keyset page;
         try
         {
-            page = Keyset.Parse($"admin.audit|{actor.Id}", cursor, 0, Math.Clamp(limit, 1, 300),
+            page = Keyset.Parse($"admin.audit|{actor.Id}", cursor, 0, Math.Clamp(limit, 1, 200),
                 new KeyColumn("e.OccurredAtUtc", SqlDbType.DateTime2, true),
                 new KeyColumn("e.AuditEventId", SqlDbType.BigInt, true));
         }
@@ -63,8 +63,8 @@ public sealed class AdminAuditController(SqlAccountStore accounts) : ControllerB
                 LEFT JOIN academic.TeachingAssignment tx ON tx.TeachingAssignmentId=tl.TeachingAssignmentId
                 LEFT JOIN academic.Subject ts ON ts.SubjectId=tx.SubjectId
                 LEFT JOIN academic.ClassSection tc ON tc.ClassSectionId=tx.ClassSectionId
-                WHERE e.EntityType IN ('security.UserAccount','security.UserRole')
-                  AND (@global=1 OR (e.OrganizationId=@org AND (@school IS NULL OR e.SchoolId=@school)))
+                -- H2: every module's events, within the reader's organization and school.
+                WHERE (@global=1 OR (e.OrganizationId=@org AND (@school IS NULL OR e.SchoolId=@school)))
                   {{page.Where}}
                 {{page.OrderBy}};
                 """, connection);
