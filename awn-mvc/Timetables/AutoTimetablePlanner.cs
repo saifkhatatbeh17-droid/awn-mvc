@@ -17,15 +17,40 @@ public static class AutoTimetablePlanner
         if (remaining.Values.Sum() > 250) throw new TimetableProblem(400, "النصاب المطلوب أكبر من نطاق التوزيع المتاح.");
         var nodes = 0;
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        bool Available(AutoSlot slot) => !fixedSlots.Concat(placed).Any(old => old.Day == slot.Day && old.Start < slot.End && slot.Start < old.End &&
-            (old.Employee == slot.Employee || old.Class == slot.Class || old.Room == slot.Room));
-        List<AutoSlot> Choices(AutoAssignment a) => (from day in days from p in periods from room in rooms
-            where room.Capacity >= a.Capacity
-            let slot = new AutoSlot(a.Id, a.Employee, a.Class, day, p.Id, room.Id, p.Start, p.End)
-            where Available(slot)
-            orderby fixedSlots.Concat(placed).Count(s => s.Assignment == a.Id && s.Day == day),
-                fixedSlots.Concat(placed).Count(s => s.Employee == a.Employee && s.Day == day), p.Start, day, room.Id
-            select slot).ToList();
+        // A whole school's lessons are fixed slots, so busy times are indexed by teacher, section and room per day
+        // instead of being scanned for every candidate.
+        var busy = new Dictionary<(Guid, int), List<(int Start, int End)>>();
+        var perAssignmentDay = new Dictionary<(Guid, int), int>();
+        var perEmployeeDay = new Dictionary<(Guid, int), int>();
+        void Mark(AutoSlot slot, bool add)
+        {
+            foreach (var key in slot.Room is Guid room ? new[] { slot.Employee, slot.Class, room } : new[] { slot.Employee, slot.Class })
+            {
+                if (!busy.TryGetValue((key, slot.Day), out var list)) busy[(key, slot.Day)] = list = new();
+                if (add) list.Add((slot.Start, slot.End)); else list.Remove((slot.Start, slot.End));
+            }
+            var step = add ? 1 : -1;
+            perAssignmentDay[(slot.Assignment, slot.Day)] = perAssignmentDay.GetValueOrDefault((slot.Assignment, slot.Day)) + step;
+            perEmployeeDay[(slot.Employee, slot.Day)] = perEmployeeDay.GetValueOrDefault((slot.Employee, slot.Day)) + step;
+        }
+        bool Free(Guid key, int day, int start, int end) =>
+            !busy.TryGetValue((key, day), out var list) || list.All(b => b.End <= start || end <= b.Start);
+        foreach (var slot in fixedSlots) Mark(slot, true);
+        var roomOrder = rooms.OrderBy(r => r.Id).ToList();
+        // One candidate per day and period: the first free room that fits, so rooms do not multiply the search.
+        List<AutoSlot> Choices(AutoAssignment a)
+        {
+            var list = new List<AutoSlot>();
+            foreach (var day in days)
+                foreach (var p in periods)
+                {
+                    if (!Free(a.Employee, day, p.Start, p.End) || !Free(a.Class, day, p.Start, p.End)) continue;
+                    var room = roomOrder.FirstOrDefault(r => r.Capacity >= a.Capacity && Free(r.Id, day, p.Start, p.End));
+                    if (room is not null) list.Add(new AutoSlot(a.Id, a.Employee, a.Class, day, p.Id, room.Id, p.Start, p.End));
+                }
+            return list.OrderBy(s => perAssignmentDay.GetValueOrDefault((a.Id, s.Day)))
+                .ThenBy(s => perEmployeeDay.GetValueOrDefault((a.Employee, s.Day))).ThenBy(s => s.Start).ThenBy(s => s.Day).ThenBy(s => s.Room).ToList();
+        }
         bool Search()
         {
             cancellation.ThrowIfCancellationRequested();
@@ -36,15 +61,15 @@ public static class AutoTimetablePlanner
             foreach (var a in assignments.Where(a => remaining[a.Id] > 0))
             {
                 var candidates = Choices(a);
-                if (candidates.Select(s => (s.Day, s.Period)).Distinct().Count() < remaining[a.Id]) return false;
+                if (candidates.Count < remaining[a.Id]) return false;
                 if (choices is null || candidates.Count < choices.Count) { next = a; choices = candidates; }
             }
             if (next is null) return true;
             foreach (var slot in choices!)
             {
-                placed.Add(slot); remaining[next.Id]--;
+                placed.Add(slot); Mark(slot, true); remaining[next.Id]--;
                 if (Search()) return true;
-                remaining[next.Id]++; placed.RemoveAt(placed.Count - 1);
+                remaining[next.Id]++; Mark(slot, false); placed.RemoveAt(placed.Count - 1);
             }
             return false;
         }
