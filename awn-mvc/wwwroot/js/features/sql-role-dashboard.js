@@ -18,6 +18,7 @@ import "./behavior-workspace.js?v=operations-20261102";
 import "./principal-video-meetings.js?v=1";
 import "./communication-workspace.js?v=video-meetings";
 import "./payroll-workspace.js?v=operations-20261102";
+import "./year-end-workspace.js";
 import "./session-contexts.js?v=operations-20261101";
 import "./term-plan.js";
 import "./school-workflows.js?v=supervision-layout";
@@ -79,6 +80,7 @@ if (role === "principal") {
 }
 if(role==="parent")descriptors.set("view-homework-notices",{id:"view-homework-notices",label:"إشعارات الواجبات",icon:"notifications_active"});
 if(role==="principal")descriptors.set("view-homeroom",{id:"view-homeroom",label:"إسناد مربي الصف",icon:"school"});
+if(role==="principal")descriptors.set("view-year-end",{id:"view-year-end",label:"اعتماد نهاية السنة",icon:"event_repeat"});
 if(["teacher","supervisor","student"].includes(role))descriptors.set("view-assessment",{id:"view-assessment",label:role==="student"?"الاختبارات": "بنك الأسئلة والاختبارات",icon:"quiz"});
 if(["teacher","student"].includes(role)){descriptors.set("view-assignments",{id:"view-assignments",label:role==="teacher"?"الواجبات والتصحيح":"الواجبات والتسليم",icon:"assignment"});if(role==="student")descriptors.set("view-resources",{id:"view-resources",label:"المصادر التعليمية",icon:"library_books"});}
 if(["principal","teacher","supervisor","student","parent"].includes(role))descriptors.set("view-grades",{id:"view-grades",label:role==="principal"?"اعتماد العلامات ونشرها":role==="supervisor"?"تدقيق سجلات العلامات":"العلامات والنتائج",icon:"grade"});
@@ -176,6 +178,7 @@ const workspaceByRoute = new Map(principalWorkspaces.flatMap(workspace => worksp
 const principalDescriptions = {
   "view-dashboard": "ملخص المدرسة والقرارات التي تحتاج إلى متابعة.",
   "view-grade-approvals": "راجع كشوف العلامات بعد تدقيق المشرف وتابع النشر.",
+  "view-year-end": "راجع قرارات ترفيع الطلاب ونهاية السنة كما أعدّها الآدمن، ثم اعتمدها أو أعدها للتعديل.",
   "view-grades": "راجع كشوف العلامات بعد تدقيق المشرف وتابع النشر.",
   "view-homeroom": "راجع تكليف مربي الصف لكل شعبة.",
   "view-incidents": "راجع الوقائع المدرسية وتابع الإجراءات المسجلة.",
@@ -317,7 +320,7 @@ const navigationGroups = role === "teacher" ? [
 ] : role === "principal" ? [
   ["الرئيسية", ["view-dashboard"]],
   ["اليوم الدراسي", ["view-schedule", "view-school-attendance"]],
-  ["المعلمون والاعتمادات", ["view-teachers", "view-homeroom", "view-plans", "view-grade-approvals", "view-approvals"]],
+  ["المعلمون والاعتمادات", ["view-teachers", "view-homeroom", "view-plans", "view-grade-approvals", "view-year-end", "view-approvals"]],
   ["الإشراف التربوي", ["view-visits", "view-supervision-access"]],
   ["التواصل وأولياء الأمور", ["view-communication", "view-appointments", "view-circulars"]],
   ["حسابي", ["view-my-profile"]],
@@ -1249,6 +1252,7 @@ async function renderContent(id) {
   if (id === "view-incidents")
     return `<div data-behavior-host data-initial-tab="${id === "view-incidents" ? "incidents" : "ledger"}"></div>`;
   if (id === "view-teachers" && role === "principal") return '<div data-principal-teaching></div>';
+  if (id === "view-year-end" && role === "principal") return '<div data-year-end-host></div>';
   if (id === "view-reports") {
     if (role === "supervisor") return renderSupervisorReports();
   }
@@ -1428,6 +1432,8 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     const payslipsHost=target.querySelector("[data-payslips-host]");
     if(payslipsHost)await AwnPayroll.mountMyPayslips(payslipsHost,{school:user.schoolId});
     if(target.querySelector("[data-principal-teaching]"))await AwnPrincipalTeaching.mount(target.querySelector("[data-principal-teaching]"),{school:user.schoolId});
+    const yearEndHost=target.querySelector("[data-year-end-host]");
+    if(yearEndHost)await AwnYearEnd.mount(yearEndHost,{school:user.schoolId,role});
     const contractsHost=target.querySelector("[data-contracts-host]");
     if(contractsHost)await AwnPayroll.mountContracts(contractsHost,{school:user.schoolId,role});
     const absences = target.querySelector("[data-principal-absences]");

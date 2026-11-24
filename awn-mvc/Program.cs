@@ -52,6 +52,7 @@ builder.Services.AddScoped<awn_mvc.Behavior.BehaviorService>();
 builder.Services.AddScoped<awn_mvc.Communication.CommunicationService>();
 builder.Services.AddScoped<awn_mvc.HR.PayrollService>();
 builder.Services.AddScoped<awn_mvc.Admissions.AdmissionsService>();
+builder.Services.AddScoped<awn_mvc.AcademicSetup.YearEndService>();
 builder.Services.AddScoped<awn_mvc.Transport.TransportService>();
 builder.Services.AddScoped<awn_mvc.Health.ClinicService>();
 builder.Services.AddScoped<awn_mvc.Platform.TenancyService>();

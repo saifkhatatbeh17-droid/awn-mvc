@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-11-23T16:46:37.182Z",
-  "scope": "Re-baselined 2026-11-23 after migration 065 (the admission application names the child's guardian, reused at enrolment) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
+  "verifiedAt": "2026-11-23T21:47:10.398Z",
+  "scope": "Re-baselined 2026-11-23 after migration 066 (year-end close and promotion with per-school rules) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
   "database": "Awn",
   "counts": {
-    "tables": 136,
-    "columns": 1131,
-    "foreignKeys": 313,
-    "migrations": 65
+    "tables": 141,
+    "columns": 1179,
+    "foreignKeys": 326,
+    "migrations": 66
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -18,7 +18,7 @@
     },
     {
       "path": "database/catalog/erd-metadata.json",
-      "sha256": "7b1a18c2d7a3ec2275dd01dbbdf1edd4465559f106c1da39fc2f163daff1c8f4"
+      "sha256": "c91491d0ecf044546c1ca9ef089022da3735608edeb4ec6c9e5dc8ae12f7b46f"
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "e29e0d61cf07792abc569b945fc8addda44cd5921a7de4b04e1d471f3f8118e0"
+      "sha256": "355c916cae4a3772045a62360c26c18129a9c09d5c665cfaa704f9290a7466f6"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -465,14 +465,18 @@
       "sha256": "7e18963c01be5cb12e575ffee2c10092015efa030bea9d590c3e08a75334879e"
     },
     {
+      "path": "database/migrations/066_year_end_promotion.sql",
+      "sha256": "19823a6930d5d5320da64b6c25d7400b6372752bb3e2de355a5a5d67d06b892c"
+    },
+    {
       "path": "scripts/database/legacy-migration-hashes.ps1",
       "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
-  "updatedAt": "2026-11-23T16:46:37.182Z",
-  "previousManifestSha256": "5e17cbe0be3d60baa36c7bcbd0a8b8ad33143459ca04a8831cc5dfcf2c3207ba",
+  "updatedAt": "2026-11-23T21:47:10.398Z",
+  "previousManifestSha256": "b5146f7b5d78929372d88c827043ceaca446c53314605137bb6b9bd286227a65",
   "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch.",
-  "liveColumnsCompared": 1131
+  "liveColumnsCompared": 1179
 }

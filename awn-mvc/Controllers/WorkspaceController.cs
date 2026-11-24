@@ -18,6 +18,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
         ("timetable-setup", "أوقات الحصص والقاعات", "school.manage", "setup"),
         ("enrollments", "تسكين الطلاب في الشعب", "enrollments.read", "setup"),
         ("grading-policies", "سياسات توزيع العلامات", "grading.policies.prepare", "setup"),
+        ("year-end", "نهاية السنة والترفيع", "yearend.prepare", "setup"),
         ("admissions", "طلبات القبول الجديدة", "admissions.read", "admissions"),
         ("students", "ملفات الطلاب", "profiles.students.read", "admissions"),
         ("guardians", "ملفات أولياء الأمور", "profiles.guardians.read", "admissions"),

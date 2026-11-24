@@ -28,7 +28,8 @@
     "test:admission-enrollment": "node tests/clean-install/verify-admission-enrollment.cjs",
     "test:application-guardian": "node tests/clean-install/verify-application-guardian.cjs",
     "test:payroll-and-times": "node tests/clean-install/verify-payroll-and-times.cjs",
-    "test:parent-and-messages": "node tests/clean-install/verify-parent-and-messages.cjs"
+    "test:parent-and-messages": "node tests/clean-install/verify-parent-and-messages.cjs",
+    "test:year-end": "node tests/clean-install/verify-year-end.cjs"
   },
   "devDependencies": {
     "jsdom": "30.1.2",

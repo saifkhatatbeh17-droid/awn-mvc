@@ -26,7 +26,7 @@ const departmentDefinitions = [
     title: "قسم تهيئة المدرسة",
     icon: "domain",
     subtitle: "تهيئة السنة الدراسية والفصول والصفوف والشعب وسعتها، وتسكين الطلاب في الشعب، وإعداد سياسات العلامات.",
-    ids: ["academic", "timetable-setup", "enrollments", "grading-policies"],
+    ids: ["academic", "timetable-setup", "enrollments", "grading-policies", "year-end"],
   },
   {
     key: "admissions",
@@ -75,6 +75,7 @@ const serviceDetails = {
   "timetable-setup": ["schedule", "أوقات الحصص اليومية والقاعات التي يحتاجها توزيع الجدول وحضور الحصص"],
   enrollments: ["chair_alt", "تسكين الطلاب في الشعب الدراسية ونقلهم بينها ومتابعة أعداد الطلاب في كل شعبة"],
   "grading-policies": ["tune", "إعداد سياسات توزيع العلامات وأوزان التقييم للعام الدراسي وإرسالها للاعتماد"],
+  "year-end": ["event_repeat", "أسس النجاح والترفيع، وقرارات نهاية السنة لكل طالب، وتسجيلهم في السنة التالية بعد اعتماد المدير"],
   admissions: ["assignment_ind", "طلبات القبول والتسجيل للطلبة الجدد ومراجعة الوثائق وقرارات القبول"],
   students: ["school", "السجلات والملفات الدراسية للطلاب المسجلين وأرقامهم المدرسية"],
   guardians: ["family_restroom", "ملفات أولياء الأمور وبيانات التواصل والمتابعة"],
@@ -196,6 +197,11 @@ async function show(id) {
   if (id === "grading-policies") {
     panel("grading");
     await AwnGrading.mount($("[data-gr-host]"), { school: data.schoolId, role: actor.role });
+    return;
+  }
+  if (id === "year-end") {
+    panel("year-end");
+    await AwnYearEnd.mount($("[data-year-end-host]"), { school: data.schoolId, role: actor.role });
     return;
   }
   if (id === "payroll") {

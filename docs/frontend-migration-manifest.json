@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Receipt keeps the cashier reference; attendance tally after submission; account picker marks existing accounts",
+  "scope": "Year-end close and promotion: admin prepares, principal approves, admin executes",
   "pages": [
     {
       "source": "index.html",
@@ -437,7 +437,7 @@
     },
     {
       "path": "js/features/sql-role-dashboard.js",
-      "sha256": "c89b55f17ccff25ca9ed37689f7f23778575c5513b64da37f7e790f9f559a048"
+      "sha256": "766fbb0da83517ea070f1d0001433f394f2395ba7a0b943b77baa00cd94cd68b"
     },
     {
       "path": "assets/css/sql-role-dashboard.css",
@@ -453,7 +453,7 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "7235c028dbfc8fa92557b2f24a1fd1484e9b100ae0a627c8fb885d9bb1fd05dd"
+      "sha256": "b109e35e72ffb070c4548e2e34cfb5ae1c5926226035bee34a842ac5c4f55be3"
     },
     {
       "path": "assets/css/operations-workspace.css",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T18:37:33.056Z",
-  "previousManifestSha256": "02fcfd86342f6bf6e9c7941cdc285f5fc537fded9a515dd7d6951d095fb59753",
+  "updatedAt": "2026-11-23T22:01:52.262Z",
+  "previousManifestSha256": "e5c13eb83e0db81fc0478b2c53dacd47a27b7d03775e66fd18c8b7435cd236ea",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
