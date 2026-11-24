@@ -71,9 +71,6 @@
   border-radius: .65rem;
   background: var(--pd-soft);
 }
-.awn-sidebar .awn-principal-nav { gap: .45rem; }
-.awn-sidebar .awn-principal-nav :is(summary,[data-path]) { font-size: .85rem !important; }
-.awn-sidebar .awn-principal-nav details:has([aria-current="page"]) { border-color: #e4d4dd; }
 
 .pd-leave-list { display: grid; gap: 1rem; }
 [data-sql-role="principal"] .pd-list-header {
@@ -193,20 +190,6 @@
 .pd-teaching fieldset > label:last-of-type,.pd-teaching fieldset .school-admin-actions { grid-column:1/-1; }
 .pd-teaching button[type=submit] { background:var(--pd-wine); color:#fff; font-weight:700; }
 @media(max-width:600px){ .sql-role-dashboard .pd-teaching form { grid-template-columns:minmax(0,1fr); } }
-/* Compact principal navigation, with one task group expanded at a time. */
-.awn-sidebar:has(.awn-principal-nav) .awn-sidebar__brand-row { padding:16px 20px; }
-.awn-sidebar:has(.awn-principal-nav) .awn-sidebar__identity { padding:12px 18px; gap:10px; }
-.awn-sidebar:has(.awn-principal-nav) .awn-sidebar__identity strong { font-size:.82rem; line-height:1.6; }
-.awn-sidebar:has(.awn-principal-nav) .awn-sidebar__identity [data-user-role] { font-size:.73rem; }
-.awn-sidebar .awn-principal-nav { padding:8px 14px 16px; gap:7px; }
-.awn-principal-nav .awn-teacher-group { border:1px solid #ece5e9; background:#fff; border-radius:12px; }
-.awn-principal-nav .awn-teacher-group>summary { min-height:48px; padding:11px 12px; gap:10px; background:#fff; }
-.awn-principal-nav .awn-teacher-group>summary>.material-symbols-outlined { color:#856677; font-size:21px; }
-.awn-principal-nav .awn-teacher-group[open]>summary { background:#f8f1f5; color:var(--color-brand); border-radius:11px 11px 0 0; }
-.awn-principal-nav .awn-teacher-group__links { padding:6px 9px 9px; gap:3px; border-top:1px solid var(--color-brand-soft); }
-.awn-sidebar .awn-principal-nav .awn-teacher-group__links [data-path] { min-height:44px; padding:9px 11px!important; line-height:1.65; }
-.awn-sidebar .awn-principal-nav .awn-teacher-group__links [data-path] .material-symbols-outlined { color:#806e7b; font-size:18px!important; }
-.awn-principal-nav .awn-teacher-group:has([aria-current=page]) { border-color:#d5b7c8; }
 
 /* Principal morning absences: scoped, readable register. */
 .sql-role-dashboard .pa-workspace { padding:26px; overflow:hidden; }

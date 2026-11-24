@@ -75,7 +75,54 @@
     setBackdrop(true);
     sidebar.querySelector('[data-awn-sidebar-close]').focus();
   }
-  window.AwnSidebar = Object.freeze({ open, close });
+  // Desktop icon rail: same links, labels kept for assistive tech, names shown as tooltips.
+  const railToggle = sidebar.querySelector('[data-awn-sidebar-rail]');
+  const railItems = 'nav [data-path], nav .admin-nav__item, nav .awn-teacher-group > summary, .awn-sidebar__footer > a';
+  const isRail = () => document.documentElement.classList.contains('awn-nav-rail') && !mobile.matches;
+  function syncRailTitles() {
+    const rail = isRail();
+    sidebar.querySelectorAll(railItems).forEach((item) => {
+      if (rail && !item.hasAttribute('title')) {
+        const label = item.querySelector('.awn-nav-label, :scope > span:not(.material-symbols-outlined):not(.awn-logout__icon)');
+        item.title = label?.textContent.trim() || '';
+        item.dataset.awnRailTitle = '';
+      }
+      if (!rail && item.hasAttribute('data-awn-rail-title')) { item.removeAttribute('title'); item.removeAttribute('data-awn-rail-title'); }
+    });
+  }
+  function setRail(on, { persist = true } = {}) {
+    document.documentElement.classList.toggle('awn-nav-rail', on);
+    if (railToggle) {
+      railToggle.setAttribute('aria-expanded', String(!on));
+      railToggle.querySelector('.material-symbols-outlined').textContent = on ? 'right_panel_open' : 'right_panel_close';
+      railToggle.querySelector('.awn-sidebar__rail-label').textContent = on ? 'توسيع القائمة' : 'طيّ القائمة';
+      railToggle.title = on ? 'توسيع القائمة' : 'طيّ القائمة';
+    }
+    if (persist) { try { localStorage.setItem('awn-sidebar-rail', on ? '1' : '0'); } catch { /* storage unavailable */ } }
+    syncRailTitles();
+  }
+  // Capture phase: demo pages treat unknown buttons as "unavailable" in a delegated handler.
+  document.addEventListener('click', (event) => {
+    if (!railToggle || !railToggle.contains(event.target)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    setRail(!document.documentElement.classList.contains('awn-nav-rail'));
+  }, true);
+  setRail(document.documentElement.classList.contains('awn-nav-rail'), { persist: false });
+  // Routers replace the nav's children after mount; label the new items too.
+  const navigationRoot = sidebar.querySelector('nav');
+  if (navigationRoot) new MutationObserver(() => { if (isRail()) syncRailTitles(); }).observe(navigationRoot, { childList: true, subtree: true });
+  // In the rail a group has no room to unfold: widen the sidebar and open it.
+  sidebar.addEventListener('click', (event) => {
+    const summary = event.target.closest('.awn-teacher-group > summary');
+    if (!summary || !isRail()) return;
+    event.preventDefault();
+    setRail(false);
+    summary.parentElement.open = true;
+    summary.focus();
+  }, true);
+
+  window.AwnSidebar = Object.freeze({ open, close, setRail });
 
   // Operations commits aria-current only after its navigation guard accepts.
   // Observe that commitment instead of guessing success from the original click.
@@ -119,7 +166,7 @@
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }, true);
-  mobile.addEventListener('change', () => close());
+  mobile.addEventListener('change', () => { close(); syncRailTitles(); });
   window.addEventListener('pagehide', () => close({ restoreFocus: false }));
   close({ restoreFocus: false });
 })();

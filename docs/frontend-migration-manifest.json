@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Year-end close and promotion: admin prepares, principal approves, admin executes",
+  "scope": "Redesigned role sidebar: unified tokens, icon rail, drawer polish",
   "pages": [
     {
       "source": "index.html",
@@ -22,42 +22,42 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "0d643041e60c914f21e414a2abf1d9a1bf6c729b70907c107a306e6a191dec23"
+      "domSha256": "0fb56773d8df374572de2fd4555eca9254257d36f8440e39f5a4a4781804ad3f"
     },
     {
       "source": "principal-dashboard.html",
       "view": "Views/Dashboard/Principal.cshtml",
       "route": "/principal-dashboard.html",
       "sha256": "55b6cf3a7d6d2eef3d0d6ee0bc874582e5c5ff9a2304adac76efccb6f7ce35cd",
-      "domSha256": "64a4ce8e4ab903700215eedd49b388e4b2fa3edfb841a71d9a16ce7797083d85"
+      "domSha256": "f7ab5dc70e6e49617b439eda92696bbdfd1a688d7ec71f1880b48aed5706c794"
     },
     {
       "source": "supervisor-dashboard.html",
       "view": "Views/Dashboard/Supervisor.cshtml",
       "route": "/supervisor-dashboard.html",
       "sha256": "d6d5cbafadd6bb5f20b4971645c9586df7522eb4f1ad0ab40f81c43cebc9a825",
-      "domSha256": "03c0a19bde20494a0c9cd6a5faaa7a6d6ed77e5307b02f3d79783628c519410f"
+      "domSha256": "ecba2c9527b9d22fe4a265cdf689474d9101cd73617a05f3c3bdfbc2dbde0c52"
     },
     {
       "source": "teacher-dashboard.html",
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "053ddfe09ab4987599626d39286493ee4d182917f90384a897b53d094974a844"
+      "domSha256": "16be1f60a2b0727b8cfaca117998ed5dbcb4d6560acb24809523f57debcf446b"
     },
     {
       "source": "student-dashboard.html",
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "ba4ede48be925053461e78c983b9dc5165f5cb00f400d97fdc6cc7507a9c890f"
+      "domSha256": "9eca0f3dd8ed159dc7e365746f57ec33eb91e6ee5dd425b5b8654cb45999bf20"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "dd7204710c4162aa54b9fed066886504b5b9584d917e638e713f1b8ca5bc0d87"
+      "domSha256": "2e4b8d375d7dc7a081c25b13f0f5fecddc9d0af1c319627cea1f1a858bc401e3"
     }
   ],
   "assets": [
@@ -139,7 +139,7 @@
     },
     {
       "path": "assets/css/sidebar.css",
-      "sha256": "4e8aefe203bdfc71c581733ea37894a62d788d2890a17b27ee0c060e76c45a2c"
+      "sha256": "f5dfd49f8fedf50de7d14a8e38469d00de721ec191b74a36e7eb925181be4614"
     },
     {
       "path": "assets/css/student-learning.css",
@@ -179,7 +179,7 @@
     },
     {
       "path": "js/components/app-shell.js",
-      "sha256": "1a8cd08d5a2e7fd7d3781b27a9fba6c00348081403d77ec8a21a8cb0092c0df5"
+      "sha256": "955fe4bd4e397d9d7117c182ed1d2769fc0900210730596c292670ac88d8e761"
     },
     {
       "path": "js/components/brand.js",
@@ -199,7 +199,7 @@
     },
     {
       "path": "js/components/sidebar.js",
-      "sha256": "760a273a4c060160e6e85633e8a439c5fadec2419a339745aae8451c2898907a"
+      "sha256": "3bdb8fd973a4483767e14ac385bf11c96d247b9d9901ff1a6b95d76107d8a204"
     },
     {
       "path": "js/components/teacher-assistant.js",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-23T22:01:52.262Z",
-  "previousManifestSha256": "e5c13eb83e0db81fc0478b2c53dacd47a27b7d03775e66fd18c8b7435cd236ea",
+  "updatedAt": "2026-11-24T17:31:32.169Z",
+  "previousManifestSha256": "c426e4d6709def4af3b5489e1549dc85a3c3e53a65327ff4b86c8b3d3d362a49",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
