@@ -127,7 +127,9 @@ public sealed partial class ExamService
             else
                 await Exec(c, t, "UPDATE assessment.ExamResponse SET Score=@score WHERE SchoolId=@s AND ExamResponseId=@response;", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@response", SqlDbType.UniqueIdentifier, r["responseId"]), ("@score", SqlDbType.Decimal, score));
         }
-        await Exec(c, t, "UPDATE assessment.ExamAttempt SET Status='submitted',SubmittedAtUtc=COALESCE(SubmittedAtUtc,SYSUTCDATETIME()) WHERE SchoolId=@s AND ExamAttemptId=@attempt AND Status='in_progress';", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@attempt", SqlDbType.UniqueIdentifier, attempt));
+        // The start time is the application's clock and this one the database's; a small adjustment between them must
+        // not put a submission before its start (the table refuses that, and the student's answers would be lost).
+        await Exec(c, t, "UPDATE assessment.ExamAttempt SET Status='submitted',SubmittedAtUtc=COALESCE(SubmittedAtUtc,CASE WHEN SYSUTCDATETIME()<StartedAtUtc THEN StartedAtUtc ELSE SYSUTCDATETIME() END) WHERE SchoolId=@s AND ExamAttemptId=@attempt AND Status='in_progress';", ct, ("@s", SqlDbType.UniqueIdentifier, school), ("@attempt", SqlDbType.UniqueIdentifier, attempt));
     }
     private static async Task<Dictionary<string, object?>> AttemptRow(SqlConnection c, SqlTransaction? t, AccountSession a, Guid school, Guid id, DateOnly today, CancellationToken ct)
     {

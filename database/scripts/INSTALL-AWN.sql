@@ -5711,6 +5711,221 @@ IF EXISTS(SELECT 1 FROM attendance.CoverAssignment x WITH(UPDLOCK,HOLDLOCK) JOIN
 END;
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(67,N''067_timetable_trigger_scope.sql'',0xcda662e86d81c46e49c3873be194d3da9b1cf8c125553e9be0882c761ef70d5a,''executed'');';
+ -- BEGIN 068_finance_trigger_scope.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+';
+ EXEC sys.sp_executesql N'
+-- and an installment''s payments were found without an index. A school year of 762 students has about 3,800
+-- installments: the cashier''s 300th payment took ten seconds and each one took longer than the last.
+-- The rules are unchanged; each is now checked for the rows the write touched, which is enough because every
+-- earlier write was already checked.
+CREATE INDEX IX_PaymentAttempt_Installment ON finance.PaymentAttempt(InstallmentId) INCLUDE(SchoolId,Amount,CurrencyCode,Status);
+CREATE INDEX IX_Payment_Attempt ON finance.Payment(PaymentAttemptId) INCLUDE(SchoolId,Amount,CurrencyCode);
+CREATE INDEX IX_PaymentReversal_Payment ON finance.PaymentReversal(PaymentId) INCLUDE(SchoolId,Amount);
+CREATE INDEX IX_ChargeAdjustment_Charge ON finance.ChargeAdjustment(ChargeId) INCLUDE(SchoolId,AdjustmentType,Amount);
+CREATE INDEX IX_Installment_Charge ON finance.Installment(ChargeId) INCLUDE(SchoolId,Amount,Status);
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER finance.TR_Payment_DomainIntegrity ON finance.Payment AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @installments table(InstallmentId uniqueidentifier PRIMARY KEY);
+ INSERT @installments SELECT a.InstallmentId FROM finance.PaymentAttempt a WHERE a.PaymentAttemptId IN(SELECT PaymentAttemptId FROM inserted UNION SELECT PaymentAttemptId FROM deleted) GROUP BY a.InstallmentId;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN finance.Payment x WITH (UPDLOCK,HOLDLOCK) ON x.PaymentId=i.PaymentId JOIN finance.PaymentAttempt a WITH (UPDLOCK,HOLDLOCK) ON a.PaymentAttemptId=x.PaymentAttemptId
+   WHERE x.CurrencyCode<>a.CurrencyCode OR x.Amount<>a.Amount OR a.Status NOT IN (''settled'',''refunded'')) THROW 51509, ''PaymentSettlement: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN finance.Payment x WITH (UPDLOCK,HOLDLOCK) ON x.PaymentId=i.PaymentId
+   CROSS APPLY(SELECT SUM(r.Amount) total FROM finance.PaymentReversal r WITH (UPDLOCK,HOLDLOCK) WHERE r.SchoolId=x.SchoolId AND r.PaymentId=x.PaymentId) r WHERE r.total>x.Amount) THROW 51510, ''ReversalTotal: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @installments c JOIN finance.Installment x WITH (UPDLOCK,HOLDLOCK) ON x.InstallmentId=c.InstallmentId
+   OUTER APPLY(SELECT SUM(p.Amount-COALESCE(r.total,0)) total FROM finance.PaymentAttempt a WITH (UPDLOCK,HOLDLOCK) JOIN finance.Payment p WITH (UPDLOCK,HOLDLOCK) ON p.PaymentAttemptId=a.PaymentAttemptId
+     OUTER APPLY(SELECT SUM(r.Amount) total FROM finance.PaymentReversal r WITH (UPDLOCK,HOLDLOCK) WHERE r.SchoolId=p.SchoolId AND r.PaymentId=p.PaymentId) r WHERE a.SchoolId=x.SchoolId AND a.InstallmentId=x.InstallmentId) p
+   WHERE COALESCE(p.total,0)>x.Amount OR (x.Status=''cancelled'' AND COALESCE(p.total,0)>0)) THROW 51512, ''InstallmentSettlement: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER finance.TR_PaymentAttempt_DomainIntegrity ON finance.PaymentAttempt AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @installments table(InstallmentId uniqueidentifier PRIMARY KEY);
+ INSERT @installments SELECT InstallmentId FROM inserted UNION SELECT InstallmentId FROM deleted;
+ IF EXISTS(SELECT 1 FROM inserted n JOIN finance.PaymentAttempt x WITH (UPDLOCK,HOLDLOCK) ON x.PaymentAttemptId=n.PaymentAttemptId JOIN finance.Installment i WITH (UPDLOCK,HOLDLOCK) ON i.InstallmentId=x.InstallmentId JOIN finance.Charge c WITH (UPDLOCK,HOLDLOCK) ON c.ChargeId=i.ChargeId
+   WHERE x.CurrencyCode<>c.CurrencyCode) THROW 51508, ''AttemptCurrency: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted n JOIN finance.Payment x WITH (UPDLOCK,HOLDLOCK) ON x.PaymentAttemptId=n.PaymentAttemptId JOIN finance.PaymentAttempt a WITH (UPDLOCK,HOLDLOCK) ON a.PaymentAttemptId=x.PaymentAttemptId
+   WHERE x.CurrencyCode<>a.CurrencyCode OR x.Amount<>a.Amount OR a.Status NOT IN (''settled'',''refunded'')) THROW 51509, ''PaymentSettlement: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @installments c JOIN finance.Installment x WITH (UPDLOCK,HOLDLOCK) ON x.InstallmentId=c.InstallmentId
+   OUTER APPLY(SELECT SUM(p.Amount-COALESCE(r.total,0)) total FROM finance.PaymentAttempt a WITH (UPDLOCK,HOLDLOCK) JOIN finance.Payment p WITH (UPDLOCK,HOLDLOCK) ON p.PaymentAttemptId=a.PaymentAttemptId
+     OUTER APPLY(SELECT SUM(r.Amount) total FROM finance.PaymentReversal r WITH (UPDLOCK,HOLDLOCK) WHERE r.SchoolId=p.SchoolId AND r.PaymentId=p.PaymentId) r WHERE a.SchoolId=x.SchoolId AND a.InstallmentId=x.InstallmentId) p
+   WHERE COALESCE(p.total,0)>x.Amount OR (x.Status=''cancelled'' AND COALESCE(p.total,0)>0)) THROW 51512, ''InstallmentSettlement: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER finance.TR_Installment_DomainIntegrity ON finance.Installment AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @charges table(ChargeId uniqueidentifier PRIMARY KEY);
+ INSERT @charges SELECT ChargeId FROM inserted UNION SELECT ChargeId FROM deleted;
+ IF EXISTS(SELECT 1 FROM inserted n JOIN finance.PaymentAttempt x WITH (UPDLOCK,HOLDLOCK) ON x.InstallmentId=n.InstallmentId JOIN finance.Installment i WITH (UPDLOCK,HOLDLOCK) ON i.InstallmentId=x.InstallmentId JOIN finance.Charge c WITH (UPDLOCK,HOLDLOCK) ON c.ChargeId=i.ChargeId
+   WHERE x.CurrencyCode<>c.CurrencyCode) THROW 51508, ''AttemptCurrency: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @charges k JOIN finance.Charge x WITH (UPDLOCK,HOLDLOCK) ON x.ChargeId=k.ChargeId
+   OUTER APPLY(SELECT SUM(CASE WHEN a.AdjustmentType=''debit_correction'' THEN a.Amount ELSE -a.Amount END) total FROM finance.ChargeAdjustment a WITH (UPDLOCK,HOLDLOCK) WHERE a.SchoolId=x.SchoolId AND a.ChargeId=x.ChargeId) a
+   OUTER APPLY(SELECT SUM(i.Amount) total FROM finance.Installment i WITH (UPDLOCK,HOLDLOCK) WHERE i.SchoolId=x.SchoolId AND i.ChargeId=x.ChargeId AND i.Status<>''cancelled'') i
+   WHERE x.Amount+COALESCE(a.total,0)<0 OR COALESCE(i.total,0)>x.Amount+COALESCE(a.total,0)) THROW 51511, ''InstallmentBudget: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted n JOIN finance.Installment x WITH (UPDLOCK,HOLDLOCK) ON x.InstallmentId=n.InstallmentId
+   OUTER APPLY(SELECT SUM(p.Amount-COALESCE(r.total,0)) total FROM finance.PaymentAttempt a WITH (UPDLOCK,HOLDLOCK) JOIN finance.Payment p WITH (UPDLOCK,HOLDLOCK) ON p.PaymentAttemptId=a.PaymentAttemptId
+     OUTER APPLY(SELECT SUM(r.Amount) total FROM finance.PaymentReversal r WITH (UPDLOCK,HOLDLOCK) WHERE r.SchoolId=p.SchoolId AND r.PaymentId=p.PaymentId) r WHERE a.SchoolId=x.SchoolId AND a.InstallmentId=x.InstallmentId) p
+   WHERE COALESCE(p.total,0)>x.Amount OR (x.Status=''cancelled'' AND COALESCE(p.total,0)>0)) THROW 51512, ''InstallmentSettlement: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER finance.TR_Charge_DomainIntegrity ON finance.Charge AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted n JOIN finance.Installment i WITH (UPDLOCK,HOLDLOCK) ON i.ChargeId=n.ChargeId JOIN finance.PaymentAttempt x WITH (UPDLOCK,HOLDLOCK) ON x.InstallmentId=i.InstallmentId JOIN finance.Charge c WITH (UPDLOCK,HOLDLOCK) ON c.ChargeId=i.ChargeId
+   WHERE x.CurrencyCode<>c.CurrencyCode) THROW 51508, ''AttemptCurrency: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted n JOIN finance.Charge x WITH (UPDLOCK,HOLDLOCK) ON x.ChargeId=n.ChargeId
+   OUTER APPLY(SELECT SUM(CASE WHEN a.AdjustmentType=''debit_correction'' THEN a.Amount ELSE -a.Amount END) total FROM finance.ChargeAdjustment a WITH (UPDLOCK,HOLDLOCK) WHERE a.SchoolId=x.SchoolId AND a.ChargeId=x.ChargeId) a
+   OUTER APPLY(SELECT SUM(i.Amount) total FROM finance.Installment i WITH (UPDLOCK,HOLDLOCK) WHERE i.SchoolId=x.SchoolId AND i.ChargeId=x.ChargeId AND i.Status<>''cancelled'') i
+   WHERE x.Amount+COALESCE(a.total,0)<0 OR COALESCE(i.total,0)>x.Amount+COALESCE(a.total,0)) THROW 51511, ''InstallmentBudget: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER finance.TR_ChargeAdjustment_DomainIntegrity ON finance.ChargeAdjustment AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM finance.Charge x WITH (UPDLOCK,HOLDLOCK)
+   OUTER APPLY(SELECT SUM(CASE WHEN a.AdjustmentType=''debit_correction'' THEN a.Amount ELSE -a.Amount END) total FROM finance.ChargeAdjustment a WITH (UPDLOCK,HOLDLOCK) WHERE a.SchoolId=x.SchoolId AND a.ChargeId=x.ChargeId) a
+   OUTER APPLY(SELECT SUM(i.Amount) total FROM finance.Installment i WITH (UPDLOCK,HOLDLOCK) WHERE i.SchoolId=x.SchoolId AND i.ChargeId=x.ChargeId AND i.Status<>''cancelled'') i
+   WHERE x.ChargeId IN(SELECT ChargeId FROM inserted UNION SELECT ChargeId FROM deleted) AND (x.Amount+COALESCE(a.total,0)<0 OR COALESCE(i.total,0)>x.Amount+COALESCE(a.total,0)))
+  THROW 51511, ''InstallmentBudget: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER finance.TR_PaymentReversal_DomainIntegrity ON finance.PaymentReversal AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @payments table(PaymentId uniqueidentifier PRIMARY KEY);
+ INSERT @payments SELECT PaymentId FROM inserted UNION SELECT PaymentId FROM deleted;
+ DECLARE @installments table(InstallmentId uniqueidentifier PRIMARY KEY);
+ INSERT @installments SELECT a.InstallmentId FROM @payments k JOIN finance.Payment p ON p.PaymentId=k.PaymentId JOIN finance.PaymentAttempt a ON a.PaymentAttemptId=p.PaymentAttemptId GROUP BY a.InstallmentId;
+ IF EXISTS(SELECT 1 FROM @payments k JOIN finance.Payment x WITH (UPDLOCK,HOLDLOCK) ON x.PaymentId=k.PaymentId
+   CROSS APPLY(SELECT SUM(r.Amount) total FROM finance.PaymentReversal r WITH (UPDLOCK,HOLDLOCK) WHERE r.SchoolId=x.SchoolId AND r.PaymentId=x.PaymentId) r WHERE r.total>x.Amount) THROW 51510, ''ReversalTotal: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @installments c JOIN finance.Installment x WITH (UPDLOCK,HOLDLOCK) ON x.InstallmentId=c.InstallmentId
+   OUTER APPLY(SELECT SUM(p.Amount-COALESCE(r.total,0)) total FROM finance.PaymentAttempt a WITH (UPDLOCK,HOLDLOCK) JOIN finance.Payment p WITH (UPDLOCK,HOLDLOCK) ON p.PaymentAttemptId=a.PaymentAttemptId
+     OUTER APPLY(SELECT SUM(r.Amount) total FROM finance.PaymentReversal r WITH (UPDLOCK,HOLDLOCK) WHERE r.SchoolId=p.SchoolId AND r.PaymentId=p.PaymentId) r WHERE a.SchoolId=x.SchoolId AND a.InstallmentId=x.InstallmentId) p
+   WHERE COALESCE(p.total,0)>x.Amount OR (x.Status=''cancelled'' AND COALESCE(p.total,0)>0)) THROW 51512, ''InstallmentSettlement: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(68,N''068_finance_trigger_scope.sql'',0xc2a6b91af4fb822c219dc50560670b8a8f76760941c97b8915015f2a446dcb67,''executed'');';
+ -- BEGIN 069_daily_write_trigger_scope.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+';
+ EXEC sys.sp_executesql N'
+-- transaction (migration 008). A school of 32 sections writes about 5,000 marks a day; after three months
+-- (340,000 marks) one register took three seconds, and teachers saving at the same time waited for each other.
+-- The rule is unchanged (a mark belongs to an enrolment of the register''s section, inside the enrolment''s
+-- dates); it is now checked for the marks and registers the write touched.
+CREATE OR ALTER TRIGGER attendance.TR_StudentAttendance_DomainIntegrity ON attendance.StudentAttendance AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i
+   JOIN attendance.StudentAttendance x WITH (UPDLOCK,HOLDLOCK) ON x.AttendanceSessionId=i.AttendanceSessionId AND x.EnrollmentId=i.EnrollmentId
+   JOIN attendance.AttendanceSession s WITH (UPDLOCK,HOLDLOCK) ON s.AttendanceSessionId=x.AttendanceSessionId
+   JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE s.SessionType=''employee_shift'' OR (s.ClassSectionId IS NOT NULL AND s.ClassSectionId<>e.ClassSectionId) OR s.SessionDate<e.StartDate OR s.SessionDate>COALESCE(e.EndDate,CONVERT(date,''99991231'')))
+  THROW 51506, ''AttendanceEnrollment: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER attendance.TR_AttendanceSession_DomainIntegrity ON attendance.AttendanceSession AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i
+   JOIN attendance.StudentAttendance x WITH (UPDLOCK,HOLDLOCK) ON x.AttendanceSessionId=i.AttendanceSessionId
+   JOIN attendance.AttendanceSession s WITH (UPDLOCK,HOLDLOCK) ON s.AttendanceSessionId=x.AttendanceSessionId
+   JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE s.SessionType=''employee_shift'' OR (s.ClassSectionId IS NOT NULL AND s.ClassSectionId<>e.ClassSectionId) OR s.SessionDate<e.StartDate OR s.SessionDate>COALESCE(e.EndDate,CONVERT(date,''99991231'')))
+  THROW 51506, ''AttendanceEnrollment: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+-- mark of the school. The rules are unchanged; they are now checked for the enrolments the write touched.
+CREATE INDEX IX_Submission_Enrollment ON learning.Submission(SchoolId,EnrollmentId) INCLUDE(AssignmentId);
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER people.TR_StudentEnrollment_DomainIntegrity ON people.StudentEnrollment AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ DECLARE @enrollments table(SchoolId uniqueidentifier NOT NULL, EnrollmentId uniqueidentifier NOT NULL, PRIMARY KEY(SchoolId,EnrollmentId));
+ INSERT @enrollments SELECT SchoolId,EnrollmentId FROM inserted;
+ IF EXISTS(SELECT 1 FROM @enrollments k JOIN assessment.GradeItem x WITH (UPDLOCK,HOLDLOCK) ON x.SchoolId=k.SchoolId AND x.EnrollmentId=k.EnrollmentId
+   JOIN assessment.Gradebook b WITH (UPDLOCK,HOLDLOCK) ON b.GradebookId=x.GradebookId JOIN academic.TeachingAssignment a WITH (UPDLOCK,HOLDLOCK) ON a.TeachingAssignmentId=b.TeachingAssignmentId
+   JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE a.ClassSectionId<>e.ClassSectionId OR a.SchoolYearId<>e.SchoolYearId) THROW 51502, ''GradeEnrollment: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @enrollments k JOIN learning.Submission x WITH (UPDLOCK,HOLDLOCK) ON x.SchoolId=k.SchoolId AND x.EnrollmentId=k.EnrollmentId
+   JOIN learning.Assignment w WITH (UPDLOCK,HOLDLOCK) ON w.AssignmentId=x.AssignmentId JOIN academic.TeachingAssignment a WITH (UPDLOCK,HOLDLOCK) ON a.TeachingAssignmentId=w.TeachingAssignmentId
+   JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE a.ClassSectionId<>e.ClassSectionId OR a.SchoolYearId<>e.SchoolYearId) THROW 51504, ''SubmissionEnrollment: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @enrollments k JOIN attendance.StudentAttendance x WITH (UPDLOCK,HOLDLOCK) ON x.SchoolId=k.SchoolId AND x.EnrollmentId=k.EnrollmentId
+   JOIN attendance.AttendanceSession s WITH (UPDLOCK,HOLDLOCK) ON s.AttendanceSessionId=x.AttendanceSessionId JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE s.SessionType=''employee_shift'' OR (s.ClassSectionId IS NOT NULL AND s.ClassSectionId<>e.ClassSectionId) OR s.SessionDate<e.StartDate OR s.SessionDate>COALESCE(e.EndDate,CONVERT(date,''99991231''))) THROW 51506, ''AttendanceEnrollment: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM @enrollments k JOIN people.StudentEnrollment x WITH (UPDLOCK,HOLDLOCK) ON x.EnrollmentId=k.EnrollmentId JOIN core.SchoolYear y WITH (UPDLOCK,HOLDLOCK) ON y.SchoolYearId=x.SchoolYearId
+   WHERE x.StartDate<y.StartDate OR x.StartDate>y.EndDate OR (x.EndDate IS NOT NULL AND x.EndDate>y.EndDate)) THROW 51507, ''EnrollmentDates: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+-- bus rides. Each trigger re-checked every row of its table in the school; now the rows the write touched.
+CREATE OR ALTER TRIGGER assessment.TR_GradeItem_DomainIntegrity ON assessment.GradeItem AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN assessment.GradeItem x WITH (UPDLOCK,HOLDLOCK) ON x.GradeItemId=i.GradeItemId JOIN assessment.GradingComponent c WITH (UPDLOCK,HOLDLOCK) ON c.GradingComponentId=x.GradingComponentId AND c.SchoolId=x.SchoolId
+   WHERE x.Score IS NOT NULL AND (c.MaximumScore IS NULL OR x.Score>c.MaximumScore)) THROW 51500, ''GradeScore: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN assessment.GradeItem x WITH (UPDLOCK,HOLDLOCK) ON x.GradeItemId=i.GradeItemId JOIN assessment.GradingComponent c WITH (UPDLOCK,HOLDLOCK) ON c.GradingComponentId=x.GradingComponentId
+   JOIN assessment.Gradebook b WITH (UPDLOCK,HOLDLOCK) ON b.GradebookId=x.GradebookId WHERE c.GradingPolicyId<>b.GradingPolicyId) THROW 51501, ''GradePolicy: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN assessment.GradeItem x WITH (UPDLOCK,HOLDLOCK) ON x.GradeItemId=i.GradeItemId JOIN assessment.Gradebook b WITH (UPDLOCK,HOLDLOCK) ON b.GradebookId=x.GradebookId
+   JOIN academic.TeachingAssignment a WITH (UPDLOCK,HOLDLOCK) ON a.TeachingAssignmentId=b.TeachingAssignmentId JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE a.ClassSectionId<>e.ClassSectionId OR a.SchoolYearId<>e.SchoolYearId) THROW 51502, ''GradeEnrollment: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER learning.TR_Submission_DomainIntegrity ON learning.Submission AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN learning.Submission x WITH (UPDLOCK,HOLDLOCK) ON x.SubmissionId=i.SubmissionId JOIN learning.Assignment w WITH (UPDLOCK,HOLDLOCK) ON w.AssignmentId=x.AssignmentId
+   JOIN academic.TeachingAssignment a WITH (UPDLOCK,HOLDLOCK) ON a.TeachingAssignmentId=w.TeachingAssignmentId JOIN people.StudentEnrollment e WITH (UPDLOCK,HOLDLOCK) ON e.EnrollmentId=x.EnrollmentId
+   WHERE a.ClassSectionId<>e.ClassSectionId OR a.SchoolYearId<>e.SchoolYearId) THROW 51504, ''SubmissionEnrollment: operation violates the invariant.'',1;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN learning.SubmissionRevision x WITH (UPDLOCK,HOLDLOCK) ON x.SubmissionId=i.SubmissionId JOIN learning.Submission s WITH (UPDLOCK,HOLDLOCK) ON s.SubmissionId=x.SubmissionId
+   JOIN learning.Assignment a WITH (UPDLOCK,HOLDLOCK) ON a.AssignmentId=s.AssignmentId WHERE x.Score>a.MaximumScore) THROW 51505, ''SubmissionScore: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER learning.TR_SubmissionRevision_DomainIntegrity ON learning.SubmissionRevision AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN learning.SubmissionRevision x WITH (UPDLOCK,HOLDLOCK) ON x.SubmissionRevisionId=i.SubmissionRevisionId JOIN learning.Submission s WITH (UPDLOCK,HOLDLOCK) ON s.SubmissionId=x.SubmissionId
+   JOIN learning.Assignment a WITH (UPDLOCK,HOLDLOCK) ON a.AssignmentId=s.AssignmentId WHERE x.Score>a.MaximumScore) THROW 51505, ''SubmissionScore: operation violates the invariant.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER assessment.TR_ExamAttempt_CoverageIntegrity ON assessment.ExamAttempt AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN assessment.ExamAttempt x WITH(UPDLOCK,HOLDLOCK) ON x.ExamAttemptId=i.ExamAttemptId JOIN assessment.Exam e WITH(UPDLOCK,HOLDLOCK) ON e.ExamId=x.ExamId
+   JOIN academic.TeachingAssignment a WITH(UPDLOCK,HOLDLOCK) ON a.TeachingAssignmentId=e.TeachingAssignmentId JOIN people.StudentEnrollment n WITH(UPDLOCK,HOLDLOCK) ON n.EnrollmentId=x.EnrollmentId
+   WHERE n.ClassSectionId<>a.ClassSectionId OR n.SchoolYearId<>a.SchoolYearId OR x.AttemptNo>e.MaximumAttempts OR x.StartedAtUtc<e.OpensAtUtc OR x.StartedAtUtc>=e.ClosesAtUtc)
+  THROW 52002,''ExamEnrollment invariant violated.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'
+CREATE OR ALTER TRIGGER transport.TR_StudentRide_CoverageIntegrity ON transport.StudentRide AFTER INSERT,UPDATE,DELETE AS
+BEGIN
+ SET NOCOUNT ON;
+ IF EXISTS(SELECT 1 FROM inserted i JOIN transport.StudentRide x WITH(UPDLOCK,HOLDLOCK) ON x.StudentRideId=i.StudentRideId JOIN transport.RouteRun r WITH(UPDLOCK,HOLDLOCK) ON r.RouteRunId=x.RouteRunId
+   JOIN transport.TransportEnrollment e WITH(UPDLOCK,HOLDLOCK) ON e.TransportEnrollmentId=x.TransportEnrollmentId
+   WHERE r.RouteId<>e.RouteId OR r.RunDate<e.ValidFrom OR (e.ValidTo IS NOT NULL AND r.RunDate>e.ValidTo)) THROW 52102,''RideRoute invariant violated.'',1;
+END;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(69,N''069_daily_write_trigger_scope.sql'',0x37bad5ba1202221352668b901170afa25cc42405885dfd8f65023430e198e40b,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

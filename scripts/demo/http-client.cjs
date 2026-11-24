@@ -20,7 +20,8 @@ function client(base, label = "anonymous") {
         response = await fetch(base + route, { method, headers, body: payload, redirect: "manual", signal: timeout ? AbortSignal.timeout(timeout) : undefined });
       } catch (error) {
         if (error.name === "TimeoutError") return { status: 408, text: "timed out after " + timeout + " ms" };
-        throw error;
+        // A connection the server already closed: one more try on a new one.
+        response = await fetch(base + route, { method, headers, body: payload, redirect: "manual" });
       }
       for (const cookie of response.headers.getSetCookie()) {
         const first = cookie.split(";")[0], at = first.indexOf("=");

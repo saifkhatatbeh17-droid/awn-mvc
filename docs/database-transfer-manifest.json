@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-11-24T09:29:32.690Z",
-  "scope": "Re-baselined 2026-11-24 after migration 067 (timetable triggers check only the written lessons; duplicate trigger removed) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
+  "verifiedAt": "2026-11-24T12:56:14.719Z",
+  "scope": "Re-baselined 2026-11-24 after migrations 068 (fee triggers check the written rows, with indexes) and 069 (attendance, enrolment, grade, homework, quiz and ride triggers check the written rows) were applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
   "database": "Awn",
   "counts": {
     "tables": 141,
     "columns": 1179,
     "foreignKeys": 326,
-    "migrations": 67
+    "migrations": 69
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "bc1176159559d9112e806f498fbcb28779ba10a0386fb74569c598e51d67986c"
+      "sha256": "dc6e0f73d4bf89601b70281e30001248c523193df9668710a3f0e5acaa117359"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -473,13 +473,21 @@
       "sha256": "cda662e86d81c46e49c3873be194d3da9b1cf8c125553e9be0882c761ef70d5a"
     },
     {
+      "path": "database/migrations/068_finance_trigger_scope.sql",
+      "sha256": "c2a6b91af4fb822c219dc50560670b8a8f76760941c97b8915015f2a446dcb67"
+    },
+    {
+      "path": "database/migrations/069_daily_write_trigger_scope.sql",
+      "sha256": "37bad5ba1202221352668b901170afa25cc42405885dfd8f65023430e198e40b"
+    },
+    {
       "path": "scripts/database/legacy-migration-hashes.ps1",
       "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",
-  "updatedAt": "2026-11-24T09:29:32.690Z",
-  "previousManifestSha256": "2909cb6e12a81f7a3c8728eea317eb4f5b2fd9b1cbb5547ee7e65e850fd4f3d3",
+  "updatedAt": "2026-11-24T12:56:14.719Z",
+  "previousManifestSha256": "3e32c9a56d7b34ec5c15f5c50a2a70b42d748142d40ed074597133583625728e",
   "diagramRepository": "https://github.com/saifkhatatbeh17-droid/diagram",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch.",
   "liveColumnsCompared": 1179

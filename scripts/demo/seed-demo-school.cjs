@@ -378,4 +378,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.stack || e); process.exit(1); });
-module.exports = { seed, hashPassword };
+module.exports = { seed, hashPassword, sqlFile };
