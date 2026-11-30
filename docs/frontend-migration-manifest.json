@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Principal and Teacher opt into Awn UI v2 usability layer",
+  "scope": "Parent, Student, Supervisor and Operations opt into Awn UI v2",
   "pages": [
     {
       "source": "index.html",
@@ -36,7 +36,7 @@
       "view": "Views/Dashboard/Supervisor.cshtml",
       "route": "/supervisor-dashboard.html",
       "sha256": "d6d5cbafadd6bb5f20b4971645c9586df7522eb4f1ad0ab40f81c43cebc9a825",
-      "domSha256": "0b0e4b7ada22f17fbe16bc0557b202c25d39b220acdd9b953a0d175848fd9fbb"
+      "domSha256": "08bf2f3b5b7cc5208453441f2d706708d8f13d2a1eece59f0d5ed1a4b11dd25e"
     },
     {
       "source": "teacher-dashboard.html",
@@ -50,14 +50,14 @@
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "00a80ecc87eec411ce3acfdf731c4ba6e8b7b144f37a55b1cb3d6fefeeabc06a"
+      "domSha256": "dacf692d582de0c5053c686812c1014a8df6f93c4855f17996d67a2818397cac"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "e16db9d197a2fd4fd34dd4f2e8161f770239f8c8580effc60b8aacf80fa9627c"
+      "domSha256": "bfcb2af9dc3e7d0c65e94b1423cf0e4ad579c260c08f0b9d0023befbf1630ca4"
     }
   ],
   "assets": [
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-30T12:26:10.936Z",
-  "previousManifestSha256": "a780f7453086f2362a72b0d653060082ade7cf6335c53ec519201bd3e5a8993e",
+  "updatedAt": "2026-11-30T12:29:58.096Z",
+  "previousManifestSha256": "e4efec038559825d22fa3c92d738f158bef8922c1eff8265340ac87b30afdd21",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
