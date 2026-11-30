@@ -15,7 +15,7 @@
     
     <link rel="stylesheet" href="assets/css/variables.css">
     <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=users-paging-20261130">
-    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "8" : "setup-admissions-20261130")"></script>
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "9" : "dept-home-20261130")"></script>
   
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
     <link rel="stylesheet" href="assets/css/sidebar.css?v=nav-rail-1">
@@ -23,14 +23,14 @@
     <link rel="stylesheet" href="assets/css/components.css?v=1">
     <link rel="stylesheet" href="assets/css/app-shell.css?v=1">
     <script src="js/config/app-config.js"></script>
-    <script src="js/config/roles.js?v=setup-admissions-20261130" asp-append-version="true"></script>
+    <script src="js/config/roles.js?v=dept-home-20261130" asp-append-version="true"></script>
     <script src="js/utils/shared.js"></script>
     <script src="js/services/http-client.js"></script>
     @if (Runtime.DemoMode) { <script src="js/services/demo-store.js"></script> }
     <script src="js/services/session.js?v=departments-20261124"></script>
     <script src="js/components/ui.js"></script>
     <script src="js/components/brand.js"></script>
-    <script src="js/components/app-shell.js?v=departments-20261124"></script>
+    <script src="js/components/app-shell.js?v=dept-home-20261130"></script>
     @if (Runtime.DemoMode) {
     <link rel="stylesheet" href="assets/css/assignments.css">
     <link rel="stylesheet" href="assets/css/gradebook.css">
@@ -53,7 +53,7 @@
             <div>
               <p class="admin-eyebrow">منصة عون التعليمية · الإدارة المركزية</p>
               <h1 data-page-title>نظرة عامة (IT)</h1>
-              <p data-page-description>إدارة حسابات المنظومة والأقسام الإدارية للمدرسة.</p>
+              <p data-page-description>إدارة حسابات المنظومة وصلاحيات الأقسام.</p>
             </div>
             <span class="admin-date" data-current-date></span>
           </div>

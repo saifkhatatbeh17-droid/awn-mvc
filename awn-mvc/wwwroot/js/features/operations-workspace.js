@@ -28,6 +28,10 @@ const departmentDefinitions = [
     icon: "how_to_reg",
     subtitle: "استقبال طلبات القبول وأولياء الأمور، وملفات الطلاب وروابط الأسرة، وتهيئة السنة الدراسية والصفوف والشعب وتسكين الطلاب وسياسات العلامات ونهاية السنة.",
     ids: ["admissions", "students", "guardians", "family", "academic", "timetable-setup", "enrollments", "grading-policies", "year-end"],
+    sections: [
+      { title: "القبول والتسجيل", ids: ["admissions", "students", "guardians", "family"] },
+      { title: "تهيئة المدرسة", ids: ["academic", "timetable-setup", "enrollments", "grading-policies", "year-end"] },
+    ],
   },
   {
     key: "finance",
@@ -87,10 +91,58 @@ const serviceDetails = {
 const serviceIcon = (id) => serviceDetails[id]?.[0] || "dashboard";
 const deptForModule = (id) => departmentDefinitions.find((d) => d.ids.includes(id)) || null;
 
+// The department home: today's numbers, what waits for action, then the department's tools.
+const numberText = (value) => Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+function statHtml(m) {
+  const attention = m.todo && m.count > 0;
+  const value = m.amount != null ? `${numberText(m.amount)} <small>د.أ</small>` : numberText(m.count);
+  const note = m.amount != null ? `<span class="dept-stat__note">${numberText(m.count)} سند</span>` : "";
+  return `<button type="button" class="dept-stat${attention ? " is-attention" : ""}" data-ops-open="${esc(m.view)}">
+      <span class="dept-stat__value">${value}</span>
+      <span class="dept-stat__label">${esc(m.label)}</span>${note}
+    </button>`;
+}
+function todoHtml(metrics) {
+  const waiting = metrics.filter((m) => m.todo && m.count > 0);
+  const body = waiting.length
+    ? `<ul class="dept-todo__list">${waiting
+        .map(
+          (m) => `<li>
+            <span class="dept-todo__count">${numberText(m.count)}</span>
+            <span class="dept-todo__label">${esc(m.label)}</span>
+            <button type="button" class="awn-btn awn-btn--secondary dept-todo__open" data-ops-open="${esc(m.view)}" aria-label="افتح: ${esc(m.label)}">افتح</button>
+          </li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="dept-todo__empty"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>لا يوجد ما ينتظر إجراءك الآن.</p>`;
+  return `<h3 class="dept-section-title">يحتاج إجراءك</h3>${body}`;
+}
+async function loadToday() {
+  const hosts = [...document.querySelectorAll("[data-dept-today]")];
+  if (!hosts.length || !data?.schoolId) return;
+  let metrics = [];
+  try {
+    metrics = (await AwnHttp.data("/api/workspace/summary?schoolId=" + encodeURIComponent(data.schoolId)))?.metrics;
+  } catch {
+    metrics = null;
+  }
+  for (const host of hosts) {
+    const mine = Array.isArray(metrics) ? metrics.filter((m) => m.department === host.dataset.deptToday) : [];
+    // Numbers are a help, not a gate: without them the department's tools still work.
+    if (!mine.length) {
+      host.hidden = true;
+      continue;
+    }
+    host.querySelector("[data-dept-stats]").innerHTML = mine.map(statHtml).join("");
+    host.querySelector("[data-dept-todo]").innerHTML = todoHtml(mine);
+  }
+}
+
 let data;
 let groupedDepartments = [];
 let activeDeptFilter = new URLSearchParams(location.search).get("dept") || "all";
 let activeModuleId = "overview";
+let singleDept = null;
 
 function panel(key) {
   document.querySelectorAll("#admin-main>[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== key));
@@ -115,7 +167,7 @@ function renderSubnav() {
   subnav.className = `ops-subnav ops-subnav--${dept.key}`;
   subnav.innerHTML = `
     <div class="ops-subnav__meta">
-      <span class="ops-subnav__badge">${esc(dept.number)}</span>
+      ${singleDept ? "" : `<span class="ops-subnav__badge">${esc(dept.number)}</span>`}
       <strong>${esc(dept.title)}:</strong>
     </div>
     <div class="ops-subnav__pills" role="list">
@@ -132,8 +184,8 @@ function renderSubnav() {
     ${
       activeModuleId !== "overview"
         ? `<button type="button" class="ops-subnav__back" data-ops-back-overview="${esc(dept.key)}">
-            <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
-            <span>بطاقات القسم</span>
+            <span class="material-symbols-outlined" aria-hidden="true">home</span>
+            <span>الرئيسية</span>
           </button>`
         : ""
     }
@@ -175,7 +227,7 @@ async function show(id) {
   if (id === "overview") {
     panel("overview");
     const activeDept = groupedDepartments.find((d) => d.key === activeDeptFilter);
-    $("[data-ops-title]").textContent = activeDept ? activeDept.title : "أقسام إدارة المدرسة";
+    $("[data-ops-title]").textContent = singleDept ? singleDept.title : activeDept ? activeDept.title : "أقسام إدارة المدرسة";
     syncDeptTabs();
     renderSubnav();
     return;
@@ -319,12 +371,14 @@ async function boot() {
       navLink("/admin-dashboard.html", "dashboard", "نظرة عامة (IT)") +
       navLink("/admin-dashboard.html?view=users", "manage_accounts", "إدارة حسابات المنظومة");
 
+    // One department (and no IT): the page is that department's home, without the all-departments layer.
+    singleDept = groupedDepartments.length === 1 && !showIt ? groupedDepartments[0] : null;
     $("[data-ops-navigation]").innerHTML =
-      navButton({ id: "overview", label: "جميع أقسام المدرسة" }) +
+      navButton({ id: "overview", label: singleDept ? "الرئيسية" : "جميع أقسام المدرسة" }) +
       navGroup("قسم تقنية المعلومات (IT)", itLinksHtml, "it") +
       groupedDepartments.map((d) => navGroup(d.title, d.modules.map(navButton).join(""), d.key)).join("");
 
-    const filterTabsHtml = `<nav class="ops-dept-tabs" aria-label="التنقل بين الأقسام الإدارية">
+    const filterTabsHtml = singleDept ? `<div data-ops-subnav hidden></div>` : `<nav class="ops-dept-tabs" aria-label="التنقل بين الأقسام الإدارية">
       <button type="button" class="ops-dept-tab is-active" data-ops-dept-filter="all" aria-pressed="true">
         <span class="material-symbols-outlined" aria-hidden="true">apps</span>
         <span>جميع الأقسام</span>
@@ -367,40 +421,36 @@ async function boot() {
       </header>
     </section>`;
 
-    const cards = (modules, deptKey) =>
-      modules
-        .map(
-          (m) =>
-            `<article class="sql-card ops-service-card ops-service-card--${esc(deptKey)}">
-              <div class="ops-service-card__top">
-                <span class="ops-service-icon material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span>
-                <span class="ops-service-tag">خدمة مفعّلة</span>
-              </div>
-              <h3>${esc(m.label)}</h3>
-              <p>${esc(serviceDetails[m.id]?.[1] || "خدمة ضمن صلاحيات القسم")}</p>
-              <button type="button" class="awn-btn awn-btn--secondary ops-service-open-btn" data-ops-open="${esc(m.id)}" aria-label="فتح ${esc(m.label)}">
-                <span>فتح الخدمة</span>
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              </button>
-            </article>`,
-        )
+    // A tool is one button: icon, name and one line on what it is for.
+    const toolHtml = (m) =>
+      `<button type="button" class="dept-tool" data-ops-open="${esc(m.id)}">
+        <span class="dept-tool__icon material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span>
+        <span class="dept-tool__text"><strong>${esc(m.label)}</strong><small>${esc(serviceDetails[m.id]?.[1] || "")}</small></span>
+        <span class="dept-tool__go material-symbols-outlined" aria-hidden="true">arrow_back</span>
+      </button>`;
+    const toolsHtml = (d) =>
+      (d.sections || [{ title: null, ids: d.ids }])
+        .map((section) => {
+          const modules = section.ids.map((id) => d.modules.find((m) => m.id === id)).filter(Boolean);
+          return modules.length
+            ? `<div class="dept-tools__group">${section.title ? `<h4 class="dept-tools__title">${esc(section.title)}</h4>` : ""}<div class="dept-tools__grid">${modules.map(toolHtml).join("")}</div></div>`
+            : "";
+        })
         .join("");
-
+    const skeleton = `<span class="dept-skeleton" aria-hidden="true"></span>`.repeat(3);
     const overviewGroupsHtml = groupedDepartments
       .map(
         (d) =>
-          `<section class="ops-service-group ops-service-group--${esc(d.key)}" data-ops-overview-group="${esc(d.key)}">
-            <header class="ops-group-header">
-              <div class="ops-group-header__main">
-                <span class="ops-group-icon material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
-                <div>
-                  <span class="ops-group-badge">${esc(d.number)} · ${esc(d.modules.length)} خدمات</span>
-                  <h2>${esc(d.title)}</h2>
-                  <p>${esc(d.subtitle)}</p>
-                </div>
-              </div>
-            </header>
-            <div class="sql-grid ops-cards-grid">${cards(d.modules, d.key)}</div>
+          `<section class="dept-home dept-home--${esc(d.key)}" data-ops-overview-group="${esc(d.key)}" aria-label="${esc(d.title)}">
+            ${singleDept ? "" : `<header class="dept-home__head">
+              <span class="dept-home__icon material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
+              <div><h2>${esc(d.title)}</h2><p>${esc(d.subtitle)}</p></div>
+            </header>`}
+            <div class="dept-today" data-dept-today="${esc(d.key)}">
+              <div><h3 class="dept-section-title">اليوم</h3><div class="dept-stats" data-dept-stats>${skeleton}</div></div>
+              <div class="dept-todo" data-dept-todo aria-live="polite"></div>
+            </div>
+            <div class="dept-tools"><h3 class="dept-section-title">أدوات القسم</h3>${toolsHtml(d)}</div>
           </section>`,
       )
       .join("");
@@ -408,6 +458,18 @@ async function boot() {
     $("[data-ops-overview]").innerHTML =
       `${contextBar ? "" : filterTabsHtml}${itOverviewHtml}${overviewGroupsHtml}${!data.schools.length ? '<p class="awn-empty">لا توجد مدارس نشطة متاحة لهذا الحساب.</p>' : ""}`;
     $("[data-ops-status]").textContent = "";
+
+    // The heading speaks for the department and its school, not for a generic admin portal.
+    const schoolName = data.schools.find((school) => school.id === data.schoolId)?.name || "";
+    const todayText = new Intl.DateTimeFormat("ar-JO-u-nu-latn", { weekday: "long", day: "numeric", month: "long", ...(zone ? { timeZone: zone } : {}) }).format(new Date());
+    if (singleDept) {
+      $("[data-ops-title]").textContent = singleDept.title;
+      $("[data-ops-description]").textContent = [schoolName, todayText].filter(Boolean).join(" · ");
+      document.querySelector(".ops-top-bar__badges")?.setAttribute("hidden", "");
+    }
+    // One school: its name is in the heading; a picker with a single choice is noise.
+    if (data.schools.length <= 1) document.querySelector(".ops-school-picker")?.setAttribute("hidden", "");
+    loadToday();
 
     if (activeDeptFilter && activeDeptFilter !== "all") {
       applyDeptFilter(activeDeptFilter);

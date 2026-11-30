@@ -502,6 +502,16 @@ function applyDepartments() {
     const shown = department ? AwnRoles.inDepartment(department) : AwnRoles.worksOutsideIt();
     link.style.display = shown ? "" : "none";
   }
+  // An IT-only admin reads about IT, not about departments it cannot open.
+  const held = AwnSession.current()?.departments;
+  if (Array.isArray(held) && held.length && held.every((department) => department === "it")) {
+    const tag = document.querySelector(".admin-banner__tag");
+    if (tag) tag.textContent = "قسم تقنية المعلومات (IT)";
+    const intro = document.querySelector(".admin-banner__content > p");
+    if (intro) intro.textContent = "من هنا تدير حسابات المنظومة وأقسام كل موظف، وتراجع سجل التدقيق. أعمال الأقسام الأخرى لا تظهر في لوحتك.";
+    const departments = document.querySelector(".admin-departments-section");
+    if (departments) departments.hidden = true;
+  }
 }
 function setView(view) {
   if (view.startsWith("dept-") && !AwnRoles.inDepartment(view.slice("dept-".length))) view = "overview";
@@ -522,7 +532,7 @@ function setView(view) {
     "school-links": ["روابط الأسرة وإسناد المعلمين", "صلاحيات متابعة الأبناء وإسنادات التدريس الفعلية."],
     enrollments: ["تسجيل الطلاب بالشعب", "تسجيل الطلاب ونقلهم وإغلاق التسجيل مع حفظ التاريخ."],
     people: ["ملفات الأشخاص", "ملفات الطلاب والمعلمين والموظفين وأولياء الأمور المرتبطة بالمدرسة."],
-    overview: ["نظرة عامة (IT)", "إدارة حسابات المنظومة والأقسام الإدارية للمدرسة."],
+    overview: ["نظرة عامة (IT)", "إدارة حسابات المنظومة وصلاحيات الأقسام."],
     users: ["قسم تقنية المعلومات (IT) — إدارة الحسابات", "إنشاء وتعديل وتفعيل حسابات المنظومة للأدوار الستة."],
     "dept-admissions": ["قسم القبول والتسجيل", "قبول الطلبة الجدد وملفات الطلاب وأولياء أمورهم، وتهيئة السنة الدراسية والشعب وتسكين الطلاب وسياسات العلامات."],
     "dept-finance": ["قسم المالية والرواتب", "مدخولات المدرسة المالية وأقساط الطلاب والرسوم ومسيرات رواتب الموظفين."],

@@ -33,6 +33,12 @@
     const held = user?.role === 'admin' && Array.isArray(user.departments) ? user.departments : null;
     return !held || held.some((department) => department !== 'it');
   }
+  // The title an account goes by: an admin in one department is that department, not "مسؤول النظام".
+  const departmentTitles = Object.freeze({ it: 'قسم تقنية المعلومات (IT)', admissions: 'قسم القبول والتسجيل', finance: 'قسم المالية والرواتب', hr: 'قسم الموارد البشرية (HR)', services: 'قسم الخدمات المدرسية', platform: 'إدارة المنصة والتراخيص' });
+  function roleLabelFor(user, role = user?.role) {
+    const held = role === 'admin' && Array.isArray(user?.departments) ? user.departments : [];
+    return held.length === 1 && departmentTitles[held[0]] ? departmentTitles[held[0]] : roles[role]?.label || '';
+  }
   // The page an account opens after sign-in: an admin without IT goes to the school departments page.
   function dashboardFor(user) {
     if (!user || !roles[user.role]) return 'index.html';
@@ -53,5 +59,5 @@
     return kept;
   }
   function requirePermission(permission) { if (!can(permission)) throw new Error('FORBIDDEN'); }
-  window.AwnRoles = Object.freeze({ definitions: roles, operations, pageRole, can, requirePermission, inDepartment, worksOutsideIt, dashboardFor, navigationFor, dashboards: Object.freeze(Object.fromEntries(Object.entries(roles).map(([key, role]) => [key, role.page]))) });
+  window.AwnRoles = Object.freeze({ definitions: roles, operations, pageRole, can, requirePermission, inDepartment, worksOutsideIt, dashboardFor, navigationFor, roleLabelFor, departmentTitles, dashboards: Object.freeze(Object.fromEntries(Object.entries(roles).map(([key, role]) => [key, role.page]))) });
 })();

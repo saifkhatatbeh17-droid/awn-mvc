@@ -101,6 +101,86 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
         catch (SqlException e) { logger.LogError(e, "Workspace lookup failed"); return StatusCode(503, new { success = false, message = "تعذر تحميل مساحة العمل." }); }
     }
 
+    // The numbers a department works from today. Each one is shown only to an admin in its department
+    // (migration 070) who also holds its read permission; "todo" marks the ones that wait for someone's action.
+    private static readonly (string Department, string Id, string Label, string Permission, string View, bool Todo, string Sql)[] Metrics = [
+        ("admissions", "applications.waiting", "طلبات قبول بانتظار القرار", "admissions.read", "admissions", true,
+            "SELECT COUNT(*),NULL FROM admissions.Application WHERE SchoolId=@s AND Status IN('submitted','under_review')"),
+        ("admissions", "applications.accepted", "مقبولون بانتظار التسجيل في شعبة", "admissions.read", "admissions", true,
+            "SELECT COUNT(*),NULL FROM admissions.Application WHERE SchoolId=@s AND Status='accepted'"),
+        ("admissions", "visitors.inside", "زوار داخل المدرسة الآن", "visitors.read", "admissions", false,
+            "SELECT COUNT(*),NULL FROM operations.VisitorLog WHERE SchoolId=@s AND DepartedAtUtc IS NULL AND ArrivedAtUtc>=@dayStart AND ArrivedAtUtc<@dayEnd"),
+        ("admissions", "students.enrolled", "طلاب مسجلون في الشعب", "enrollments.read", "enrollments", false,
+            "SELECT COUNT(*),NULL FROM people.StudentEnrollment WHERE SchoolId=@s AND Status='active' AND StartDate<=@today AND (EndDate IS NULL OR EndDate>=@today)"),
+        ("admissions", "sections.active", "شعب فعّالة هذا العام", "academic.read", "academic", false,
+            "SELECT COUNT(*),NULL FROM academic.ClassSection c JOIN core.SchoolYear y ON y.SchoolYearId=c.SchoolYearId WHERE c.SchoolId=@s AND c.Status='active' AND y.StartDate<=@today AND y.EndDate>=@today"),
+        ("finance", "installments.overdue", "أقساط متأخرة عن موعدها", "finance.read", "finance", true,
+            "SELECT COUNT(*),NULL FROM finance.Installment WHERE SchoolId=@s AND Status IN('due','partially_paid') AND DueDate<@today"),
+        ("finance", "approvals.pending", "طلبات مالية بانتظار الاعتماد", "finance.read", "finance", true,
+            "SELECT COUNT(*),NULL FROM finance.ApprovalRequest WHERE SchoolId=@s AND Status='pending'"),
+        ("finance", "payroll.submitted", "مسيرات رواتب بانتظار الاعتماد", "payroll.read", "payroll", true,
+            "SELECT COUNT(*),NULL FROM hr.PayrollRun WHERE SchoolId=@s AND Status='submitted'"),
+        ("finance", "payments.today", "مقبوضات اليوم", "finance.read", "finance", false,
+            "SELECT COUNT(*),SUM(Amount) FROM finance.Payment WHERE SchoolId=@s AND Status IN('settled','partially_refunded') AND SettledAtUtc>=@dayStart AND SettledAtUtc<@dayEnd"),
+        ("hr", "leaves.waiting", "طلبات إجازة بانتظار القرار", "leave.decide", "leaves", true,
+            "SELECT COUNT(*),NULL FROM attendance.LeaveRequest WHERE SchoolId=@s AND Status='submitted' AND ReviewRoleCode='admin'"),
+        ("hr", "contracts.ending", "عقود تنتهي خلال 30 يوماً", "contracts.read", "contracts", true,
+            "SELECT COUNT(*),NULL FROM hr.EmploymentContract WHERE SchoolId=@s AND Status='active' AND EndDate BETWEEN @today AND DATEADD(day,30,@today)"),
+        ("hr", "employees.active", "موظفون على رأس عملهم", "profiles.employees.read", "employees", false,
+            "SELECT COUNT(*),NULL FROM people.EmployeeProfile WHERE SchoolId=@s AND EmploymentStatus='active'"),
+        ("services", "runs.today", "رحلات النقل اليوم", "transport.read", "transport", false,
+            "SELECT COUNT(*),NULL FROM transport.RouteRun WHERE SchoolId=@s AND RunDate=@today AND Status<>'cancelled'"),
+        ("services", "clinic.today", "زيارات العيادة اليوم", "clinic.read", "clinic", false,
+            "SELECT COUNT(*),NULL FROM health.ClinicEncounter WHERE SchoolId=@s AND OccurredAtUtc>=@dayStart AND OccurredAtUtc<@dayEnd")
+    ];
+
+    [HttpGet("summary")]
+    public async Task<IActionResult> Summary([FromQuery] Guid? schoolId, CancellationToken cancellation)
+    {
+        if (HttpContext.Items[typeof(AccountSession)] is not AccountSession a)
+            return Unauthorized();
+        try
+        {
+            var school = School(a, schoolId);
+            await using var c = accounts.Connect();
+            await c.OpenAsync(cancellation);
+            var scope = await Scope(c, null, a, school, "workspace.read", cancellation);
+            var departments = await SqlPermissionGate.DepartmentsAsync(c, null, a, cancellation);
+            bool InDepartment(string department) => a.SqlRole != "admin" || departments.Contains("all") || departments.Contains(department);
+            var allowed = await SqlPermissionGate.AllowedAsync(c, null, a, Metrics.Select(m => m.Permission).Distinct().ToArray(), cancellation);
+            // The school's day, in UTC, for the counts that happen "today".
+            string zone;
+            await using (var z = Command(c, null, "SELECT TimeZoneId FROM core.School WHERE SchoolId=@s;", ("@s", SqlDbType.UniqueIdentifier, school)))
+                zone = (string)(await z.ExecuteScalarAsync(cancellation))!;
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(zone);
+            var dayStart = TimeZoneInfo.ConvertTimeToUtc(scope.Today.ToDateTime(TimeOnly.MinValue), tz);
+            var dayEnd = TimeZoneInfo.ConvertTimeToUtc(scope.Today.AddDays(1).ToDateTime(TimeOnly.MinValue), tz);
+            var metrics = new List<object>();
+            foreach (var m in Metrics)
+            {
+                if (!InDepartment(m.Department) || !allowed.Contains(m.Permission))
+                    continue;
+                await using var cmd = Command(c, null, m.Sql + ";", ("@s", SqlDbType.UniqueIdentifier, school), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)),
+                    ("@dayStart", SqlDbType.DateTime2, dayStart), ("@dayEnd", SqlDbType.DateTime2, dayEnd));
+                await using var r = await cmd.ExecuteReaderAsync(cancellation);
+                await r.ReadAsync(cancellation);
+                metrics.Add(new
+                {
+                    department = m.Department,
+                    id = m.Id,
+                    label = m.Label,
+                    view = m.View,
+                    todo = m.Todo,
+                    count = r.GetInt32(0),
+                    amount = r.IsDBNull(1) ? (decimal?)null : r.GetDecimal(1)
+                });
+            }
+            return Ok(new { success = true, data = new { schoolId = school, today = scope.Today, metrics } });
+        }
+        catch (OperationProblem e) { return StatusCode(e.Status, new { success = false, message = e.Message }); }
+        catch (SqlException e) { logger.LogError(e, "Workspace summary failed"); return StatusCode(503, new { success = false, message = "تعذر تحميل ملخص اليوم." }); }
+    }
+
     [HttpGet("attendance")]
     public async Task<IActionResult> OwnAttendance([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellation)
     {
