@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Admin departments (migrations 070-071): department checkboxes and school scope on admin accounts, per-department sign-in page and sidebar",
+  "scope": "Principal and Teacher opt into Awn UI v2 usability layer",
   "pages": [
     {
       "source": "index.html",
@@ -22,14 +22,14 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "476f75d40703a055e0ce7a67b246db3b813729b9b07b4cd480995c408521081d"
+      "domSha256": "ba62ea839f6446c7c9d44bce714d7c3d2fc6a55aab46e9619a7a6e58564917ac"
     },
     {
       "source": "principal-dashboard.html",
       "view": "Views/Dashboard/Principal.cshtml",
       "route": "/principal-dashboard.html",
       "sha256": "55b6cf3a7d6d2eef3d0d6ee0bc874582e5c5ff9a2304adac76efccb6f7ce35cd",
-      "domSha256": "059e76734b0ba62de6f7b34361c1ad21e1b068d3c197d32a27cca8ad7e68c5f7"
+      "domSha256": "366861810bb65fcbb6880f7fab4faf9320d59e0012b29d0f35633272e0c09621"
     },
     {
       "source": "supervisor-dashboard.html",
@@ -43,7 +43,7 @@
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "836b60775cf24047353a126a748a1084db5ac00abc50e8ab53a7bf95f4411f9d"
+      "domSha256": "c16d4c7d27f1542e76586f14e8f633ff6b2f1aa81943c56dca5cb50954efd302"
     },
     {
       "source": "student-dashboard.html",
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-25T07:09:18.551Z",
-  "previousManifestSha256": "42fc5deea2da4198cf97762852cd722c793030ee23f0f5239b4265a88981618e",
+  "updatedAt": "2026-11-30T12:26:10.936Z",
+  "previousManifestSha256": "a780f7453086f2362a72b0d653060082ade7cf6335c53ec519201bd3e5a8993e",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

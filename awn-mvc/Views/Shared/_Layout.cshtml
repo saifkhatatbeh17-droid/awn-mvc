@@ -20,6 +20,7 @@
 {
 @* Loaded last so the shared design system wins over feature stylesheets. *@
 <link rel="stylesheet" href="/assets/css/dashboard-design.css" asp-append-version="true">
+@if ((ViewData["BodyClass"] as string ?? "").Contains("ui-v2")) { <link rel="stylesheet" href="/assets/css/awn-ui.css" asp-append-version="true"> }
 }
 </body>
 </html>

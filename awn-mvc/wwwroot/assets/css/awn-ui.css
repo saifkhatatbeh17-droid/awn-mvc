@@ -1,0 +1,132 @@
+/*
+  Awn UI v2 — one set of usability rules and components for every dashboard.
+  Keeps the Awn maroon identity: colours come from variables.css, never redefined here.
+  Opt-in per page: add the class "ui-v2" to <body>. Nothing changes on pages without it.
+  Load AFTER the page's own stylesheets and after dashboard-design.css.
+
+  Layers:
+    1. Usability — readable minimum sizes, touch targets, focus, motion.
+    2. Admin     — raises the smallest text and tap areas of the Admin page.
+    3. Parts     — .ui-* components every dashboard uses the same way.
+*/
+
+/* ---------- 1. Usability ---------- */
+body.ui-v2 {
+  --radius-card: 0.875rem;
+  --radius-control: 0.625rem;
+  background: var(--color-background);
+  color: var(--color-text);
+  line-height: var(--line-height-base);
+  text-rendering: optimizeLegibility;
+}
+/* One visible focus ring everywhere, for keyboard users. */
+.ui-v2 :focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+/* Touch targets: at least 44px for anything clickable. */
+.ui-v2 button, .ui-v2 [role="button"], .ui-v2 select, .ui-v2 input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+.ui-v2 input[type="checkbox"], .ui-v2 input[type="radio"] { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-v2 *, .ui-v2 *::before, .ui-v2 *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ---------- 2. Admin ---------- */
+/* Nothing smaller than 12px; secondary text uses the muted colour that passes 4.5:1. */
+body.ui-v2 .admin-brand small, body.ui-v2 .admin-sidebar__identity small, body.ui-v2 .admin-sidebar__footer,
+body.ui-v2 .admin-eyebrow, body.ui-v2 .admin-date, body.ui-v2 .admin-banner__tag, body.ui-v2 .admin-stat__label,
+body.ui-v2 .admin-stat small, body.ui-v2 .admin-dept-badge, body.ui-v2 .admin-service-row__copy small { font-size: max(.75rem, 12px); }
+body.ui-v2 .admin-service-row__copy strong, body.ui-v2 .admin-dept-card__desc, body.ui-v2 .admin-nav__item { font-size: .875rem; }
+body.ui-v2 .admin-stat strong { font-size: 1.75rem; }
+body.ui-v2 .admin-service-row { min-height: 52px; }
+body.ui-v2 .admin-nav__item { min-height: 44px; }
+body.ui-v2 .admin-page-heading h1 { font-size: clamp(1.5rem, 2.5vw, 2rem); }
+body.ui-v2 .admin-page-heading p { font-size: .9375rem; }
+body.ui-v2 .admin-section-header p { font-size: .9375rem; }
+body.ui-v2 .admin-icon-button { width: 44px; height: 44px; }
+/* Hover motion must not be the only cue; keep it subtle. */
+body.ui-v2 .admin-stat:hover, body.ui-v2 .admin-dept-card:hover { transform: none; }
+
+/* ---------- 2b. Shared floor: no text under 12px on any ui-v2 dashboard ---------- */
+.ui-v2 :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], dt,
+  .awn-nav-badge, .awn-attendance-summary__note, .teacher-attendance .ta-name > small,
+  .awn-help-header p, .awn-help-panel button, .awn-help-mode, .awn-help-context > span, .awn-help-context small,
+  .awn-help-actions span, .awn-help-stage, .awn-help-result-title span, .awn-help-hint, #awn-help-status) { font-size: max(.75rem, 12px); }
+
+/* ---------- 3. Parts ---------- */
+.ui-v2 :focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* Page header: eyebrow, title, description on one side; actions on the other. */
+.ui-page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); margin-block-end: var(--space-6); }
+.ui-page-head__eyebrow { margin: 0 0 var(--space-1); color: var(--color-brand); font-size: var(--font-size-2xs); font-weight: 700; }
+.ui-page-head h1 { margin: 0; font-size: var(--font-size-2xl); line-height: var(--line-height-tight); }
+.ui-page-head p { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.ui-page-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Card */
+.ui-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card, .875rem); box-shadow: var(--shadow-sm); }
+.ui-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-block-end: 1px solid var(--color-border); }
+.ui-card__head h2, .ui-card__head h3 { margin: 0; font-size: var(--font-size-lg); }
+.ui-card__head p { margin: 2px 0 0; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.ui-card__body { padding: var(--space-5); }
+
+/* Stat tile */
+.ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--space-4); }
+.ui-stat { display: grid; gap: 2px; padding: var(--space-4) var(--space-5); }
+.ui-stat__label { color: var(--color-text-muted); font-size: var(--font-size-xs); font-weight: 600; }
+.ui-stat__value { font-size: var(--font-size-2xl); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ui-stat__hint { color: var(--color-text-subtle); font-size: var(--font-size-2xs); }
+
+/* Buttons: one primary per view; everything else secondary or quiet. */
+.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0 var(--space-5); border: 1px solid transparent; border-radius: var(--radius-control, .625rem); font: inherit; font-size: var(--font-size-sm); font-weight: 700; text-decoration: none; cursor: pointer; transition: background var(--duration-fast) var(--easing-standard), border-color var(--duration-fast) var(--easing-standard); }
+.ui-btn--primary { background: var(--color-brand); color: var(--color-on-brand, #fff); }
+.ui-btn--primary:hover { background: var(--color-brand-hover); }
+.ui-btn--secondary { background: var(--color-surface); color: var(--color-brand); border-color: var(--color-brand-border); }
+.ui-btn--secondary:hover { background: var(--color-brand-subtle); }
+.ui-btn--quiet { background: transparent; color: var(--color-text-muted); }
+.ui-btn--quiet:hover { background: var(--color-surface-muted); color: var(--color-text); }
+.ui-btn--danger { background: var(--color-danger); color: #fff; }
+.ui-btn--danger:hover { background: var(--color-danger-hover); }
+.ui-btn--sm { min-height: var(--control-height-sm); padding: 0 var(--space-3); font-size: var(--font-size-xs); }
+.ui-btn[disabled], .ui-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+
+/* Badge: colour always carries the same meaning. */
+.ui-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--font-size-2xs); font-weight: 700; background: var(--color-surface-muted); color: var(--color-text-secondary); }
+.ui-badge--success { background: var(--color-success-soft); color: var(--color-success); }
+.ui-badge--danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.ui-badge--warning { background: var(--color-warning-soft); color: var(--color-warning); }
+.ui-badge--info { background: var(--color-info-soft); color: var(--color-info); }
+.ui-badge--brand { background: var(--color-brand-soft); color: var(--color-brand-strong); }
+
+/* Forms */
+.ui-field { display: grid; gap: var(--space-1); }
+.ui-field label { font-size: var(--font-size-xs); font-weight: 700; color: var(--color-text-secondary); }
+.ui-field__hint { color: var(--color-text-muted); font-size: var(--font-size-2xs); }
+.ui-field__error { color: var(--color-danger); font-size: var(--font-size-2xs); font-weight: 600; }
+.ui-input, .ui-select, .ui-textarea { width: 100%; min-height: var(--control-height); padding: 0 var(--space-3); border: 1px solid var(--color-control-border); border-radius: var(--radius-control, .625rem); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--font-size-sm); }
+.ui-textarea { padding-block: var(--space-3); min-height: 6rem; }
+.ui-input[aria-invalid="true"], .ui-select[aria-invalid="true"], .ui-textarea[aria-invalid="true"] { border-color: var(--color-danger); }
+.ui-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-start; margin-block-start: var(--space-5); }
+
+/* Table: scrolls inside its card on small screens, never the page. */
+.ui-table-wrap { overflow-x: auto; }
+.ui-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.ui-table th { padding: var(--space-3) var(--space-4); text-align: start; background: var(--color-surface-muted); color: var(--color-text-muted); font-size: var(--font-size-xs); font-weight: 700; white-space: nowrap; }
+.ui-table td { padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--color-border); vertical-align: middle; }
+.ui-table tbody tr:hover { background: var(--color-brand-subtle); }
+
+/* Empty / loading / error states share one shape. */
+.ui-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-10) var(--space-5); text-align: center; color: var(--color-text-muted); }
+.ui-state__title { margin: 0; color: var(--color-text); font-size: var(--font-size-md); font-weight: 700; }
+.ui-state__text { margin: 0; max-width: 28rem; font-size: var(--font-size-sm); }
+.ui-state--error .ui-state__title { color: var(--color-danger); }
+
+/* Notice: inline feedback that stays on screen until dismissed. */
+.ui-notice { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-inline-start-width: 4px; border-radius: var(--radius-control, .625rem); background: var(--color-surface); font-size: var(--font-size-sm); }
+.ui-notice--success { border-color: var(--color-success); background: var(--color-success-soft); }
+.ui-notice--danger { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.ui-notice--warning { border-color: var(--color-warning); background: var(--color-warning-soft); }
+.ui-notice--info { border-color: var(--color-info); background: var(--color-info-soft); }
+
+@media (max-width: 640px) {
+  .ui-page-head h1 { font-size: var(--font-size-xl); }
+  .ui-page-head__actions { width: 100%; }
+  .ui-page-head__actions .ui-btn { flex: 1; }
+}
