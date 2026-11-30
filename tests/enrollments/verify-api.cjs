@@ -84,7 +84,7 @@ async function expect(response,status,label){const text=await response.text();as
  const principal=client();await principal.login('principal');await expect(await principal.request(endpoint()),403,'Principal admin interface not granted');await principal.logout();
  const teacher=client();await teacher.login('teacher');await expect(await teacher.request(endpoint()+'/options/students'),403,'Teacher cannot enumerate enrollment options');await teacher.logout();
  const qaName='awn.enrollment.qa.'+crypto.randomUUID().replaceAll('-','');
- await expect(await admin.send('/api/admin/users',{name:'Enrollment scope QA',username:qaName,role:'admin',scope:'school:'+school}),201,'Scoped admin fixture');
+ await expect(await admin.send('/api/admin/users',{name:'Enrollment scope QA',username:qaName,role:'admin',scope:'school:'+school,departments:['setup']}),201,'Scoped admin fixture');
  const scoped=client();await scoped.login(qaName);await expect(await scoped.request(endpoint()),200,'Scoped read');await expect(await scoped.request(endpoint(other)),404,'Cross-school read');
  await expect(await scoped.send(endpoint(other),baseInput),404,'Cross-school write');
  fixture('DenyManage',['-Username',qaName]);await expect(await scoped.send(endpoint(),baseInput),403,'Explicit write deny');assert.equal((await scoped.data(endpoint())).canManage,false);cases++;

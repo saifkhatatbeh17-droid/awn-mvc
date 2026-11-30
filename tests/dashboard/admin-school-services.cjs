@@ -15,7 +15,7 @@ async function run() {
   const requests = [];
   const selected = [];
   w.AwnSession = { ready: Promise.resolve(), current: () => ({role:'admin'}), requireRole: role => role === 'admin' };
-  w.AwnRoles = { definitions: {admin:{label:'مسؤول النظام'}} };
+  w.AwnRoles = { definitions: {admin:{label:'مسؤول النظام'}}, inDepartment: () => true };
   w.AwnHttp = {data: async url => {
     requests.push(url);
     return {

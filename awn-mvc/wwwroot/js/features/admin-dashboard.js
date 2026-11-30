@@ -1,12 +1,12 @@
 import "./term-plan.js";
-import "./session-contexts.js?v=operations-20261101";
+import "./session-contexts.js?v=departments-20261124";
 import "./school-workflows.js?v=operations-20261101";
 import "./timetable.js?v=timetable-20261101";
 import "./schedule-view.js?v=timetable-20261101";
 import "./school-links.js?v=links-20261101";
 import "./enrollments.js?v=enrollments-20261101";
 import "./people-management.js?v=people-20261101";
-import "../services/admin-service.js?v=six-roles-20261107";
+import "../services/admin-service.js?v=departments-20261124";
 import "./school-administration.js?v=academic-20261101";
 import "./openemis-exchange.js";
 
@@ -178,8 +178,11 @@ function clearError() {
   errors.textContent = "";
   errors.hidden = true;
 }
-function roleName(role) {
-  return roleLabels[role] || "غير معروف";
+// Short names of the admin departments (migration 070) for the accounts table.
+const departmentLabels = { all: "كل الأقسام", it: "IT", setup: "التهيئة", admissions: "القبول", finance: "المالية", hr: "HR", services: "الخدمات", platform: "المنصة" };
+function roleName(role, departments) {
+  const label = roleLabels[role] || "غير معروف";
+  return role === "admin" && departments?.length ? label + " · " + departments.map((d) => departmentLabels[d] || d).join("، ") : label;
 }
 function isMissingOrganization(value) {
   const organization = String(value || "").trim();
@@ -320,7 +323,7 @@ function renderUsers() {
         '</span></td><td dir="ltr">' +
         escapeHtml(user.username) +
         "</td><td>" +
-        escapeHtml(roleName(user.role)) +
+        escapeHtml(roleName(user.role, user.departments)) +
         "</td><td>" +
         escapeHtml(user.organization || "غير محدد") +
         '</td><td><span class="admin-badge ' +
@@ -461,8 +464,23 @@ async function loadMoreAudit(button) {
     button.disabled = false;
   }
 }
+// Department cards and links only for the departments this admin works in (migration 070).
+// The server refuses the other departments' data; this keeps the page from offering them.
+function applyDepartments() {
+  for (const card of document.querySelectorAll(".admin-dept-card")) {
+    const department = [...card.classList].find((name) => name.startsWith("admin-dept-card--"))?.slice("admin-dept-card--".length);
+    if (department) card.style.display = AwnRoles.inDepartment(department) ? "" : "none";
+  }
+  for (const link of document.querySelectorAll('a[href*="admin-operations.html"]')) {
+    const department = new URL(link.href, location.href).searchParams.get("dept");
+    const shown = department ? AwnRoles.inDepartment(department) : AwnRoles.worksOutsideIt();
+    link.style.display = shown ? "" : "none";
+  }
+}
 function setView(view) {
+  if (view.startsWith("dept-") && !AwnRoles.inDepartment(view.slice("dept-".length))) view = "overview";
   if (view === "school-services") {
+    if (!AwnRoles.worksOutsideIt()) return;
     if (window.AwnUnsavedDrafts && !window.AwnUnsavedDrafts.confirmLeave(document)) return;
     location.assign("/admin-operations.html");
     return;
@@ -614,6 +632,32 @@ async function openUserDialog(user) {
         status.textContent = "إدارة الحسابات متاحة حاليًا لمدير المنظومة فقط.";
         return;
       }
+      if (user?.departments?.includes("all") && !accountOptions.canGrantAll) {
+        showError("حساب المدير العام يُدار من مدير عام فقط.");
+        return;
+      }
+      // An admin account works only in the departments ticked here; "all" stands alone.
+      const departmentBox = form.querySelector("[data-departments]");
+      const departmentOptions = form.querySelector("[data-department-options]");
+      departmentOptions.innerHTML = (accountOptions.departments || [])
+        .map(
+          (entry) =>
+            '<label><input type="checkbox" name="departments" value="' + escapeHtml(entry.value) + '"' +
+            (user?.departments?.includes(entry.value) ? " checked" : "") + "> " + escapeHtml(entry.label) + "</label>",
+        )
+        .join("");
+      // IT, the platform and "all" work across the system; the other departments belong to one school,
+      // so one account never mixes the two kinds and the scope follows the departments ticked.
+      const systemDepartments = ["all", "it", "platform"];
+      const isSystem = (department) => systemDepartments.includes(department);
+      departmentOptions.onchange = (event) => {
+        if (event.target.name !== "departments") return;
+        if (event.target.checked)
+          for (const box of departmentOptions.querySelectorAll('[name="departments"]'))
+            if (box !== event.target && (event.target.value === "all" || box.value === "all" || isSystem(box.value) !== isSystem(event.target.value)))
+              box.checked = false;
+        syncRoleScope();
+      };
       const scope = form.elements.namedItem("scope");
       scope.innerHTML = accountOptions.scopes
         .map(
@@ -627,11 +671,15 @@ async function openUserDialog(user) {
       };
       const syncRoleScope = () => {
         const role = form.elements.namedItem("role").value;
-        const prefix =
-          role === "admin" ? "global" : role ? "school:" : null;
-        for (const option of scope.options)
-          option.disabled =
-            !prefix || !(prefix === "global" ? option.value === "global" : option.value.startsWith(prefix));
+        departmentBox.hidden = role !== "admin";
+        const ticked = [...departmentOptions.querySelectorAll('[name="departments"]:checked')].map((box) => box.value);
+        const allowed = (value) =>
+          role === "admin"
+            ? ticked.some(isSystem) ? value === "global"
+              : ticked.length ? value.startsWith("school:")
+              : value === "global" || value.startsWith("school:")
+            : role ? value.startsWith("school:") : false;
+        for (const option of scope.options) option.disabled = !allowed(option.value);
         if (!scope.selectedOptions.length || scope.selectedOptions[0].disabled)
           scope.value = [...scope.options].find((o) => !o.disabled)?.value || "";
         syncOrganization();
@@ -800,9 +848,18 @@ form.addEventListener("submit", async (event) => {
   if (userDialogBusy || !form.reportValidity()) return;
   const formError = document.querySelector("[data-form-error]");
   formError.hidden = true;
-  const values = Object.fromEntries(new FormData(form).entries());
+  const formData = new FormData(form);
+  const values = Object.fromEntries(formData.entries());
+  if (connectedMode && values.role === "admin") {
+    values.departments = formData.getAll("departments");
+    if (!values.departments.length) {
+      formError.textContent = "اختر قسمًا واحدًا على الأقل لحساب الآدمن.";
+      formError.hidden = false;
+      return;
+    }
+  } else delete values.departments;
   const save = document.querySelector("[data-save-user]");
-  const controls = [...form.querySelectorAll("input, select, textarea, button")].map(control => [control, control.disabled]);
+  const controls = [...form.querySelectorAll("input, select, textarea, button, fieldset")].map(control => [control, control.disabled]);
   userDialogBusy = true;
   dialog.setAttribute("aria-busy", "true");
   controls.forEach(([control]) => { control.disabled = true; });
@@ -853,6 +910,7 @@ document.addEventListener("keydown", (event) => {
     closeSidebar();
 });
 initializeConfiguration();
+applyDepartments();
 await refreshUsers();
 
 if (connectedMode) {

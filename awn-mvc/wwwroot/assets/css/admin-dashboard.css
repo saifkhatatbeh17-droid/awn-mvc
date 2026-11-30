@@ -155,6 +155,12 @@
 .admin-dialog__notice{margin:0;padding:.7rem .85rem;border-radius:.6rem;background:#f8f4e9;color:#594d32;font-size:.74rem}
 .admin-field{display:grid;gap:.35rem;font-size:.78rem;font-weight:800}
 .admin-field small{color:var(--admin-muted);font-weight:500}
+.admin-departments{display:block;margin:0;padding:0;border:0;min-width:0}
+.admin-departments small{display:block;margin-top:.4rem}
+.admin-departments legend{padding:0;margin-bottom:.35rem}
+.admin-departments__options{display:flex;flex-wrap:wrap;gap:.45rem .9rem;font-weight:600}
+.admin-departments__options label{display:inline-flex;align-items:center;gap:.35rem;cursor:pointer}
+.admin-departments .admin-departments__options input{width:1rem;height:1rem;min-height:0;margin:0;padding:0;border:0;accent-color:var(--admin-brand)}
 .admin-field input,.admin-field select{width:100%;font-size:.82rem}
 .admin-dialog__actions{display:flex;justify-content:flex-start;gap:.6rem;margin-block-start:.35rem}
 .admin-backdrop{display:none}

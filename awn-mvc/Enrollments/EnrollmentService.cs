@@ -40,9 +40,9 @@ public sealed class EnrollmentService(SqlAccountStore accounts)
         catch (FormatException) { }
         throw new EnrollmentProblem(409, "حدّث التسجيل قبل الحفظ.");
     }
-    private static async Task<Guid> Scope(SqlConnection c, SqlTransaction? t, AccountSession actor, Guid school, bool write, CancellationToken ct, bool reference = false)
+    private static async Task<Guid> Scope(SqlConnection c, SqlTransaction? t, AccountSession actor, Guid school, bool write, CancellationToken ct, bool reference = false, string? permission = null)
     {
-        if (!await SqlPermissionGate.AllowsAsync(c, t, actor, write ? "enrollments.manage" : reference ? "academic.read" : "enrollments.read", ct))
+        if (!await SqlPermissionGate.AllowsAsync(c, t, actor, permission ?? (write ? "enrollments.manage" : reference ? "academic.read" : "enrollments.read"), ct))
             throw new EnrollmentProblem(403, "لا تملك صلاحية إدارة التسجيلات.");
         await using var cmd = Command(c, t, """
             SELECT s.OrganizationId FROM core.School s JOIN core.Organization o ON o.OrganizationId=s.OrganizationId
@@ -239,9 +239,11 @@ public sealed class EnrollmentService(SqlAccountStore accounts)
     /// (permission, licence, year and class checks, class and room capacity, no overlapping enrolment).
     /// Used when an accepted admission becomes a student.
     /// </summary>
-    internal static async Task<Guid> EnrollInTransaction(SqlConnection c, SqlTransaction t, AccountSession actor, Guid school, Guid student, Guid year, Guid section, DateOnly start, string note, CancellationToken ct)
+    // permission: what the calling workflow requires. Admissions enrols an accepted applicant under admissions.manage
+    // (migration 070); placement changes after that stay with enrollments.manage.
+    internal static async Task<Guid> EnrollInTransaction(SqlConnection c, SqlTransaction t, AccountSession actor, Guid school, Guid student, Guid year, Guid section, DateOnly start, string note, CancellationToken ct, string permission = "enrollments.manage")
     {
-        var org = await Scope(c, t, actor, school, true, ct);
+        var org = await Scope(c, t, actor, school, true, ct, permission: permission);
         await ValidateReferences(c, t, school, student, year, section, start, null, true, ct);
         var target = Guid.NewGuid();
         await CapacityAndOverlap(c, t, school, student, year, section, target, start, null, true, ct);

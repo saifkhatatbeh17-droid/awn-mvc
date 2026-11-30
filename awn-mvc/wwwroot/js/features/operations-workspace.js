@@ -6,7 +6,7 @@ import "./people-management.js";
 import "./enrollments.js";
 import "./school-links.js";
 import "./school-workflows.js";
-import "./session-contexts.js";
+import "./session-contexts.js?v=departments-20261124";
 import "./finance-workspace.js";
 
 await AwnSession.ready;
@@ -319,7 +319,10 @@ async function boot() {
         ? `<div class="ops-nav-group" role="group" aria-label="${esc(name)}" data-ops-group="${esc(key)}"><h2>${esc(name)}</h2>${contentHtml}</div>`
         : "";
 
-    const itLinksHtml =
+    // IT links only for an admin who works in IT (migration 070); the server sends the others back here.
+    const showIt = AwnRoles.inDepartment("it");
+    document.querySelector(".ops-it-shortcut")?.toggleAttribute("hidden", !showIt);
+    const itLinksHtml = !showIt ? "" :
       navLink("/admin-dashboard.html", "dashboard", "نظرة عامة (IT)") +
       navLink("/admin-dashboard.html?view=users", "manage_accounts", "إدارة حسابات المنظومة");
 
@@ -333,16 +336,16 @@ async function boot() {
         <span class="material-symbols-outlined" aria-hidden="true">apps</span>
         <span>جميع الأقسام</span>
       </button>
-      <a class="ops-dept-tab ops-dept-tab--it" href="/admin-dashboard.html?view=users">
+      ${showIt ? `<a class="ops-dept-tab ops-dept-tab--it" href="/admin-dashboard.html?view=users">
         <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
         <span>1. تقنية المعلومات (IT)</span>
-      </a>
+      </a>` : ""}
       ${groupedDepartments
         .map(
           (d, idx) =>
             `<button type="button" class="ops-dept-tab ops-dept-tab--${esc(d.key)}" data-ops-dept-filter="${esc(d.key)}" aria-pressed="false">
               <span class="material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
-              <span>${idx + 2}. ${esc(d.title)}</span>
+              <span>${idx + (showIt ? 2 : 1)}. ${esc(d.title)}</span>
             </button>`,
         )
         .join("")}
@@ -354,7 +357,7 @@ async function boot() {
       contextBar.innerHTML = filterTabsHtml;
     }
 
-    const itOverviewHtml = `<section class="ops-service-group ops-service-group--it" data-ops-overview-group="it">
+    const itOverviewHtml = !showIt ? "" : `<section class="ops-service-group ops-service-group--it" data-ops-overview-group="it">
       <header class="ops-group-header">
         <div class="ops-group-header__main">
           <span class="ops-group-icon material-symbols-outlined" aria-hidden="true">manage_accounts</span>

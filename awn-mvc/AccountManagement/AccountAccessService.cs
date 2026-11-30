@@ -143,6 +143,8 @@ public sealed class AccountAccessService(SqlAccountStore accounts, MemoryTicketS
         await c.OpenAsync(cancellation);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
         var scope = await Scope(c, t, a, schoolId, "users.manage", cancellation);
+        if (!await AdminAccountManagement.MayManageAsync(c, t, a, user, cancellation))
+            throw new OperationProblem(403, "حساب المدير العام يُدار من مدير عام فقط.");
         Guid? person;
         await using (var cmd = Command(c, t, "SELECT PersonId FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE UserId=@u AND RowVersion=@revision;", ("@u", SqlDbType.UniqueIdentifier, user), ("@revision", SqlDbType.Timestamp, revision)))
         await using (var r = await cmd.ExecuteReaderAsync(cancellation))

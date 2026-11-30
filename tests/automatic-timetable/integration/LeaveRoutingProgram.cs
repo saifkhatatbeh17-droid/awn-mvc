@@ -141,6 +141,7 @@ await using (var q = new SqlCommand("""
     DECLARE @grant uniqueidentifier=NEWID();
     INSERT security.UserRole(UserRoleId,UserId,RoleId,ValidFrom)
     SELECT @grant,@u,RoleId,DATEADD(day,-1,SYSUTCDATETIME()) FROM security.Role WHERE Code='admin';
+    INSERT security.UserRoleDepartment(UserRoleId,DepartmentCode) VALUES(@grant,'all');
     SELECT @grant;
     """, c))
 {
@@ -165,7 +166,7 @@ try
 }
 finally
 {
-    await using var q = new SqlCommand("DELETE security.UserRole WHERE UserRoleId=@grant", c);
+    await using var q = new SqlCommand("DELETE security.UserRoleDepartment WHERE UserRoleId=@grant;DELETE security.UserRole WHERE UserRoleId=@grant", c);
     q.Parameters.AddWithValue("@grant", selfGrant);
     await q.ExecuteNonQueryAsync();
 }

@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-11-24T12:56:14.719Z",
-  "scope": "Re-baselined 2026-11-24 after migrations 068 (fee triggers check the written rows, with indexes) and 069 (attendance, enrolment, grade, homework, quiz and ride triggers check the written rows) were applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
+  "verifiedAt": "2026-11-25T07:11:36.934Z",
+  "scope": "Re-baselined 2026-11-25 after migrations 070 (admin departments: an admin grant works only in its departments; 'all' for the full admin) and 071 (admissions reads enrolment options) were applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
   "database": "Awn",
   "counts": {
-    "tables": 141,
-    "columns": 1179,
-    "foreignKeys": 326,
-    "migrations": 69
+    "tables": 144,
+    "columns": 1188,
+    "foreignKeys": 331,
+    "migrations": 71
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -18,7 +18,7 @@
     },
     {
       "path": "database/catalog/erd-metadata.json",
-      "sha256": "c91491d0ecf044546c1ca9ef089022da3735608edeb4ec6c9e5dc8ae12f7b46f"
+      "sha256": "19cfb9072150f630ef6ae15809df2aeee27bceb01a3b018830926a7d5ec8aa29"
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "dc6e0f73d4bf89601b70281e30001248c523193df9668710a3f0e5acaa117359"
+      "sha256": "bbd7dfed25d4ed2dfc9430ab45ac53db0c8f2d7850d47d5a3f255f2a5c245b08"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -483,6 +483,18 @@
     {
       "path": "scripts/database/legacy-migration-hashes.ps1",
       "sha256": "c3dfa580b0855ad114efce1db950be108906f84fa08d7db39c18cb8188a569a2"
+    },
+    {
+      "path": "database/migrations/070_admin_departments.sql",
+      "sha256": "6108d0ab26f7cb950adba97f69136e5838380317af014453200dfb106229b47d"
+    },
+    {
+      "path": "database/migrations/071_admissions_student_picker.sql",
+      "sha256": "1d6bf7abfbd20873e9be082e0b0811a76777506118ccbc0abe9e2373ad1a96ce"
+    },
+    {
+      "path": "database/tests/TEST-ADMIN-DEPARTMENTS.sql",
+      "sha256": "df0464a1c41ebc04bf99c3c9b7c1c384f5b931a2a35cf50849536da0ee098213"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",

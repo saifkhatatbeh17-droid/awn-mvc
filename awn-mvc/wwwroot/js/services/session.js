@@ -4,7 +4,7 @@
   const roles = window.AwnRoles;
   function sanitize(raw) {
     if (!raw || !raw.username || !roles.definitions[raw.role] || raw.isActive === false) return null;
-    return { username:String(raw.username), name:String(raw.name || ''), role:raw.role, ...(raw.id !== undefined ? { id:raw.id } : {}), ...(raw.organization ? { organization:String(raw.organization) } : {}), ...(raw.school ? { school:String(raw.school) } : {}), ...(raw.schoolId ? { schoolId:String(raw.schoolId) } : {}), ...(raw.organizationId ? { organizationId:String(raw.organizationId) } : {}), ...(raw.timeZone ? { timeZone:String(raw.timeZone) } : {}), ...(raw.mustChangePassword === true ? { mustChangePassword:true } : {}) };
+    return { username:String(raw.username), name:String(raw.name || ''), role:raw.role, ...(raw.id !== undefined ? { id:raw.id } : {}), ...(raw.organization ? { organization:String(raw.organization) } : {}), ...(raw.school ? { school:String(raw.school) } : {}), ...(raw.schoolId ? { schoolId:String(raw.schoolId) } : {}), ...(raw.organizationId ? { organizationId:String(raw.organizationId) } : {}), ...(raw.timeZone ? { timeZone:String(raw.timeZone) } : {}), ...(raw.mustChangePassword === true ? { mustChangePassword:true } : {}), ...(Array.isArray(raw.departments) ? { departments:raw.departments.filter((d) => typeof d === 'string') } : {}) };
   }
   function current() { return sanitize(AwnUtils.storage.read(KEY)); }
   function set(raw) { const user=sanitize(raw); if (!user) throw new Error('AUTH_RESPONSE_INVALID'); AwnUtils.storage.write(KEY,user); window.dispatchEvent(new CustomEvent('awn:session',{ detail:user })); return user; }
@@ -12,7 +12,7 @@
   function requireRole(expected = roles.pageRole()) {
     const user=current();
     if (user && (!expected || (expected === "operations" ? roles.operations.includes(user.role) : user.role === expected))) return true;
-    location.replace(user ? roles.dashboards[user.role] : 'index.html');
+    location.replace(roles.dashboardFor(user));
     return false;
   }
   async function refresh() {

@@ -44,7 +44,7 @@
           });
           AwnSession.commitLeave();
           AwnSession.set(result.user);
-          location.assign(AwnRoles.dashboards[result.user.role]);
+          location.assign(AwnRoles.dashboardFor(AwnSession.current()));
         } catch (error) {
           message.textContent = error.message;
           select.value = data.currentGrantId;

@@ -163,9 +163,10 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
         foreach (var candidate in candidates)
         {
             var session = candidate.Session;
+            // An admin is system-wide, or works in one school's departments (migration 070): never organization-only.
             if (session.SqlRole is "admin")
             {
-                if (session.OrganizationId is not null || session.SchoolId is not null)
+                if ((session.OrganizationId is null) != (session.SchoolId is null))
                     continue;
             }
             else if (session.SchoolId is null || session.OrganizationId is null)
@@ -192,7 +193,23 @@ public sealed class SqlAccountStore(IConfiguration configuration, IPasswordHashe
                 }
                 catch (SqlException e) when (e.Number == 52410) { continue; }
             }
-            return session with { TimeZone = candidate.Zone };
+            var departments = new List<string>();
+            if (session.SqlRole is "admin")
+            {
+                await using var assigned = new SqlCommand("SELECT DepartmentCode FROM security.UserRoleDepartment WHERE UserRoleId=@grant ORDER BY DepartmentCode;", connection, transaction);
+                assigned.Parameters.Add("@grant", SqlDbType.UniqueIdentifier).Value = session.GrantId;
+                await using var reader = await assigned.ExecuteReaderAsync(cancellation);
+                while (await reader.ReadAsync(cancellation))
+                    departments.Add(reader.GetString(0));
+            }
+            // An admin grant needs departments that fit its scope (migration 070): a system-wide grant holds only
+            // IT, the platform or 'all', a school grant only school departments. Anything else, such as an older
+            // school admin grant that the migration gave 'all', does not sign in.
+            if (session.SqlRole is "admin" && (departments.Count == 0
+                || departments.Any(d => AccountRules.SystemDepartments.Contains(d)) != (session.SchoolId is null)
+                || departments.Any(d => AccountRules.SystemDepartments.Contains(d)) != departments.All(d => AccountRules.SystemDepartments.Contains(d))))
+                continue;
+            return session with { TimeZone = candidate.Zone, Departments = departments };
         }
         return null;
     }

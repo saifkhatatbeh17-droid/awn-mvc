@@ -139,6 +139,7 @@ function normalizeUser(input) {
     role: String(input.role || ""),
     organization: String(input.organization || "").trim(),
     ...(config().apiBaseUrl ? { scope:String(input.scope||"global"),revision:input.revision||null,grantId:input.grantId||null } : {}),
+    ...(config().apiBaseUrl && Array.isArray(input.departments) ? { departments: input.departments.map(String) } : {}),
   };
   if (
     user.name.length < 2 ||

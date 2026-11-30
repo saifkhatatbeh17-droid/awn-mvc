@@ -358,12 +358,14 @@ async function main() {
   if (!password || password.length < 12) throw new Error("Set AWN_DEMO_PASSWORD (12 characters or more).");
   const sql = (q) => sqlFile("Awn", q);
   if (sql(`SELECT COUNT(*) FROM core.School WHERE Code='${SCHOOL_CODE}';`) !== "0") throw new Error("The demo school already exists in Awn.");
-  // The demo's admin: the system-wide admin role, as every Awn admin is.
+  // The demo's admin: the system-wide admin role with every department ('all', migration 070).
   if (sql("SELECT COUNT(*) FROM security.UserAccount WHERE NormalizedUsername='OFUQ.ADMIN';") === "0") {
     const hash = await hashPassword(password);
     sql(`DECLARE @id uniqueidentifier=NEWID();
       INSERT security.UserAccount(UserId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status,MustChangePassword) VALUES(@id,N'ofuq.admin',N'OFUQ.ADMIN','${hash}','AspNetCore.Identity.V3','active',0);
-      INSERT security.UserRole(UserId,RoleId) SELECT @id,RoleId FROM security.Role WHERE Code='admin';
+      DECLARE @grant TABLE(Id uniqueidentifier NOT NULL);
+      INSERT security.UserRole(UserId,RoleId) OUTPUT INSERTED.UserRoleId INTO @grant SELECT @id,RoleId FROM security.Role WHERE Code='admin';
+      INSERT security.UserRoleDepartment(UserRoleId,DepartmentCode) SELECT Id,'all' FROM @grant;
       INSERT audit.AuditEvent(ActionCode,EntityType,EntityId,Outcome,MetadataJson) VALUES('users.create','security.UserAccount',CONVERT(nvarchar(100),@id),'success',N'{"source":"demo-school-seed"}');`);
   }
   const { client } = require("./http-client.cjs");

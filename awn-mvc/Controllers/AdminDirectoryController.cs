@@ -29,7 +29,8 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
                 SELECT TOP(1000) u.UserId,u.Username,
                     COALESCE(NULLIF(p.PreferredName,N''),NULLIF(CONCAT(p.GivenName,N' ',p.FamilyName),N' '),u.Username),
                     g.Code,g.OrganizationName,u.RowVersion,g.UserRoleId,g.OrganizationId,g.SchoolId,
-                    CONVERT(bit,CASE WHEN u.Status='active' AND (u.LockedUntilUtc IS NULL OR u.LockedUntilUtc<=SYSUTCDATETIME()) THEN 1 ELSE 0 END)
+                    CONVERT(bit,CASE WHEN u.Status='active' AND (u.LockedUntilUtc IS NULL OR u.LockedUntilUtc<=SYSUTCDATETIME()) THEN 1 ELSE 0 END),
+                    (SELECT STRING_AGG(d.DepartmentCode,',') FROM security.UserRoleDepartment d WHERE d.UserRoleId=g.UserRoleId AND g.Code='admin')
                 FROM security.UserAccount u
                 LEFT JOIN people.Person p ON p.PersonId=u.PersonId
                 OUTER APPLY (
@@ -61,7 +62,9 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
                     grantId = reader.IsDBNull(6) ? (Guid?)null : reader.GetGuid(6),
                     scope = !reader.IsDBNull(8) ? "school:" + reader.GetGuid(8) : !reader.IsDBNull(7) ? "org:" + reader.GetGuid(7) : "global",
                     canEdit = global && !reader.IsDBNull(3),
-                    isActive = reader.GetBoolean(9)
+                    isActive = reader.GetBoolean(9),
+                    // The departments of an admin account (migration 070); empty for other roles.
+                    departments = reader.IsDBNull(10) ? [] : reader.GetString(10).Split(',')
                 });
             return Ok(new
             {

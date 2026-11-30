@@ -1,8 +1,8 @@
-import { authenticate, DASHBOARDS_BY_ROLE } from "../services/auth-service.js";
+import { authenticate, DASHBOARDS_BY_ROLE } from "../services/auth-service.js?v=departments-20261124";
 
 // Login and dashboards use the same validated session.
 const existingSession = await AwnSession.ready;
-if (existingSession) window.location.replace(DASHBOARDS_BY_ROLE[existingSession.role]);
+if (existingSession) window.location.replace(AwnRoles.dashboardFor(existingSession));
 
 const messages = {
   ar: {
@@ -111,7 +111,7 @@ function showError(key) {
 }
 
 function isLocalDashboardPath(path) {
-  return typeof path === "string" && Object.values(DASHBOARDS_BY_ROLE).includes(path);
+  return typeof path === "string" && (Object.values(DASHBOARDS_BY_ROLE).includes(path) || path === "admin-operations.html");
 }
 
 form.addEventListener("submit", async (event) => {

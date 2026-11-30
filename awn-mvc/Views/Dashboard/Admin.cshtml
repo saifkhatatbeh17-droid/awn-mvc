@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     
     <link rel="stylesheet" href="assets/css/variables.css">
-    <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=ux-elevated-20261107">
-    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "3" : "ux-elevated-20261107")"></script>
+    <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=departments-20261124-2">
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "6" : "departments-20261125")"></script>
   
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
     <link rel="stylesheet" href="assets/css/sidebar.css?v=nav-rail-1">
@@ -23,14 +23,14 @@
     <link rel="stylesheet" href="assets/css/components.css?v=1">
     <link rel="stylesheet" href="assets/css/app-shell.css?v=1">
     <script src="js/config/app-config.js"></script>
-    <script src="js/config/roles.js" asp-append-version="true"></script>
+    <script src="js/config/roles.js?v=departments-20261124" asp-append-version="true"></script>
     <script src="js/utils/shared.js"></script>
     <script src="js/services/http-client.js"></script>
     @if (Runtime.DemoMode) { <script src="js/services/demo-store.js"></script> }
-    <script src="js/services/session.js"></script>
+    <script src="js/services/session.js?v=departments-20261124"></script>
     <script src="js/components/ui.js"></script>
     <script src="js/components/brand.js"></script>
-    <script src="js/components/app-shell.js?v=nav-rail-1"></script>
+    <script src="js/components/app-shell.js?v=departments-20261124"></script>
     @if (Runtime.DemoMode) {
     <link rel="stylesheet" href="assets/css/assignments.css">
     <link rel="stylesheet" href="assets/css/gradebook.css">
@@ -692,7 +692,7 @@
       <label class="admin-field"><span>اسم الدخول</span><input name="username" required minlength="3" maxlength="50" autocomplete="off" dir="ltr"></label>
       <label class="admin-field"><span>الدور الوظيفي</span><select name="role" required><option value="">اختر الدور</option><option value="principal">مدير مدرسة</option><option value="supervisor">مشرف تربوي</option><option value="teacher">معلم</option><option value="student">طالب</option><option value="parent">ولي أمر</option><option value="admin">آدمن النظام</option></select></label>
       <label class="admin-field"><span>اسم المدرسة أو الجهة</span>@if (!Runtime.DemoMode) { <input name="organization" maxlength="120" required readonly value="إدارة المنظومة"> } else { <input name="organization" maxlength="120" required> }</label>
-      @if (!Runtime.DemoMode) { <label class="admin-field"><span>نطاق الحساب</span><select name="scope" required></select></label><input type="hidden" name="revision"><input type="hidden" name="grantId"> }
+      @if (!Runtime.DemoMode) { <label class="admin-field"><span>نطاق الحساب</span><select name="scope" required></select></label><fieldset class="admin-field admin-departments" data-departments hidden><legend>أقسام الآدمن</legend><div class="admin-departments__options" data-department-options></div><small>يرى الحساب ويستعمل أقسامه فقط. IT والمنصة و«كل الأقسام» على مستوى المنظومة، وبقية الأقسام تُربط بمدرسة واحدة.</small></fieldset><input type="hidden" name="revision"><input type="hidden" name="grantId"> }
       <div class="admin-dialog__actions"><button class="admin-secondary-button" type="button" data-dialog-close>إلغاء</button><button class="admin-primary-button" type="submit" data-save-user>حفظ المستخدم</button></div>
     </form></dialog>
     @if (!Runtime.DemoMode) {

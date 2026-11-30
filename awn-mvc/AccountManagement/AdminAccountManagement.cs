@@ -7,8 +7,11 @@ using Microsoft.Data.SqlClient;
 
 namespace awn_mvc.AccountManagement;
 
+// Departments: the admin departments of an admin account (migration 070). Required when an admin grant is
+// created; null on an update keeps the current departments.
 public sealed record AccountInput([Required, StringLength(100, MinimumLength = 2)] string Name,
-    [Required, StringLength(50, MinimumLength = 3)] string Username, [Required] string Role, [Required] string Scope, string? Revision, Guid? GrantId);
+    [Required, StringLength(50, MinimumLength = 3)] string Username, [Required] string Role, [Required] string Scope, string? Revision, Guid? GrantId,
+    [MaxLength(10)] string[]? Departments = null);
 public sealed record AccountStatusInput([Required] bool? IsActive, [Required] string Revision);
 public sealed class AccountProblem(int status, string message) : Exception(message)
 {
@@ -30,7 +33,50 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         return (PasswordRules.Temporary(), true);
     }
 
+    private static readonly string[] SystemDepartments = AccountRules.SystemDepartments;
     public static bool CanManage(AccountSession actor) => actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin";
+
+    /// <summary>A full admin ('all') is managed only by a full admin. Without this, the IT department
+    /// (users.manage) could reset the full admin's password or rewrite its account and take it over.</summary>
+    public static async Task<bool> MayManageAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, Guid target, CancellationToken cancellation)
+    {
+        await using var command = new SqlCommand("SELECT COUNT(*) FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId AND r.Code='admin' JOIN security.UserRoleDepartment d ON d.UserRoleId=ur.UserRoleId AND d.DepartmentCode='all' WHERE ur.UserId=@u AND ur.Status='active';", connection, transaction);
+        command.Parameters.Add("@u", SqlDbType.UniqueIdentifier).Value = target;
+        return Convert.ToInt32(await command.ExecuteScalarAsync(cancellation)) == 0
+            || (await SqlPermissionGate.DepartmentsAsync(connection, transaction, actor, cancellation)).Contains("all");
+    }
+    private static async Task RequireMayManageAsync(SqlConnection connection, SqlTransaction transaction, AccountSession actor, Guid target, CancellationToken cancellation)
+    {
+        if (!await MayManageAsync(connection, transaction, actor, target, cancellation))
+            throw new AccountProblem(403, "حساب المدير العام يُدار من مدير عام فقط.");
+    }
+
+    // Checks the requested departments of an admin account: known codes, 'all' alone, and 'all' granted only by a full admin.
+    private static async Task<string[]?> DepartmentsAsync(SqlConnection connection, SqlTransaction transaction, AccountSession actor, string[]? requested, CancellationToken cancellation)
+    {
+        if (requested is null)
+            return null;
+        var departments = requested.Select(d => (d ?? "").Trim()).Where(d => d.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        if (departments.Length == 0)
+            throw new AccountProblem(400, "اختر قسمًا واحدًا على الأقل لحساب الآدمن.");
+        if (departments.Contains("all") && departments.Length > 1)
+            throw new AccountProblem(400, "«كل الأقسام» لا يُجمع مع قسم آخر.");
+        await using (var known = Command(connection, transaction, "SELECT COUNT(*) FROM security.Department WHERE Code IN(SELECT value FROM OPENJSON(@codes));", ("@codes", SqlDbType.NVarChar, JsonSerializer.Serialize(departments))))
+            if (Convert.ToInt32(await known.ExecuteScalarAsync(cancellation)) != departments.Length)
+                throw new AccountProblem(400, "أحد الأقسام المختارة غير معروف.");
+        if (departments.Contains("all") && !(await SqlPermissionGate.DepartmentsAsync(connection, transaction, actor, cancellation)).Contains("all"))
+            throw new AccountProblem(403, "منح «كل الأقسام» من صلاحية المدير العام فقط.");
+        return departments;
+    }
+    private static async Task<string[]> GrantDepartmentsAsync(SqlConnection connection, SqlTransaction transaction, Guid grant, CancellationToken cancellation)
+    {
+        var current = new List<string>();
+        await using var command = Command(connection, transaction, "SELECT DepartmentCode FROM security.UserRoleDepartment WITH(UPDLOCK,HOLDLOCK) WHERE UserRoleId=@grant ORDER BY DepartmentCode;", ("@grant", SqlDbType.UniqueIdentifier, grant));
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        while (await reader.ReadAsync(cancellation))
+            current.Add(reader.GetString(0));
+        return current.Order(StringComparer.Ordinal).ToArray();
+    }
     private static void RequireManager(AccountSession actor)
     {
         if (!CanManage(actor))
@@ -65,8 +111,6 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
                 throw new AccountProblem(400, "اختر مدرسة فعلية لهذا الدور قبل إنشاء الحساب.");
             return (null, null);
         }
-        if (role == "admin" && scope != "global")
-            throw new AccountProblem(400, "حساب الآدمن عام؛ اختر نطاق النظام لهذا الدور.");
         var parts = scope.Split(':', 2);
         if (parts.Length != 2 || !Guid.TryParse(parts[1], out var id))
             throw new AccountProblem(400, "نطاق الحساب غير صالح.");
@@ -106,6 +150,15 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation) || !await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "security.roles.manage", cancellation))
             throw new AccountProblem(403, "لا تملك صلاحية إدارة الحسابات والأدوار.");
         var scope = await ScopeAsync(connection, transaction, input.Scope, input.Role, cancellation);
+        var departments = input.Role == "admin" ? await DepartmentsAsync(connection, transaction, actor, input.Departments, cancellation) : null;
+        // IT, the platform and 'all' work across the system; the other departments belong to one school.
+        if (departments is not null)
+        {
+            if (scope.School is null && departments.Any(d => !SystemDepartments.Contains(d)))
+                throw new AccountProblem(400, "أقسام المدرسة تُربط بمدرسة واحدة؛ اختر المدرسة في نطاق الحساب.");
+            if (scope.School is not null && departments.Any(SystemDepartments.Contains))
+                throw new AccountProblem(400, "IT والمنصة و«كل الأقسام» على مستوى المنظومة؛ اختر نطاق «إدارة المنظومة» أو افصلها في حساب آخر.");
+        }
         var target = id ?? Guid.NewGuid();
         Guid person = Guid.NewGuid();
         Guid grant = Guid.NewGuid();
@@ -113,6 +166,7 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         string? oldRole = null;
         if (id is Guid existing)
         {
+            await RequireMayManageAsync(connection, transaction, actor, existing, cancellation);
             await using var account = Command(connection, transaction, "SELECT PersonId,RowVersion FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE UserId=@id;", ("@id", SqlDbType.UniqueIdentifier, existing));
             await using (var reader = await account.ExecuteReaderAsync(cancellation))
             {
@@ -165,9 +219,28 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
                 await using var revoke = Command(connection, transaction, "UPDATE security.UserRole SET Status='revoked' WHERE UserRoleId=@grant;", ("@grant", SqlDbType.UniqueIdentifier, grant));
                 await revoke.ExecuteNonQueryAsync(cancellation);
             }
-            await using var assign = Command(connection, transaction, "INSERT security.UserRole(UserId,RoleId,OrganizationId,SchoolId,GrantedByUserId) SELECT @id,RoleId,@org,@school,@actor FROM security.Role WHERE Code=@role;", ("@id", SqlDbType.UniqueIdentifier, target), ("@org", SqlDbType.UniqueIdentifier, scope.Organization), ("@school", SqlDbType.UniqueIdentifier, scope.School), ("@actor", SqlDbType.UniqueIdentifier, actor.Id), ("@role", SqlDbType.VarChar, input.Role));
-            if (await assign.ExecuteNonQueryAsync(cancellation) != 1)
+            await using var assign = Command(connection, transaction, "DECLARE @grant TABLE(Id uniqueidentifier NOT NULL);INSERT security.UserRole(UserId,RoleId,OrganizationId,SchoolId,GrantedByUserId) OUTPUT INSERTED.UserRoleId INTO @grant SELECT @id,RoleId,@org,@school,@actor FROM security.Role WHERE Code=@role;SELECT Id FROM @grant;", ("@id", SqlDbType.UniqueIdentifier, target), ("@org", SqlDbType.UniqueIdentifier, scope.Organization), ("@school", SqlDbType.UniqueIdentifier, scope.School), ("@actor", SqlDbType.UniqueIdentifier, actor.Id), ("@role", SqlDbType.VarChar, input.Role));
+            if (await assign.ExecuteScalarAsync(cancellation) is not Guid created)
                 throw new AccountProblem(409, "الدور المطلوب غير متوفر.");
+            grant = created;
+            if (input.Role == "admin" && departments is null)
+                throw new AccountProblem(400, "اختر قسمًا واحدًا على الأقل لحساب الآدمن.");
+        }
+        // An admin works only in its departments (migration 070); a change ends the account's sessions.
+        var departmentsChanged = false;
+        if (departments is not null)
+        {
+            var current = await GrantDepartmentsAsync(connection, transaction, grant, cancellation);
+            if (!current.SequenceEqual(departments, StringComparer.Ordinal))
+            {
+                if (target == actor.Id)
+                    throw new AccountProblem(409, "لا يمكنك تغيير أقسام حسابك الحالي.");
+                await using var sync = Command(connection, transaction, "DELETE security.UserRoleDepartment WHERE UserRoleId=@grant;INSERT security.UserRoleDepartment(UserRoleId,DepartmentCode,GrantedByUserId) SELECT @grant,value,@actor FROM OPENJSON(@codes);INSERT audit.AuditEvent(ActorUserId,ActionCode,EntityType,EntityId,Outcome,MetadataJson) VALUES(@actor,'users.departments','security.UserRole',CONVERT(nvarchar(100),@grant),'success',@metadata);",
+                    ("@grant", SqlDbType.UniqueIdentifier, grant), ("@actor", SqlDbType.UniqueIdentifier, actor.Id), ("@codes", SqlDbType.NVarChar, JsonSerializer.Serialize(departments)),
+                    ("@metadata", SqlDbType.NVarChar, JsonSerializer.Serialize(new { source = "admin-account-management", user = target, from = current, to = departments })));
+                await sync.ExecuteNonQueryAsync(cancellation);
+                departmentsChanged = id is not null;
+            }
         }
         if (id is not null && oldSchool is Guid previousSchool && (oldSchool != scope.School || oldRole != input.Role))
         {
@@ -181,7 +254,7 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         }
         await AuditAsync(connection, transaction, actor, target, id is null ? "users.create" : "users.update", scope.Organization, scope.School, cancellation);
         await transaction.CommitAsync(cancellation);
-        if (id is not null && (oldRole != input.Role || oldOrg != scope.Organization || oldSchool != scope.School))
+        if (id is not null && (departmentsChanged || oldRole != input.Role || oldOrg != scope.Organization || oldSchool != scope.School))
             tickets.RevokeUser(target);
         return target;
     }
@@ -189,17 +262,24 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
     /// <summary>
     /// Creates a parent account on a person who is already recorded (the guardian named on an admission),
     /// inside the caller's transaction, so the family is not entered a second time. Same rules as SaveAsync:
-    /// platform account manager only, unique username, temporary password to change at first sign-in.
+    /// the account manager or the admissions department of that school, unique username, temporary password to change at first sign-in.
     /// </summary>
     public async Task<(Guid UserId, string? TemporaryPassword)> CreateParentForPersonAsync(SqlConnection connection, SqlTransaction transaction, AccountSession actor, Guid organization, Guid school, Guid person, string username, CancellationToken cancellation)
     {
-        RequireManager(actor);
         username = username.Trim();
         var normalized = AccountRules.Normalize(username);
         if (username.Length < 3 || username.Length > 50 || normalized.Length > 120)
             throw new AccountProblem(400, "اسم دخول ولي الأمر بين 3 و50 حرفاً.");
-        if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation) || !await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "security.roles.manage", cancellation))
-            throw new AccountProblem(403, "إنشاء حساب ولي الأمر يحتاج صلاحية إدارة الحسابات.");
+        // The account manager may create it, and so may the admissions department for its own school (migration 070):
+        // the account it creates is a parent of that school only. The caller has already checked admissions.manage
+        // on this school; it is checked again here so this method stands on its own.
+        var accountManager = CanManage(actor)
+            && await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation)
+            && await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "security.roles.manage", cancellation);
+        var admissions = actor.SqlRole == "admin" && (actor.SchoolId is null || actor.SchoolId == school)
+            && await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "admissions.manage", cancellation);
+        if (!accountManager && !admissions)
+            throw new AccountProblem(403, "إنشاء حساب ولي الأمر لقسم القبول في مدرسته أو لإدارة الحسابات.");
         await using (var unique = Command(connection, transaction, "SELECT COUNT(*) FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE NormalizedUsername=@name;", ("@name", SqlDbType.NVarChar, normalized)))
             if (Convert.ToInt32(await unique.ExecuteScalarAsync(cancellation)) != 0)
                 throw new AccountProblem(409, "اسم الدخول مستخدم بالفعل.");
@@ -238,6 +318,7 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
         if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation))
             throw new AccountProblem(403, "لا تملك صلاحية تعديل الحسابات.");
+        await RequireMayManageAsync(connection, transaction, actor, id, cancellation);
         await using var check = Command(connection, transaction, "SELECT u.Status,u.CredentialHash FROM security.UserAccount u WITH(UPDLOCK,HOLDLOCK) WHERE u.UserId=@id;", ("@id", SqlDbType.UniqueIdentifier, id));
         await using (var reader = await check.ExecuteReaderAsync(cancellation))
         {
@@ -264,6 +345,7 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellation);
         if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation))
             throw new AccountProblem(403, "لا تملك صلاحية تعديل الحسابات.");
+        await RequireMayManageAsync(connection, transaction, actor, id, cancellation);
         string username;
         await using (var check = Command(connection, transaction, "SELECT Username,Status FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK) WHERE UserId=@id;", ("@id", SqlDbType.UniqueIdentifier, id)))
         await using (var reader = await check.ExecuteReaderAsync(cancellation))

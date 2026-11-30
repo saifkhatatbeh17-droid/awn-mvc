@@ -16,7 +16,7 @@
     // Restore the desktop icon rail before first paint; sidebar.js owns the toggle.
     try { if (localStorage.getItem('awn-sidebar-rail') === '1') document.documentElement.classList.add('awn-nav-rail'); } catch { /* storage unavailable */ }
     const admin=roleKey === 'admin' || options.buttonNavigation;
-    const navigation=options.navigation || role.navigation;
+    const navigation=options.navigation || AwnRoles.navigationFor(roleKey);
     const sidebar=document.querySelector('[data-app-sidebar]');
     const header=document.querySelector('[data-app-header]');
     const main=document.querySelector('main');

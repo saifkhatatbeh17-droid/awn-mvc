@@ -53,9 +53,13 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
             }
             var modules = new List<object>();
             var allowed = await SqlPermissionGate.AllowedAsync(c, null, a, Modules.Select(m => m.Permission).Distinct().ToArray(), cancellation);
+            // An admin sees only the modules of its departments. A department may read another's data
+            // (payroll reads contracts), but the other department's module stays out of its workspace.
+            var departments = await SqlPermissionGate.DepartmentsAsync(c, null, a, cancellation);
+            bool InDepartment(string department) => a.SqlRole != "admin" || departments.Contains("all") || departments.Contains(department);
             // Platform administration is organisation-wide: it must open before the first school exists.
             foreach (var m in Modules)
-                if (allowed.Contains(m.Permission) && (selectedSchool is not null || m.Id == "tenancy"))
+                if (allowed.Contains(m.Permission) && InDepartment(m.Department) && (selectedSchool is not null || m.Id == "tenancy"))
                     modules.Add(new
                     {
                         id = m.Id,
@@ -88,6 +92,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                     school = a.School,
                     organization = a.Organization,
                     modules,
+                    departments = departments.Order(StringComparer.Ordinal).ToArray(),
                     schools
                 }
             });

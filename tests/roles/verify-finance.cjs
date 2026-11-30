@@ -79,11 +79,13 @@ function client() {
     name: "Finance QA Administrator",
     username: makerUsername,
     role: "admin",
-    scope: "global",
+    // A finance admin works in one school's finance department (migration 070).
+    scope: "school:" + school,
+    departments: ["finance"],
   }), 201, "Create finance administrator")).data.user.id;
   await finance.login(makerUsername);
   const makerGrant = (await finance.data("/api/auth/contexts")).records.find(
-    (r) => r.role === "admin" && r.schoolId === null,
+    (r) => r.role === "admin" && String(r.schoolId).toLowerCase() === String(school).toLowerCase(),
   ).grantId;
   await principal.login("principal");
   await parent.login(flow.parent.username);
@@ -94,11 +96,12 @@ function client() {
     name: "Finance QA Reviewer",
     username: reviewerUsername,
     role: "admin",
-    scope: "global",
+    scope: "school:" + school,
+    departments: ["finance"],
   }), 201, "Create independent administrator reviewer")).data.user.id;
   await reviewer.login(reviewerUsername);
   const reviewerGrant = (await reviewer.data("/api/auth/contexts")).records.find(
-    (r) => r.role === "admin" && r.schoolId === null,
+    (r) => r.role === "admin" && String(r.schoolId).toLowerCase() === String(school).toLowerCase(),
   ).grantId;
   const principalGrant = (await principal.data("/api/auth/contexts")).records.find(
     (r) => r.role === "principal" && r.schoolId === school,

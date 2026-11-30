@@ -25,9 +25,12 @@ public static class InitialAdminSetup
             IF EXISTS(SELECT 1 FROM security.UserAccount WITH(UPDLOCK,HOLDLOCK)) THROW 52500,'Initial account setup requires an empty UserAccount table.',1;
             INSERT security.UserAccount(UserId,Username,NormalizedUsername,CredentialHash,CredentialScheme,Status,MustChangePassword)
                 VALUES(@id,@username,@normalized,@hash,@scheme,'active',1);
-            INSERT security.UserRole(UserId,RoleId)
+            DECLARE @grant TABLE(Id uniqueidentifier NOT NULL);
+            INSERT security.UserRole(UserId,RoleId) OUTPUT INSERTED.UserRoleId INTO @grant
                 SELECT @id,RoleId FROM security.Role WHERE Code='admin';
             IF @@ROWCOUNT<>1 THROW 52501,'Expected the existing admin reference role.',1;
+            -- The first admin is the unrestricted admin of every department (migration 070).
+            INSERT security.UserRoleDepartment(UserRoleId,DepartmentCode) SELECT Id,'all' FROM @grant;
             """, connection, transaction);
         command.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = account.Id;
         command.Parameters.Add("@username", SqlDbType.NVarChar, 120).Value = username;

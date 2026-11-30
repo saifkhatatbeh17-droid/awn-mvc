@@ -9,6 +9,21 @@ public static class SqlPermissionGate
     public static async Task<bool> AllowsAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, string permission, CancellationToken cancellation)
         => (await AllowedAsync(connection, transaction, actor, [permission], cancellation)).Contains(permission);
 
+    /// <summary>The departments an admin grant works in (migration 070); 'all' is the unrestricted admin.
+    /// Other roles have none. Permissions are still decided by AllowedAsync; this only says where a page belongs.</summary>
+    public static async Task<HashSet<string>> DepartmentsAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, CancellationToken cancellation)
+    {
+        var departments = new HashSet<string>(StringComparer.Ordinal);
+        if (actor.SqlRole != "admin")
+            return departments;
+        await using var command = new SqlCommand("SELECT DepartmentCode FROM security.UserRoleDepartment WHERE UserRoleId=@grant;", connection, transaction);
+        command.Parameters.Add("@grant", SqlDbType.UniqueIdentifier).Value = actor.GrantId;
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        while (await reader.ReadAsync(cancellation))
+            departments.Add(reader.GetString(0));
+        return departments;
+    }
+
     // Checks several permission codes in one round trip and returns the allowed ones.
     public static async Task<HashSet<string>> AllowedAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, IReadOnlyCollection<string> permissions, CancellationToken cancellation)
     {
@@ -34,7 +49,10 @@ public static class SqlPermissionGate
                 AND (ur.OrganizationId=@org OR (ur.OrganizationId IS NULL AND @org IS NULL))
                 AND (ur.SchoolId=@school OR (ur.SchoolId IS NULL AND @school IS NULL))
                 AND (ur.SchoolId IS NULL OR EXISTS(SELECT 1 FROM security.SchoolMembership m WHERE m.UserId=ur.UserId AND m.SchoolId=ur.SchoolId AND m.MemberType=r.Code AND m.Status='active' AND m.ValidFrom<=@today AND(m.ValidTo IS NULL OR m.ValidTo>=@today)))
-                AND (EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=ur.RoleId AND rp.PermissionId=p.PermissionId)
+                AND ((EXISTS(SELECT 1 FROM security.RolePermission rp WHERE rp.RoleId=ur.RoleId AND rp.PermissionId=p.PermissionId)
+                        -- An admin grant works only in its departments (migration 070); 'all' is the unrestricted admin.
+                        AND (r.Code<>'admin' OR EXISTS(SELECT 1 FROM security.UserRoleDepartment d WHERE d.UserRoleId=ur.UserRoleId
+                            AND (d.DepartmentCode='all' OR EXISTS(SELECT 1 FROM security.DepartmentPermission dp WHERE dp.DepartmentCode=d.DepartmentCode AND dp.PermissionId=p.PermissionId)))))
                     OR EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId AND ps.Effect='allow' AND ps.ValidFrom<=SYSUTCDATETIME() AND (ps.ValidTo IS NULL OR ps.ValidTo>SYSUTCDATETIME())))
                 AND NOT EXISTS(SELECT 1 FROM security.RolePermissionScope ps WHERE ps.UserRoleId=ur.UserRoleId AND ps.PermissionId=p.PermissionId AND ps.Effect='deny' AND ps.ValidFrom<=SYSUTCDATETIME() AND (ps.ValidTo IS NULL OR ps.ValidTo>SYSUTCDATETIME()))
             );

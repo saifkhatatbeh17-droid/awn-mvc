@@ -13,9 +13,10 @@ public sealed record Account(Guid Id, string Username, string Name, string Hash,
 
 public sealed record AccountSession(Guid Id, string Username, string Name, string Role, string SqlRole,
     Guid GrantId, Guid? OrganizationId, Guid? SchoolId, string? Organization, string? School, string Stamp, bool MustChangePassword = false,
-    string? TimeZone = null)
+    string? TimeZone = null, IReadOnlyList<string>? Departments = null)
 {
-    public object PublicUser => new { Id, Username, Name, Role, Organization, School, OrganizationId, SchoolId, TimeZone, IsActive = true, MustChangePassword };
+    // Departments tell the pages where an admin belongs (migration 070). The server still decides every request.
+    public object PublicUser => new { Id, Username, Name, Role, Organization, School, OrganizationId, SchoolId, TimeZone, IsActive = true, MustChangePassword, Departments = Departments ?? [] };
 }
 
 public sealed record PasswordChangeRequest(
@@ -68,6 +69,8 @@ public sealed class FrontendRuntime(IWebHostEnvironment environment, IConfigurat
 
 public static class AccountRules
 {
+    /// <summary>Admin departments that work across the system (migration 070); every other department is tied to one school.</summary>
+    public static readonly string[] SystemDepartments = ["all", "it", "platform"];
     public const string Scheme = "AspNetCore.Identity.V3";
     public static string Normalize(string username) => username.Trim().Normalize(NormalizationForm.FormKC).ToUpperInvariant();
     public static string Stamp(string hash) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hash)));

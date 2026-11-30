@@ -43,7 +43,7 @@ function client(){let csrf='';const cookies=new Map();return{
   const own=(await admin.users()).find(u=>u.id===actor.id);
   assert.equal((await admin.send('/api/admin/users/'+actor.id+'/status','PATCH',{isActive:false,revision:own.revision})).status,409,'Cannot disable self');
   assert.equal((await admin.send('/api/admin/users/'+actor.id,'PATCH',{name:own.name,username:own.username,role:'teacher',scope,revision:own.revision,grantId:own.grantId})).status,409,'Cannot alter own authority');
-  assert.equal((await admin.send('/api/admin/users','POST',{name:'مدير نطاق فحص',username:second,role:'admin',scope})).status,201);
+  assert.equal((await admin.send('/api/admin/users','POST',{name:'مدير نطاق فحص',username:second,role:'admin',scope,departments:['hr']})).status,201);
   const scoped=client();await scoped.login(second);
   assert.equal((await scoped.send('/api/admin/users','POST',{name:'غير مسموح',username:'forbidden-account',role:'admin',scope:'global'})).status,403,'Scoped admin cannot create a global admin');
   const directory=await scoped.users();assert(!directory.some(u=>u.id===actor.id),'School admin cannot read global admin account');

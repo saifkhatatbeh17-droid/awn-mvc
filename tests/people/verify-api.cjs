@@ -84,7 +84,7 @@ async function expect(response,status,label){const text=await response.text();as
  const principal=client();await principal.login('principal');await expect(await principal.request(endpoint('students')),403,'Principal profile administration denied');await principal.logout();
  const teacher=client();await teacher.login('teacher');await expect(await teacher.request(endpoint('students')),403,'Teacher cannot enumerate PII');await teacher.logout();
  const qaName='awn.people.qa.'+crypto.randomUUID().replaceAll('-','');
- await expect(await admin.send('/api/admin/users',{name:'People scope QA',username:qaName,role:'admin',scope:'school:'+school}),201,'Scoped administrator');
+ await expect(await admin.send('/api/admin/users',{name:'People scope QA',username:qaName,role:'admin',scope:'school:'+school,departments:['admissions','hr']}),201,'Scoped administrator');
  const scoped=client();await scoped.login(qaName);
  await expect(await scoped.request(endpoint('students')),200,'Own-school read');
  await expect(await scoped.request(endpoint('students',other)),404,'Foreign-school read');

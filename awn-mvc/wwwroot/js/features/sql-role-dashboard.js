@@ -19,7 +19,7 @@ import "./principal-video-meetings.js?v=1";
 import "./communication-workspace.js?v=video-meetings";
 import "./payroll-workspace.js?v=operations-20261102";
 import "./year-end-workspace.js";
-import "./session-contexts.js?v=operations-20261101";
+import "./session-contexts.js?v=departments-20261124";
 import "./term-plan.js";
 import "./school-workflows.js?v=supervision-layout";
 import "./teacher-week.js";

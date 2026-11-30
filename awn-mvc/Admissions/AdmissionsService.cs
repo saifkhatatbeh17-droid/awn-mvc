@@ -544,7 +544,7 @@ public sealed class AdmissionsService(SqlAccountStore accounts, awn_mvc.AccountM
         try
         {
             enrollment = await awn_mvc.Enrollments.EnrollmentService.EnrollInTransaction(c, t, a, schoolId, student, year, x.ClassId, x.StartDate,
-                "تسجيل من طلب القبول " + (string)app[0]["number"]!, ct);
+                "تسجيل من طلب القبول " + (string)app[0]["number"]!, ct, permission: "admissions.manage");
         }
         catch (awn_mvc.Enrollments.EnrollmentProblem problem)
         {

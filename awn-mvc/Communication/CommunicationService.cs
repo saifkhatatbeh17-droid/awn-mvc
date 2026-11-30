@@ -101,6 +101,11 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
     // 1. Circulars (التعاميم المدرسية)
     // =========================================================================
 
+    // The principal manages circulars. An admin does only with circulars.manage: a department admin (070)
+    // reads published circulars for its audience, like any member of staff.
+    private static async Task<bool> CircularManager(SqlConnection c, SqlTransaction? t, AccountSession a, CancellationToken ct) =>
+        a.Role == "principal" || a.Role == "admin" && await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, t, a, "circulars.manage", ct);
+
     private const string NonManagerCircularAudiencePredicate =
         "AND (NOT EXISTS (SELECT 1 FROM learning.CircularAudience ca WHERE ca.SchoolId = c.SchoolId AND ca.CircularId = c.CircularId) " +
         "OR EXISTS (SELECT 1 FROM learning.CircularAudience ca WHERE ca.SchoolId = c.SchoolId AND ca.CircularId = c.CircularId AND ( " +
@@ -143,7 +148,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             ("@lim", SqlDbType.Int, page.Fetch)
         };
 
-        if (a.Role is "admin" or "principal")
+        if (await CircularManager(c, null, a, ct))
         {
             filter = "WHERE c.SchoolId = @s ";
             if (!string.IsNullOrWhiteSpace(status))
@@ -191,7 +196,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, schoolId, "circulars.read", ct);
 
-        var extraPredicate = a.Role is "admin" or "principal"
+        var extraPredicate = await CircularManager(c, null, a, ct)
             ? ""
             : "AND c.Status = 'published' AND (c.ExpiresOn IS NULL OR c.ExpiresOn >= @today) " + NonManagerCircularAudiencePredicate;
 
@@ -402,7 +407,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, schoolId, "circulars.read", ct);
 
-        var extraPredicate = a.Role is "admin" or "principal"
+        var extraPredicate = await CircularManager(c, t, a, ct)
             ? ""
             : NonManagerCircularAudiencePredicate;
 
@@ -814,7 +819,7 @@ public sealed partial class CommunicationService(SqlAccountStore accounts)
             ("@cvId", SqlDbType.UniqueIdentifier, conversationId),
             ("@u", SqlDbType.UniqueIdentifier, a.Id));
 
-        if (memberCheck.Count == 0 && a.Role != "admin")
+        if (memberCheck.Count == 0 && !(a.Role == "admin" && await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, null, a, "communications.manage", ct)))
         {
             throw new OperationProblem(403, "أنت لست عضواً في هذه المحادثة.");
         }

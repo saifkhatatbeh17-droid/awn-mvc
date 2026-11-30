@@ -137,6 +137,8 @@ DECLARE @u uniqueidentifier = (SELECT TOP 1 UserId FROM security.UserAccount WHE
 DECLARE @approver uniqueidentifier = NEWID();
 INSERT security.UserAccount (UserId, Username, NormalizedUsername, Status) VALUES (@approver, N'qa.payroll.approver', N'QA.PAYROLL.APPROVER', 'active');
 INSERT security.UserRole (UserId, RoleId, OrganizationId, SchoolId) SELECT @approver, RoleId, OrganizationId, SchoolId FROM security.UserRole WHERE UserId = @u AND Status = 'active';
+-- The approver works in the same admin departments as the maker (070).
+INSERT security.UserRoleDepartment (UserRoleId, DepartmentCode) SELECT nur.UserRoleId, d.DepartmentCode FROM security.UserRole nur CROSS JOIN (SELECT DISTINCT d.DepartmentCode FROM security.UserRoleDepartment d JOIN security.UserRole ur ON ur.UserRoleId = d.UserRoleId WHERE ur.UserId = @u AND ur.Status = 'active') d WHERE nur.UserId = @approver;
 INSERT security.SchoolMembership (SchoolId, UserId, MemberType, ValidFrom) SELECT SchoolId, @approver, MemberType, ValidFrom FROM security.SchoolMembership WHERE UserId = @u AND Status = 'active';
 
 DECLARE @emp uniqueidentifier = (SELECT TOP 1 EmployeeId FROM people.EmployeeProfile WHERE SchoolId = @s AND EmploymentStatus='active');
@@ -198,6 +200,8 @@ DECLARE @u uniqueidentifier = (SELECT TOP 1 UserId FROM security.UserAccount WHE
 DECLARE @approver uniqueidentifier = NEWID();
 INSERT security.UserAccount (UserId, Username, NormalizedUsername, Status) VALUES (@approver, N'qa.payroll.approver', N'QA.PAYROLL.APPROVER', 'active');
 INSERT security.UserRole (UserId, RoleId, OrganizationId, SchoolId) SELECT @approver, RoleId, OrganizationId, SchoolId FROM security.UserRole WHERE UserId = @u AND Status = 'active';
+-- The approver works in the same admin departments as the maker (070).
+INSERT security.UserRoleDepartment (UserRoleId, DepartmentCode) SELECT nur.UserRoleId, d.DepartmentCode FROM security.UserRole nur CROSS JOIN (SELECT DISTINCT d.DepartmentCode FROM security.UserRoleDepartment d JOIN security.UserRole ur ON ur.UserRoleId = d.UserRoleId WHERE ur.UserId = @u AND ur.Status = 'active') d WHERE nur.UserId = @approver;
 INSERT security.SchoolMembership (SchoolId, UserId, MemberType, ValidFrom) SELECT SchoolId, @approver, MemberType, ValidFrom FROM security.SchoolMembership WHERE UserId = @u AND Status = 'active';
 
 DECLARE @emp uniqueidentifier = (SELECT TOP 1 EmployeeId FROM people.EmployeeProfile WHERE SchoolId = @s AND EmploymentStatus='active');

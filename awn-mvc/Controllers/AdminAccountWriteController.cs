@@ -109,20 +109,34 @@ public sealed class AdminAccountWriteController(AdminAccountManagement managemen
             UNION ALL SELECT 'school:'+CONVERT(varchar(36),s.SchoolId),CONCAT(o.Name,N' / ',s.Name)
             FROM core.School s JOIN core.Organization o ON o.OrganizationId=s.OrganizationId WHERE s.Status='active' AND o.Status='active';
             """, connection);
-        await using var reader = await command.ExecuteReaderAsync(cancellation);
-        while (await reader.ReadAsync(cancellation))
-            scopes.Add(new
-            {
-                value = reader.GetString(0).ToLowerInvariant(),
-                label = reader.GetString(1)
-            });
+        await using (var reader = await command.ExecuteReaderAsync(cancellation))
+            while (await reader.ReadAsync(cancellation))
+                scopes.Add(new
+                {
+                    value = reader.GetString(0).ToLowerInvariant(),
+                    label = reader.GetString(1)
+                });
+        // Admin departments (migration 070). Only a full admin may grant 'all'.
+        var canGrantAll = (await SqlPermissionGate.DepartmentsAsync(connection, null, actor, cancellation)).Contains("all");
+        var departments = new List<object>();
+        await using (var list = new SqlCommand("SELECT Code,Name FROM security.Department ORDER BY SortOrder,Code;", connection))
+        await using (var reader = await list.ExecuteReaderAsync(cancellation))
+            while (await reader.ReadAsync(cancellation))
+                if (canGrantAll || reader.GetString(0) != "all")
+                    departments.Add(new
+                    {
+                        value = reader.GetString(0),
+                        label = reader.GetString(1)
+                    });
         return Ok(new
         {
             success = true,
             data = new
             {
                 canManage,
-                scopes
+                scopes,
+                departments,
+                canGrantAll
             }
         });
     });
