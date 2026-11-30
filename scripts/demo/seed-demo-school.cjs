@@ -13,11 +13,12 @@ const { execFileSync } = require("node:child_process");
 const D = require("./demo-school-data.cjs");
 
 const SCHOOL_CODE = "OFUQ", SCHOOL_NAME = "مدرسة الأفق النموذجية";
-// One admin per department (migration 070). IT and the platform work across the system; the others in this school.
+// One admin per department (migration 070). The platform works across the system; the others in this school.
+// IT is ofuq.admin itself, once the seed is done. Payroll and refunds need a second finance admin to approve.
 const DEPARTMENT_ACCOUNTS = [
-  ["it", "ofuq.it", "موظف تقنية المعلومات", "قسم تقنية المعلومات (IT)"],
   ["admissions", "ofuq.admissions", "موظفة القبول والتسجيل", "قسم القبول والتسجيل وتهيئة المدرسة"],
   ["finance", "ofuq.finance", "محاسب المدرسة", "قسم المالية والرواتب"],
+  ["finance", "ofuq.finance.manager", "مدير المالية", "قسم المالية والرواتب (الاعتماد)"],
   ["hr", "ofuq.hr", "موظفة الموارد البشرية", "قسم الموارد البشرية (HR)"],
   ["services", "ofuq.services", "موظف الخدمات المدرسية", "قسم الخدمات المدرسية"],
   ["platform", "ofuq.platform", "مسؤول المنصة والتراخيص", "إدارة المنصة والتراخيص"],
@@ -323,7 +324,7 @@ function report(result) {
   const lines = ["# مدرسة الأفق النموذجية (مدرسة تجريبية)", "",
     "مدرسة تجريبية بأسماء مخترعة لتجربة عون. كلمة المرور مشتركة لكل الحسابات وهي التي اخترتها، ولا تُكتب هنا.", "",
     "## حساب لكل دور", "", "| الدور | اسم المستخدم | الاسم |", "|---|---|---|",
-    `| الآدمن | \`ofuq.admin\` | آدمن عون (عام على كل المدارس) |`,
+    `| مسؤول النظام (قسم IT) | \`ofuq.admin\` | إدارة الحسابات والصلاحيات فقط |`,
     `| المدير | \`${result.principal.username}\` | ${result.principal.first[0]} ${result.principal.family[0]} |`,
     ...result.supervisors.map((s) => `| المشرف | \`${s.p.username}\` | ${s.p.first[0]} ${s.p.family[0]} |`),
     ...DEPARTMENT_ACCOUNTS.map(([, username, name, title]) => `| آدمن ${title} | \`${username}\` | ${name} |`)];
@@ -371,7 +372,7 @@ async function main() {
   if (!password || password.length < 12) throw new Error("Set AWN_DEMO_PASSWORD (12 characters or more).");
   const sql = (q) => sqlFile("Awn", q);
   if (sql(`SELECT COUNT(*) FROM core.School WHERE Code='${SCHOOL_CODE}';`) !== "0") throw new Error("The demo school already exists in Awn.");
-  // The demo's admin: the system-wide admin role with every department ('all', migration 070).
+  // The demo's admin seeds the school with every department ('all', migration 070), then keeps IT only.
   if (sql("SELECT COUNT(*) FROM security.UserAccount WHERE NormalizedUsername='OFUQ.ADMIN';") === "0") {
     const hash = await hashPassword(password);
     sql(`DECLARE @id uniqueidentifier=NEWID();
@@ -387,6 +388,10 @@ async function main() {
   if (signed.status !== 200) throw new Error("admin login: " + signed.status + " " + signed.text.slice(0, 200));
   const result = await seed({ admin, sql, password, client: (label) => client(base, label) });
   if (result.unplaced.length) console.log("unplaced:\n" + result.unplaced.join("\n"));
+  // Every role sees only its own work: once the school is seeded, ofuq.admin is the school's IT admin.
+  sql(`DECLARE @grant uniqueidentifier=(SELECT ur.UserRoleId FROM security.UserRole ur JOIN security.UserAccount u ON u.UserId=ur.UserId JOIN security.Role r ON r.RoleId=ur.RoleId AND r.Code='admin' WHERE u.NormalizedUsername=N'OFUQ.ADMIN' AND ur.Status='active');
+    DELETE security.UserRoleDepartment WHERE UserRoleId=@grant;
+    INSERT security.UserRoleDepartment(UserRoleId,DepartmentCode) VALUES(@grant,'it');`);
   const out = path.resolve(__dirname, "../../docs/DEMO-SCHOOL-AR.md");
   fs.writeFileSync(out, report(result));
   console.log("report: " + out);
