@@ -36,7 +36,10 @@ async function request(route,options={}){
   assert(w.document.querySelector('[data-app-sidebar] .brand-symbol'));
   assert(!w.document.querySelector('[data-add-user]').disabled);
   w.document.querySelector('[data-go-users]').click();assert.equal(w.document.querySelector('[data-panel="users"]').hidden,false);
+  // The table pages 50 rows at a time, newest first, so find the account the way an admin would.
+  const search=w.document.querySelector('[data-user-search]');search.value=username;search.dispatchEvent(new w.Event('input'));
   assert(w.document.querySelector('[data-users-body]').textContent.includes(username));
+  search.value='';search.dispatchEvent(new w.Event('input'));
   assert(w.document.querySelector('[data-user-action="edit"]:not([disabled])'));
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.document.querySelector('[data-add-user]').click();await new Promise(resolve=>setTimeout(resolve,30));

@@ -6,7 +6,7 @@ import "./schedule-view.js?v=timetable-20261101";
 import "./school-links.js?v=links-20261101";
 import "./enrollments.js?v=enrollments-20261101";
 import "./people-management.js?v=people-20261101";
-import "../services/admin-service.js?v=departments-20261124";
+import "../services/admin-service.js?v=users-paging-20261130";
 import "./school-administration.js?v=academic-20261101";
 import "./openemis-exchange.js";
 
@@ -116,6 +116,11 @@ Object.assign(actionLabels, {
   "access.basics": "تعديل بيانات حساب متعدد الأدوار",
 });
 let users = [];
+// Server meta for the account list: the real total in scope and whether the response was capped.
+let usersMeta = null;
+// The users table shows one page of the filtered list; filters and search still cover every loaded account.
+const USERS_PAGE_SIZE = 50;
+let usersPage = 1;
 let query = "";
 let roleFilter = "all";
 let statusFilter = "all";
@@ -309,11 +314,32 @@ function renderSummary() {
       )
       .join("") || '<tr><td colspan="4">لا توجد حسابات.</td></tr>';
 }
+function renderUsersPager(matched, pages) {
+  const pager = document.querySelector("[data-users-pager]");
+  pager.hidden = pages <= 1;
+  pager.querySelector('[data-users-page="prev"]').disabled = usersPage <= 1;
+  pager.querySelector('[data-users-page="next"]').disabled = usersPage >= pages;
+  pager.querySelector("[data-users-page-label]").textContent = "صفحة " + usersPage + " من " + pages;
+  const truncated = document.querySelector("[data-users-truncated]");
+  truncated.hidden = !usersMeta?.truncated;
+  if (usersMeta?.truncated)
+    truncated.textContent =
+      "يُعرض أول " + users.length + " حساب من أصل " + usersMeta.total + ". البحث والفلاتر تعمل على المعروض فقط.";
+}
 function renderUsers() {
   renderOrganizationOptions();
-  const items = filteredUsers();
-  document.querySelector("[data-user-count]").textContent = items.length + " من " + users.length;
-  document.querySelector("[data-users-empty]").hidden = items.length > 0;
+  const matched = filteredUsers();
+  const pages = Math.max(1, Math.ceil(matched.length / USERS_PAGE_SIZE));
+  usersPage = Math.min(Math.max(usersPage, 1), pages);
+  const start = (usersPage - 1) * USERS_PAGE_SIZE;
+  const items = matched.slice(start, start + USERS_PAGE_SIZE);
+  const total = usersMeta?.total ?? users.length;
+  document.querySelector("[data-user-count]").textContent = matched.length
+    ? (start + 1) + "–" + (start + items.length) + " من " + matched.length +
+      (matched.length < total ? " (المجموع " + total + ")" : "")
+    : "0 من " + total;
+  renderUsersPager(matched.length, pages);
+  document.querySelector("[data-users-empty]").hidden = matched.length > 0;
   document.querySelector("[data-users-body]").innerHTML = items
     .map((user) => {
       const active = user.isActive !== false;
@@ -557,6 +583,7 @@ async function refreshUsers() {
     const res = await adminService.listUsers();
     if (res?.success === false) throw new Error(res.message || "تعذر تحميل الحسابات");
     users = res?.success ? res.data : Array.isArray(res) ? res : [];
+    usersMeta = res?.meta || null;
     renderSummary();
     renderUsers();
     await renderRecentAudit();
@@ -820,19 +847,30 @@ document.addEventListener("click", async (event) => {
 
 document.querySelector("[data-user-search]").addEventListener("input", (event) => {
   query = event.target.value;
+  usersPage = 1;
   renderUsers();
 });
 document.querySelector("[data-role-filter]").addEventListener("change", (event) => {
   roleFilter = event.target.value;
+  usersPage = 1;
   renderUsers();
 });
 document.querySelector("[data-status-filter]").addEventListener("change", (event) => {
   statusFilter = event.target.value;
+  usersPage = 1;
   renderUsers();
 });
 document.querySelector("[data-organization-filter]").addEventListener("change", (event) => {
   organizationFilter = event.target.value;
+  usersPage = 1;
   renderUsers();
+});
+document.querySelector("[data-users-pager]").addEventListener("click", (event) => {
+  const step = event.target.closest("[data-users-page]")?.dataset.usersPage;
+  if (!step) return;
+  usersPage += step === "next" ? 1 : -1;
+  renderUsers();
+  document.querySelector(".admin-toolbar--users").scrollIntoView({ block: "start" });
 });
 document.querySelector("[data-audit-search]").addEventListener("input", (event) => {
   auditQuery = event.target.value;

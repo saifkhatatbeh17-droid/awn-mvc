@@ -121,7 +121,9 @@ async function listUsers() {
       const payload = await request("/api/admin/users");
       const users = Array.isArray(payload) ? payload : (payload?.items || payload?.data || []);
       if (!Array.isArray(users)) throw new Error("ADMIN_RESPONSE_INVALID");
-      return response(true, users, "تم جلب المستخدمين بنجاح");
+      // total is every account in scope; truncated means the server returned fewer than total.
+      const meta = { total: Number.isInteger(payload?.total) ? payload.total : users.length, truncated: payload?.truncated === true };
+      return { ...response(true, users, "تم جلب المستخدمين بنجاح"), meta };
     }
     if (!settings.demoMode) throw new Error("ADMIN_API_NOT_CONFIGURED");
     const users = await readDemoUsers();

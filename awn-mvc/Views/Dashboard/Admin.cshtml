@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     
     <link rel="stylesheet" href="assets/css/variables.css">
-    <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=departments-20261124-2">
-    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "6" : "departments-20261125")"></script>
+    <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=users-paging-20261130">
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "7" : "users-paging-20261130")"></script>
   
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
     <link rel="stylesheet" href="assets/css/sidebar.css?v=nav-rail-1">
@@ -429,6 +429,8 @@
                 <span class="admin-result-count" data-user-count aria-live="polite"></span>
               </div>
               <div class="admin-table-wrap"><table class="admin-table admin-table--users"><caption class="admin-visually-hidden">قائمة حسابات المنظومة</caption><thead><tr><th scope="col">المستخدم</th><th scope="col">اسم الدخول</th><th scope="col">الدور</th><th scope="col">الجهة</th><th scope="col">الحالة</th><th scope="col">الإجراءات</th></tr></thead><tbody data-users-body></tbody></table></div><p class="admin-empty" data-users-empty hidden>لا توجد حسابات مطابقة لخيارات البحث.</p>
+              <p class="admin-alert" data-users-truncated role="status" hidden></p>
+              <nav class="admin-pager" data-users-pager aria-label="صفحات الحسابات" hidden><button class="admin-secondary-button" type="button" data-users-page="prev">السابق</button><span data-users-page-label aria-live="polite"></span><button class="admin-secondary-button" type="button" data-users-page="next">التالي</button></nav>
             </div>
           </section>
 

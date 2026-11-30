@@ -11,6 +11,10 @@ namespace awn_mvc.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminDirectoryController(SqlAccountStore accounts) : ControllerBase
 {
+    // The table pages on the client; this only guards the response size. The real total is always
+    // returned, so a capped list is reported as truncated instead of silently looking complete.
+    private const int MaxAccounts = 20000;
+
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken cancellation)
     {
@@ -26,11 +30,12 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
             if (!await SqlPermissionGate.AllowsAsync(connection, null, actor, "users.read", cancellation))
                 return Forbid();
             await using var command = new SqlCommand("""
-                SELECT TOP(1000) u.UserId,u.Username,
+                SELECT TOP(@cap) u.UserId,u.Username,
                     COALESCE(NULLIF(p.PreferredName,N''),NULLIF(CONCAT(p.GivenName,N' ',p.FamilyName),N' '),u.Username),
                     g.Code,g.OrganizationName,u.RowVersion,g.UserRoleId,g.OrganizationId,g.SchoolId,
                     CONVERT(bit,CASE WHEN u.Status='active' AND (u.LockedUntilUtc IS NULL OR u.LockedUntilUtc<=SYSUTCDATETIME()) THEN 1 ELSE 0 END),
-                    (SELECT STRING_AGG(d.DepartmentCode,',') FROM security.UserRoleDepartment d WHERE d.UserRoleId=g.UserRoleId AND g.Code='admin')
+                    (SELECT STRING_AGG(d.DepartmentCode,',') FROM security.UserRoleDepartment d WHERE d.UserRoleId=g.UserRoleId AND g.Code='admin'),
+                    COUNT(*) OVER()
                 FROM security.UserAccount u
                 LEFT JOIN people.Person p ON p.PersonId=u.PersonId
                 OUTER APPLY (
@@ -46,11 +51,15 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
                 ORDER BY u.CreatedAtUtc DESC,u.UserId;
                 """, connection);
             command.Parameters.Add("@global", SqlDbType.Bit).Value = global;
+            command.Parameters.Add("@cap", SqlDbType.Int).Value = MaxAccounts;
             command.Parameters.Add("@organization", SqlDbType.UniqueIdentifier).Value = (object?)actor.OrganizationId ?? DBNull.Value;
             command.Parameters.Add("@school", SqlDbType.UniqueIdentifier).Value = (object?)actor.SchoolId ?? DBNull.Value;
             var items = new List<object>();
+            var total = 0;
             await using var reader = await command.ExecuteReaderAsync(cancellation);
             while (await reader.ReadAsync(cancellation))
+            {
+                total = reader.GetInt32(11);
                 items.Add(new
                 {
                     id = reader.GetGuid(0),
@@ -66,13 +75,16 @@ public sealed class AdminDirectoryController(SqlAccountStore accounts) : Control
                     // The departments of an admin account (migration 070); empty for other roles.
                     departments = reader.IsDBNull(10) ? [] : reader.GetString(10).Split(',')
                 });
+            }
             return Ok(new
             {
                 success = true,
                 data = new
                 {
                     items,
-                    limit = 1000,
+                    limit = MaxAccounts,
+                    total,
+                    truncated = total > items.Count,
                     canManage = global
                 }
             });

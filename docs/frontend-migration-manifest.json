@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Parent, Student, Supervisor and Operations opt into Awn UI v2",
+  "scope": "Admin users table: server returns true total, client pages 50 rows",
   "pages": [
     {
       "source": "index.html",
@@ -22,7 +22,7 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "ba62ea839f6446c7c9d44bce714d7c3d2fc6a55aab46e9619a7a6e58564917ac"
+      "domSha256": "9189194beaadeefe27a981f1ceaa88183bdc66eccca457f2b08759838c569ba6"
     },
     {
       "source": "principal-dashboard.html",
@@ -79,7 +79,7 @@
     },
     {
       "path": "assets/css/admin-dashboard.css",
-      "sha256": "a5362942bf3f168a3891e9c6144a66de42732f17337843f59c88f319373f6d1a"
+      "sha256": "a876ffde858f104806366cb50f0ea49c992da2e53e07eaa585b6b2f13e76a19f"
     },
     {
       "path": "assets/css/app-shell.css",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "651fc505b8ac20a456aa28e820bbef4b681cce1fbfdc01dbb71bb2d14dd3cbcc",
+      "sha256": "ea01bf4da3d7f96396df4d33539d518854d622e113beeb869df8138b1f3ab8dd",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -315,7 +315,7 @@
     },
     {
       "path": "js/services/admin-service.js",
-      "sha256": "61cf5c801ba85615a83bb56a51a4d55cb62ec218eab616ac71869018212f24e4",
+      "sha256": "971f0679c520761ad2e7cb6184533eef928a0aa83bd1b4b5d74555d192e6ec26",
       "originalSha256": "d8923d48c03d06d4ab4b9f024cf77c8c9b5392e69f4671eda1633b11a7b1b52a",
       "changeReason": "Real account create/update/status with scope, optimistic revision and server audit."
     },
@@ -484,7 +484,7 @@
       "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
     }
   ],
-  "updatedAt": "2026-11-30T12:29:58.096Z",
-  "previousManifestSha256": "e4efec038559825d22fa3c92d738f158bef8922c1eff8265340ac87b30afdd21",
+  "updatedAt": "2026-11-30T16:13:49.068Z",
+  "previousManifestSha256": "0e62e2ad5458b46cd707cc4f6c605f062a000f3c4de2ca36fac8a41a3a2e2bff",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
