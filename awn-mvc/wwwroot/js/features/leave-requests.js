@@ -20,7 +20,7 @@ const saveLeaveAttachment=(...args)=>LeaveService.saveAttachment(...args);
 const getLeaveAttachment=(...args)=>LeaveService.getAttachment(...args);
 const deleteLeaveAttachment=(...args)=>LeaveService.deleteAttachment(...args);
 function leaveAttachmentCell(request) {
-  if (!request.attachmentId) return '<span class="text-slate-400">—</span>';
+  if (!request.attachmentId) return '<span class="text-slate-600">—</span>';
   return '<button type="button" data-leave-attachment="' + leaveEscape(request.attachmentId) + '" class="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-bold text-blue-800 hover:bg-blue-100" aria-label="فتح المرفق PDF"><span class="material-symbols-outlined text-base">picture_as_pdf</span>PDF</button>';
 }
 function persistLeaveRequests(items) {

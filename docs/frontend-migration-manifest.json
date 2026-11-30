@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Admin users table: server returns true total, client pages 50 rows",
+  "scope": "Raise dashboard text to 12px and greys to 4.5:1 contrast",
   "pages": [
     {
       "source": "index.html",
@@ -43,21 +43,21 @@
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "c16d4c7d27f1542e76586f14e8f633ff6b2f1aa81943c56dca5cb50954efd302"
+      "domSha256": "eb1bbc54ee1b8fca463b73f133a942f4f3e6a601f4f19f6d3676b0a997a2dcb4"
     },
     {
       "source": "student-dashboard.html",
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "dacf692d582de0c5053c686812c1014a8df6f93c4855f17996d67a2818397cac"
+      "domSha256": "6626472a3bb93a64e89df56f31ae1de61b34d705d5d71bdd65aaf53ce8e225af"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "bfcb2af9dc3e7d0c65e94b1423cf0e4ad579c260c08f0b9d0023befbf1630ca4"
+      "domSha256": "6badea6600593fb97ec1f38ecc2ca657bc0cb1c4d7e1a332a387e16c248e3aa2"
     }
   ],
   "assets": [
@@ -79,11 +79,11 @@
     },
     {
       "path": "assets/css/admin-dashboard.css",
-      "sha256": "a876ffde858f104806366cb50f0ea49c992da2e53e07eaa585b6b2f13e76a19f"
+      "sha256": "05b3ca12f5dda09623f2c185756ccccf0c6b4aa83626ec09da7c03075104e180"
     },
     {
       "path": "assets/css/app-shell.css",
-      "sha256": "6f740a5ea427cd5c1281dff1b2cc516d3682444bfefb93dbc587fe587bc52a58"
+      "sha256": "febc1dc29a99bb27d4dba73b0ab59ebb3a59d1a9d05dd5a1bf82c0f81e194917"
     },
     {
       "path": "assets/css/assignments.css",
@@ -95,15 +95,15 @@
     },
     {
       "path": "assets/css/communication.css",
-      "sha256": "a416acead1002ef8a49bc41fc843cd75beb536b08855a129a1bfcf7dc39282fd"
+      "sha256": "bdc92bbae6ff6c3e7f8dc8e1f5413dee2e747c8abcfe25c585171f40b26aacd0"
     },
     {
       "path": "assets/css/components.css",
-      "sha256": "93f5045bd753c0ec750a6527dea153012f65a52472147a66c4585b4337722637"
+      "sha256": "7d92aa9b5851d1750c58d1126afffca157d667e7bae09f956a81e967563843a6"
     },
     {
       "path": "assets/css/daily-plan-editor.css",
-      "sha256": "c6df881c89f6d3ff2346517d0cdb9d43425621a11a0b7887dea8791a95b9d29b"
+      "sha256": "21944787fe58c352ef68a7c4cab26983792d1a2353c86fd95587569447a621c5"
     },
     {
       "path": "assets/css/dashboard-theme.css",
@@ -111,11 +111,11 @@
     },
     {
       "path": "assets/css/employment-profile.css",
-      "sha256": "38673cc7c35712e48b76da31478c61f7579a80f70868862768505b444c87a851"
+      "sha256": "8a0d3013cbe8778bcc79b075870884ffb95d8826943e90403391c898c1f4ab3a"
     },
     {
       "path": "assets/css/family-operations.css",
-      "sha256": "5ce7912ec4b126e633edf74f79d7ff48c81dddd790bd0509eee1a584c2559ece"
+      "sha256": "c68370c5545b2472952845f74e54852dc9e289d85bdc098f657b59bc0adb1816"
     },
     {
       "path": "assets/css/gradebook.css",
@@ -127,11 +127,11 @@
     },
     {
       "path": "assets/css/openemis-exchange.css",
-      "sha256": "fe3d9257c3f0cf1ea5180415619cc2194c7f2dccfb033f97379373165361b2ed"
+      "sha256": "6f5428a50e92e5edbdfc9a1f20f07887383925553d60e408fe94cfa2cdc82ab0"
     },
     {
       "path": "assets/css/plan-editor.css",
-      "sha256": "b17dcb629ac22d172ff6da84a7e5ff212d5e8d65deddd932b69d3f70a6f60855"
+      "sha256": "be117a20ca83e3a19947d4b0e0f4c1753222ca06748aa24fc591cda983beca4c"
     },
     {
       "path": "assets/css/school-administration.css",
@@ -151,7 +151,7 @@
     },
     {
       "path": "assets/css/teacher-assistant.css",
-      "sha256": "91002b4eb9687e6049df4ba92fb9ba41542fe360b3e5b05170d63a33bb666a11"
+      "sha256": "5d7aae264883eef523582902d4f588fd2b7de5b3f0297003576ce46b6a9d2bf1"
     },
     {
       "path": "assets/css/variables.css",
@@ -191,7 +191,7 @@
     },
     {
       "path": "js/components/feedback.js",
-      "sha256": "ffd89dbfa0a966c469afde6c592d36a8554ac3945b3fb1b15a632f23b608231f"
+      "sha256": "a8e2f2470e7dad7f755ab6aff123d41f037cc257fc0a882bd04f6570624b3100"
     },
     {
       "path": "js/components/navigation.js",
@@ -277,7 +277,7 @@
     },
     {
       "path": "js/features/leave-requests.js",
-      "sha256": "0c889acec9d8fb6d9e76451dd7e5e5363f60c7741d84a1b271385c126b417a73"
+      "sha256": "655e7bca6d553c597f89b639d715f6af856a0fafefd70931176f89719036d7df"
     },
     {
       "path": "js/features/openemis-exchange.js",
@@ -285,7 +285,7 @@
     },
     {
       "path": "js/features/parent.js",
-      "sha256": "dfa28a4990d6f291f3961e9b76bd54566eb4b561ed8019dc45e849ab891520e9"
+      "sha256": "a6a99d707e20b65a1bfc8627b0bea719cfafc31a3a582bd3c9ecf1570e9d1c77"
     },
     {
       "path": "js/features/plan-editor.js",
@@ -441,7 +441,7 @@
     },
     {
       "path": "assets/css/sql-role-dashboard.css",
-      "sha256": "37fe0b86b17e64d93f69aaa8c1a89d86c14f97b032a4cdf3bc0a5340c85d3039"
+      "sha256": "f274ff58415fb892bd19a0438226fd48f229b3219c475999ac5676e1ae5a4310"
     },
     {
       "path": "js/features/school-workflows.js",
@@ -457,7 +457,7 @@
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "24e20bd48f0ba0d5cf39799a2723589a6cddf1fc34bebc886a59279af87ae568"
+      "sha256": "034e496f09b5210403ba38abbf4ceeaa95d8462c61c7524e4a21d1d7c10f4d5b"
     },
     {
       "path": "js/features/finance-workspace.js",
@@ -465,7 +465,7 @@
     },
     {
       "path": "assets/css/finance-workspace.css",
-      "sha256": "caa990c476e97867708251da60130809de702b08f0bf5093856b4662e5e7d33e"
+      "sha256": "bc5a93f77c8a953793739d9c568c23aa632beff1297f1d185f1d3560d20cbb11"
     },
     {
       "path": "js/features/assessment-workspace.js",
@@ -473,7 +473,7 @@
     },
     {
       "path": "assets/css/assessment-workspace.css",
-      "sha256": "5a6c1c2868d687d91e54d08af7092ddfdb3e8b445ad59052716f65f773a93c93"
+      "sha256": "20f51154b0cd7b82db26ba8c83eb2666d4713aade0abae34ecfe6416cdb26740"
     },
     {
       "path": "js/features/learning-workspace.js",
@@ -481,10 +481,10 @@
     },
     {
       "path": "assets/css/learning-workspace.css",
-      "sha256": "83583f56b58fcb2354812f0e7fbd7f480646dc767c7812d2d3f81926d07bb35d"
+      "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-11-30T16:13:49.068Z",
-  "previousManifestSha256": "0e62e2ad5458b46cd707cc4f6c605f062a000f3c4de2ca36fac8a41a3a2e2bff",
+  "updatedAt": "2026-11-30T16:26:54.022Z",
+  "previousManifestSha256": "8fb93d41f9f4ae5faef81d17ce912ff5d32d55a46947763bebb15a7f24c28f96",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

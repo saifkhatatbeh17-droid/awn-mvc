@@ -47,7 +47,7 @@ async function renderParentAttendance() {
 
   if (attendance.length === 0 && behaviors.length === 0) {
     container.innerHTML = `<div class="flex flex-col items-center justify-center py-10 text-center">
-        <span class="material-symbols-outlined text-[50px] text-emerald-400 mb-3 block">verified</span>
+        <span class="material-symbols-outlined text-[50px] text-emerald-700 mb-3 block">verified</span>
         <p class="text-slate-600 font-semibold text-sm">لا توجد سجلات حضور أو سلوك مسجلة حاليًا.</p>
       </div>`;
     return;

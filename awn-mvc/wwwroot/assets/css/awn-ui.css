@@ -24,6 +24,13 @@ body.ui-v2 {
 /* Touch targets: at least 44px for anything clickable. */
 .ui-v2 button, .ui-v2 [role="button"], .ui-v2 select, .ui-v2 input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
 .ui-v2 input[type="checkbox"], .ui-v2 input[type="radio"] { width: 20px; height: 20px; }
+/* Fixed-size icon buttons stay square at the 44px target instead of stretching to 32x44. */
+.ui-v2 button:is(.w-6, .w-7, .w-8, .w-9, .w-10) { min-width: 44px; min-height: 44px; }
+/* Disclosure toggles ("details") were 21-30px tall; give them a full row to tap. */
+.ui-v2 main summary { padding-block: 11px; cursor: pointer; }
+/* <small> defaults to "smaller" (Tailwind: 80%), which dropped below 12px inside compact text.
+   Element-level specificity, like Tailwind's base rule: it wins by load order, class rules still win over it. */
+:where(.ui-v2 main) small { font-size: max(.75rem, .8em); }
 @media (prefers-reduced-motion: reduce) {
   .ui-v2 *, .ui-v2 *::before, .ui-v2 *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
@@ -41,6 +48,7 @@ body.ui-v2 .admin-page-heading h1 { font-size: clamp(1.5rem, 2.5vw, 2rem); }
 body.ui-v2 .admin-page-heading p { font-size: .9375rem; }
 body.ui-v2 .admin-section-header p { font-size: .9375rem; }
 body.ui-v2 .admin-icon-button { width: 44px; height: 44px; }
+body.ui-v2 .admin-user-actions .admin-table-action { min-height: 40px; font-size: .8125rem; }
 /* Hover motion must not be the only cue; keep it subtle. */
 body.ui-v2 .admin-stat:hover, body.ui-v2 .admin-dept-card:hover { transform: none; }
 

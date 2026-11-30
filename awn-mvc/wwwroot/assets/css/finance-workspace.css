@@ -101,7 +101,7 @@
 }
 [data-fin-host] small {
   display: block;
-  font-size: 11px;
+  font-size:.75rem;
   color: var(--color-text-muted);
 }
 [data-fin-host] table {
@@ -139,7 +139,7 @@
 }
 .fin-status {
   display: inline-block;
-  font-size: 11px;
+  font-size:.75rem;
   color: var(--color-brand);
   background: var(--color-brand-soft);
   border-radius: 16px;

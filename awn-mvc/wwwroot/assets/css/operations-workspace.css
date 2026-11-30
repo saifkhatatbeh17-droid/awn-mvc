@@ -139,7 +139,7 @@
 
 .ops-nav-group h2 {
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size:.75rem;
   font-weight: 800;
   margin: 14px 14px 4px;
 }
@@ -252,7 +252,7 @@
   border-radius: 20px;
   background: var(--sub-soft);
   color: var(--sub-accent);
-  font-size: 11px;
+  font-size:.75rem;
   font-weight: 800;
 }
 
@@ -385,7 +385,7 @@
   border-radius: 20px;
   background: var(--dept-soft);
   color: var(--dept-accent);
-  font-size: 11px;
+  font-size:.75rem;
   font-weight: 800;
   margin-bottom: 4px;
 }
@@ -461,7 +461,7 @@
   border-radius: 20px;
   background: #f1efec;
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size:.75rem;
   font-weight: 700;
 }
 

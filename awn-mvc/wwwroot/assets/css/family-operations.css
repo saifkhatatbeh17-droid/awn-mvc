@@ -7,7 +7,7 @@
 .family-stats span{font-size:.88rem;color:#526174}
 .family-stats .family-stat-balance{border-color:#d9c0cb;background:linear-gradient(145deg,#fff,#fcf6f8)}
 .family-money{display:inline-flex;align-items:baseline;gap:.3em;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums;unicode-bidi:isolate}
-.family-money span{font-size:.8em;color:var(--color-text-muted);font-weight:600}
+.family-money span{font-size:max(.75rem,.8em);color:var(--color-text-muted);font-weight:600}
 .family-demo-note{display:flex;align-items:flex-start;gap:.65rem;line-height:1.9}
 .family-demo-note>span:first-child{flex:none;font-size:1.1rem;color:#7d183d}
 .family-section{margin-block:1rem}

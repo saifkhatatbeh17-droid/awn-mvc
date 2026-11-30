@@ -75,7 +75,7 @@ async function renderFeedback() {
     subjectSpan.textContent = String(f.subject || "");
 
     const categoryBadge = document.createElement("span");
-    categoryBadge.className = "text-[10px] mr-2 px-2 py-0.5 rounded bg-slate-100 text-slate-700";
+    categoryBadge.className = "text-xs mr-2 px-2 py-0.5 rounded bg-slate-100 text-slate-700";
     categoryBadge.textContent = CATEGORY_LABELS[f.category] || f.category || "عام";
 
     titleGroup.appendChild(subjectSpan);
@@ -83,7 +83,7 @@ async function renderFeedback() {
 
     const statusBadge = document.createElement("span");
     const isClosed = f.status === "closed";
-    statusBadge.className = `text-[10px] font-bold ${isClosed ? "text-emerald-600" : "text-amber-600"}`;
+    statusBadge.className = `text-xs font-bold ${isClosed ? "text-emerald-600" : "text-amber-600"}`;
     statusBadge.textContent = isClosed ? "مغلقة" : "مفتوحة";
 
     header.appendChild(titleGroup);

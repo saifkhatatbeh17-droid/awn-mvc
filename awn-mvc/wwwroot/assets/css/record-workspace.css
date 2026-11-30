@@ -35,9 +35,9 @@
 .record-workspace .school-admin-record>.school-admin-record-heading { align-items:start; flex-wrap:nowrap; gap:8px; }
 .record-workspace .school-admin-record strong { display:flex; align-items:start; gap:8px; font-size:14px; line-height:1.9; overflow-wrap:anywhere; }
 .record-workspace .school-admin-record strong svg { width:28px; height:28px; padding:5px; border-radius:8px; background:var(--color-brand-soft); color:var(--color-brand); }
-.record-workspace .record-state { flex:none; color:var(--color-success); background:var(--color-success-soft); font-size:10px; line-height:1.7; padding:4px 8px; border-radius:6px; }
+.record-workspace .record-state { flex:none; color:var(--color-success); background:var(--color-success-soft); font-size:.75rem; line-height:1.7; padding:4px 8px; border-radius:6px; }
 .record-workspace .school-admin-record dl { display:grid; grid-template-columns:1fr; gap:11px; margin:18px 0; }
-.record-workspace .school-admin-record dl>div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:11px; line-height:1.8; }
+.record-workspace .school-admin-record dl>div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:.75rem; line-height:1.8; }
 .record-workspace .school-admin-record dt { flex:none; color:var(--color-text-muted); }
 .record-workspace .school-admin-record dd { min-width:0; margin:0; text-align:end; overflow-wrap:anywhere; }
 .record-workspace .school-admin-record>p { font-size:12px; line-height:2; color:var(--color-text-muted); margin:12px 0; }
@@ -50,24 +50,24 @@
 .record-editor-heading>div { flex:1; }
 .record-editor-icon { display:flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; background:var(--color-brand-soft); color:var(--color-brand); flex:none; }
 .record-editor-heading h3 { font-size:16px; line-height:1.8; margin:0; }
-.record-editor-heading p { font-size:11px; line-height:1.9; margin:4px 0 0; color:var(--color-text-muted); }
+.record-editor-heading p { font-size:.75rem; line-height:1.9; margin:4px 0 0; color:var(--color-text-muted); }
 .record-workspace .record-editor-close { min-height:30px; padding:4px; }
 .record-workspace .record-editor fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; margin:20px; padding:16px; border:1px solid var(--color-border); border-radius:11px; }
 .record-workspace .record-editor legend { width:auto; padding:0 7px; font-size:12px; font-weight:700; color:var(--color-brand); }
 .record-workspace .record-form-group { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .record-workspace .record-form-group:has([name="specialization"])>label:has([name="specialization"]) { grid-column:1/-1; }
 .record-workspace .record-editor form>label { margin:18px 20px; }
-.record-required-marker { color:var(--color-brand); font-size:11px; }
+.record-required-marker { color:var(--color-brand); font-size:.75rem; }
 .record-workspace .record-form-group>label.record-required::after { content:none; }
 .record-workspace .record-required>input:required { border-inline-start:3px solid var(--color-brand-border); }
-.record-workspace .record-editor fieldset button { min-height:38px; padding:7px 10px; border:1px solid var(--color-brand-border); border-radius:8px; background:#fff; color:var(--color-brand); font:inherit; font-size:11px; cursor:pointer; }
+.record-workspace .record-editor fieldset button { min-height:38px; padding:7px 10px; border:1px solid var(--color-brand-border); border-radius:8px; background:#fff; color:var(--color-brand); font:inherit; font-size:.75rem; cursor:pointer; }
 .record-workspace .record-editor fieldset>.school-admin-actions { display:flex; flex-wrap:wrap; justify-content:space-between; gap:7px; padding-top:10px; border-top:1px solid var(--color-border); }
-.record-workspace .record-editor fieldset>.school-admin-actions small { flex-basis:100%; color:var(--color-text-muted); font-size:10px; text-align:center; }
+.record-workspace .record-editor fieldset>.school-admin-actions small { flex-basis:100%; color:var(--color-text-muted); font-size:.75rem; text-align:center; }
 .record-workspace .record-optional { margin:20px; padding:0; border:1px solid var(--color-border); border-radius:10px; }
 .record-optional summary { cursor:pointer; padding:13px; font-size:12px; font-weight:600; color:var(--color-text-muted); }
 .record-workspace .record-optional fieldset { border:0; margin:0; padding:0 14px 15px; }
 .record-workspace .record-optional legend { display:none; }
-.record-workspace .record-form-note { margin:18px 20px; padding:12px; background:var(--color-info-soft); border-radius:9px; color:var(--color-text-muted); font-size:11px; line-height:1.9; }
+.record-workspace .record-form-note { margin:18px 20px; padding:12px; background:var(--color-info-soft); border-radius:9px; color:var(--color-text-muted); font-size:.75rem; line-height:1.9; }
 .record-workspace .record-form-actions { display:flex; flex-wrap:wrap; gap:9px; margin:0; padding:18px 20px; border-top:1px solid var(--color-border); background:#fcfbfa; }
 .record-form-actions button[type="submit"] { flex:1; }
 .record-workspace .record-right { display:flex; align-items:center; gap:9px; padding:11px 12px; margin:10px 20px; border:1px solid var(--color-border); border-radius:8px; background:#fcfbfa; }

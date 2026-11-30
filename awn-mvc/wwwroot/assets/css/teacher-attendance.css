@@ -24,7 +24,7 @@
 .teacher-attendance .ta-student:last-child {border:0;}
 .teacher-attendance .ta-name {min-width:0;overflow-wrap:anywhere;}
 .teacher-attendance .ta-name>strong {display:block;font-size:15px;font-weight:600;color:var(--color-text);}
-.teacher-attendance .ta-name>small {display:block;margin-top:5px;color:var(--color-text-muted);font-size:11px;}
+.teacher-attendance .ta-name>small {display:block;margin-top:5px;color:var(--color-text-muted);font-size:.75rem;}
 .teacher-attendance .ta-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 .teacher-attendance .ta-choice {position:relative;display:block;cursor:pointer;margin:0;}
 .teacher-attendance .ta-choice input[type="radio"] {position:absolute;inline-size:1px;block-size:1px;min-height:0;padding:0;margin:0;clip-path:inset(50%);overflow:hidden;}
