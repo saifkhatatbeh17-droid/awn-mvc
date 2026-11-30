@@ -100,7 +100,7 @@ async function expect(response,status,label){const text=await response.text();as
  const otherYear=await current('years',foreignYear,other);
  await expect(await admin.send(endpoint('years',other)+'/'+foreignYear,{...Object.fromEntries(Object.entries(otherYear).filter(([key])=>key!=='id')),status:'closed'},'PATCH'),409,'Active class and enrollments block year close');
  const qaName='awn.academic.qa.'+crypto.randomUUID().replaceAll('-','');
- await expect(await admin.send('/api/admin/users',{name:'Academic scope QA',username:qaName,role:'admin',scope:'school:'+school,departments:['setup']}),201,'Create isolated scoped admin');
+ await expect(await admin.send('/api/admin/users',{name:'Academic scope QA',username:qaName,role:'admin',scope:'school:'+school,departments:['admissions']}),201,'Create isolated scoped admin');
  const scoped=client();await scoped.login(qaName);assert.equal((await scoped.data('/api/academic/schools')).schools.length,1);
  await expect(await scoped.send(endpoint('stages'),{code:'SCOPED-QA',name:'Scoped stage',status:'active',sortOrder:0}),201,'School admin can manage own school');
  await expect(await scoped.send(endpoint('stages',other),{code:'DENIED',name:'Wrong scope',status:'active',sortOrder:0}),404,'School admin cannot manage another school');

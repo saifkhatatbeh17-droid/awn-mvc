@@ -1,63 +1,63 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Raise dashboard text to 12px and greys to 4.5:1 contrast",
+  "scope": "Set-up folded into admissions and registration (migration 072)",
   "pages": [
     {
       "source": "index.html",
       "view": "Views/Home/Index.cshtml",
       "route": "/index.html",
       "sha256": "9bf48b33ac8296c31b6e06cf31002f194c65cf095588c93f7343d6f216b16526",
-      "domSha256": "1a8b08b1c030590cf8a234e1b2765841ad9f2d5c63ac532097a06ff3c9082327"
+      "domSha256": "eec63c979b10e7932f33d5ccb2472aedc9f36f9c293e6ad2121f0068f4a3c9e9"
     },
     {
       "source": "about.html",
       "view": "Views/Home/About.cshtml",
       "route": "/about.html",
       "sha256": "1826ee936e7c9e2b435dce0c0e24a73fa80a8d8f5f83484aad7d6bef70da24fc",
-      "domSha256": "f9489abf7a24faf8488dcce2d85e0bb5a752648e841826a0263da80ca44bd192"
+      "domSha256": "8f29b615240ef863f8ff3fd50e0a20e16e9b92d2be1200ac249bc31bd3692c50"
     },
     {
       "source": "admin-dashboard.html",
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "9189194beaadeefe27a981f1ceaa88183bdc66eccca457f2b08759838c569ba6"
+      "domSha256": "f86dd71980f9dba361861fcb2b4475956b49a19a4d6d92703a6f97807c60b42d"
     },
     {
       "source": "principal-dashboard.html",
       "view": "Views/Dashboard/Principal.cshtml",
       "route": "/principal-dashboard.html",
       "sha256": "55b6cf3a7d6d2eef3d0d6ee0bc874582e5c5ff9a2304adac76efccb6f7ce35cd",
-      "domSha256": "366861810bb65fcbb6880f7fab4faf9320d59e0012b29d0f35633272e0c09621"
+      "domSha256": "b99621a3d35bdce545304a9e27760dfacd0673184844e78825ba48ca280217d0"
     },
     {
       "source": "supervisor-dashboard.html",
       "view": "Views/Dashboard/Supervisor.cshtml",
       "route": "/supervisor-dashboard.html",
       "sha256": "d6d5cbafadd6bb5f20b4971645c9586df7522eb4f1ad0ab40f81c43cebc9a825",
-      "domSha256": "08bf2f3b5b7cc5208453441f2d706708d8f13d2a1eece59f0d5ed1a4b11dd25e"
+      "domSha256": "23d8ee8ac412b3a3fec26c8e82417bc4fe38cfb7ad2a2cda6a344417de069832"
     },
     {
       "source": "teacher-dashboard.html",
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "eb1bbc54ee1b8fca463b73f133a942f4f3e6a601f4f19f6d3676b0a997a2dcb4"
+      "domSha256": "d86adfe8ea483dacb385c72c37fa4975eeab9e104bd650f4ded2eeb2ad1c2a92"
     },
     {
       "source": "student-dashboard.html",
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "6626472a3bb93a64e89df56f31ae1de61b34d705d5d71bdd65aaf53ce8e225af"
+      "domSha256": "a3b2500eeae6271431cf27e272f6466c1a9af59791bf41b39dbab5f8922814ce"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "6badea6600593fb97ec1f38ecc2ca657bc0cb1c4d7e1a332a387e16c248e3aa2"
+      "domSha256": "3cab83a5aa96d57ec2467dd3e96429cb5945759163f30fee4e0017c88603b9d7"
     }
   ],
   "assets": [
@@ -215,7 +215,7 @@
     },
     {
       "path": "js/config/roles.js",
-      "sha256": "9c88963772a8ca5c2bf05477aebde8fe78ff19462e3ca0d23a4a24aa541d963e"
+      "sha256": "7a91eeba4cbb1458064d47c306708c205fcb654ccb907d8e1b6829f6f504288c"
     },
     {
       "path": "js/config/tailwind.js",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "ea01bf4da3d7f96396df4d33539d518854d622e113beeb869df8138b1f3ab8dd",
+      "sha256": "957078011b77aa2b897e249fff753e3e05853faf8b7309d20e86e1b2bd45d6ff",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -453,7 +453,7 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "e23d75c0a9bb7099abff89443b469080d5afba2031d94ecce4857f5b61b840a0"
+      "sha256": "61d914069bad07717d8d0eb85ed9041f4ca6ab557a371ba9fb578a101fd16c03"
     },
     {
       "path": "assets/css/operations-workspace.css",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-11-30T16:26:54.022Z",
-  "previousManifestSha256": "8fb93d41f9f4ae5faef81d17ce912ff5d32d55a46947763bebb15a7f24c28f96",
+  "updatedAt": "2026-11-30T17:40:54.689Z",
+  "previousManifestSha256": "dd8d520f7ba8ccd162ac33490807cd4ff9a50705889135d29dbead971bc1eba1",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

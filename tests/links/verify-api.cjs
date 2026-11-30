@@ -71,7 +71,7 @@ async function expect(response,status,label){const text=await response.text();as
  await patchT(await get('teaching',teaching),{status:'active'});assignment=await get('teaching',teaching);
  const tr=await Promise.all([admin.send(ep('teaching')+'/'+teaching,{...inputT(assignment),status:'inactive',note:'A'},'PATCH'),admin.send(ep('teaching')+'/'+teaching,{...inputT(assignment),status:'ended',note:'B'},'PATCH')]);assert.deepEqual(tr.map(r=>r.status).sort(),[200,409]);cases++;
  await patchT(await get('teaching',teaching),{status:'active'});await t.logout();
- const qaName='awn.links.qa.'+crypto.randomUUID().replaceAll('-','');await expect(await admin.send('/api/admin/users',{name:'Links scope',username:qaName,role:'admin',scope:'school:'+school,departments:['admissions','setup']}),201,'Scoped manager');
+ const qaName='awn.links.qa.'+crypto.randomUUID().replaceAll('-','');await expect(await admin.send('/api/admin/users',{name:'Links scope',username:qaName,role:'admin',scope:'school:'+school,departments:['admissions']}),201,'Scoped manager');
  const scoped=client();await scoped.login(qaName);await expect(await scoped.request(ep('guardians',other)),404,'Cross-school links denied');await expect(await scoped.request(ep('guardians')),200,'Own-school links');
  fixture('DenyManage',qaName);await expect(await scoped.send(ep('guardians'),gBody),403,'Explicit manage deny');assert.equal((await scoped.data(ep('teaching'))).canManage,false);cases++;
  fixture('DenyRead',qaName);await expect(await scoped.request(ep('teaching')),403,'Explicit read deny');await scoped.logout();

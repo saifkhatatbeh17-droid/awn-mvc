@@ -45,8 +45,8 @@ const root=path.resolve('awn-mvc/wwwroot');
     if(role==='student')assert(!source.includes('services/family-operations-service.js'),'Student does not load financial service');
     assert(w.document.getElementById('gradebook-workspace'), role + ': gradebook workspace mounted');
     if (role === 'admin') {
-      // Grading policies moved from the admin sidebar to the setup department workspace.
-      assert(w.document.querySelector('a[href*="dept=setup"][href*="view=grading-policies"]'), 'Admin reaches grading policies through the setup department');
+      // Grading policies are part of the school set-up, run by the admissions and registration department (migration 072).
+      assert(w.document.querySelector('a[href*="dept=admissions"][href*="view=grading-policies"]'), 'Admin reaches grading policies through the admissions department');
       assert(w.document.getElementById('view-grading-policies'), 'Grading policy panel remains available');
     }
     console.log('PASS full page '+role+': scripts, initialization, session, shell and initial feature rendering');

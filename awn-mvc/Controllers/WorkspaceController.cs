@@ -14,11 +14,11 @@ namespace awn_mvc.Controllers;
 public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<WorkspaceController> logger) : ControllerBase
 {
     private static readonly (string Id, string Label, string Permission, string Department)[] Modules = [
-        ("academic", "تهيئة السنة الدراسية والشعب", "school.manage", "setup"),
-        ("timetable-setup", "أوقات الحصص والقاعات", "school.manage", "setup"),
-        ("enrollments", "تسكين الطلاب في الشعب", "enrollments.read", "setup"),
-        ("grading-policies", "سياسات توزيع العلامات", "grading.policies.prepare", "setup"),
-        ("year-end", "نهاية السنة والترفيع", "yearend.prepare", "setup"),
+        ("academic", "تهيئة السنة الدراسية والشعب", "school.manage", "admissions"),
+        ("timetable-setup", "أوقات الحصص والقاعات", "school.manage", "admissions"),
+        ("enrollments", "تسكين الطلاب في الشعب", "enrollments.read", "admissions"),
+        ("grading-policies", "سياسات توزيع العلامات", "grading.policies.prepare", "admissions"),
+        ("year-end", "نهاية السنة والترفيع", "yearend.prepare", "admissions"),
         ("admissions", "طلبات القبول الجديدة", "admissions.read", "admissions"),
         ("students", "ملفات الطلاب", "profiles.students.read", "admissions"),
         ("guardians", "ملفات أولياء الأمور", "profiles.guardians.read", "admissions"),

@@ -13,6 +13,15 @@ const { execFileSync } = require("node:child_process");
 const D = require("./demo-school-data.cjs");
 
 const SCHOOL_CODE = "OFUQ", SCHOOL_NAME = "مدرسة الأفق النموذجية";
+// One admin per department (migration 070). IT and the platform work across the system; the others in this school.
+const DEPARTMENT_ACCOUNTS = [
+  ["it", "ofuq.it", "موظف تقنية المعلومات", "قسم تقنية المعلومات (IT)"],
+  ["admissions", "ofuq.admissions", "موظفة القبول والتسجيل", "قسم القبول والتسجيل وتهيئة المدرسة"],
+  ["finance", "ofuq.finance", "محاسب المدرسة", "قسم المالية والرواتب"],
+  ["hr", "ofuq.hr", "موظفة الموارد البشرية", "قسم الموارد البشرية (HR)"],
+  ["services", "ofuq.services", "موظف الخدمات المدرسية", "قسم الخدمات المدرسية"],
+  ["platform", "ofuq.platform", "مسؤول المنصة والتراخيص", "إدارة المنصة والتراخيص"],
+];
 const YEAR = { code: "2026-2027", name: "2026/2027", start: "2026-08-30", end: "2027-06-30" };
 const TERMS = [{ code: "T1", name: "الفصل الدراسي الأول", start: "2026-08-30", end: "2027-01-14", status: "active" },
   { code: "T2", name: "الفصل الدراسي الثاني", start: "2027-02-07", end: "2027-06-30", status: "planned" }];
@@ -132,6 +141,9 @@ async function seed({ admin, sql, password, client, log = console.log, people = 
     supervisors.push({ p, subjects, employee: await employee(p, "supervisor", `E000${i + 2}`, i ? "إشراف تربوي - العلوم والرياضيات" : "إشراف تربوي - اللغات والإنسانيات") });
   }
 
+  for (const [department, username, name] of DEPARTMENT_ACCOUNTS)
+    await must("department admin " + username, "/api/admin/users", "POST", { name, username, role: "admin", scope: ["it", "platform"].includes(department) ? "global" : "school:" + school, departments: [department] });
+
   const demand = {}; // subject -> [{section, periods}]
   for (const s of sections) for (const [code, periods] of Object.entries(D.planOf(s.grade, s.stream))) (demand[code] ||= []).push({ section: s, periods });
   const teachers = [];
@@ -223,7 +235,7 @@ async function seed({ admin, sql, password, client, log = console.log, people = 
   log(`guardians: ${families.length} (${Date.now() - started} ms)`);
 
   // ---- The shared demo password on every account of this school.
-  const ids = sql(`SELECT CONVERT(char(36),u.UserId) FROM security.UserAccount u WHERE EXISTS(SELECT 1 FROM security.UserRole ur WHERE ur.UserId=u.UserId AND ur.SchoolId='${school}');`).split(/\s+/).filter(Boolean);
+  const ids = sql(`SELECT CONVERT(char(36),u.UserId) FROM security.UserAccount u WHERE EXISTS(SELECT 1 FROM security.UserRole ur WHERE ur.UserId=u.UserId AND ur.SchoolId='${school}') OR u.Username IN (${DEPARTMENT_ACCOUNTS.map((a) => `N'${a[1]}'`).join(",")});`).split(/\s+/).filter(Boolean);
   const hashes = [];
   for (let i = 0; i < ids.length; i += 8) hashes.push(...await Promise.all(ids.slice(i, i + 8).map(() => hashPassword(password))));
   for (let i = 0; i < ids.length; i += 200)
@@ -313,7 +325,8 @@ function report(result) {
     "## حساب لكل دور", "", "| الدور | اسم المستخدم | الاسم |", "|---|---|---|",
     `| الآدمن | \`ofuq.admin\` | آدمن عون (عام على كل المدارس) |`,
     `| المدير | \`${result.principal.username}\` | ${result.principal.first[0]} ${result.principal.family[0]} |`,
-    ...result.supervisors.map((s) => `| المشرف | \`${s.p.username}\` | ${s.p.first[0]} ${s.p.family[0]} |`)];
+    ...result.supervisors.map((s) => `| المشرف | \`${s.p.username}\` | ${s.p.first[0]} ${s.p.family[0]} |`),
+    ...DEPARTMENT_ACCOUNTS.map(([, username, name, title]) => `| آدمن ${title} | \`${username}\` | ${name} |`)];
   const homeroomT = result.sections.find((s) => s.homeroom)?.homeroom;
   if (homeroomT) lines.push(`| المعلم | \`${homeroomT.person.username}\` | ${homeroomT.person.first[0]} ${homeroomT.person.family[0]} (${D.subjects.find((x) => x[0] === homeroomT.subject)[1]}) |`);
   const fam = result.families.find((f) => f.kids.length >= 2) || result.families[0];

@@ -20,25 +20,18 @@ const esc = (v) =>
   );
 
 const departmentDefinitions = [
-  {
-    key: "setup",
-    number: "القسم 2",
-    title: "قسم تهيئة المدرسة",
-    icon: "domain",
-    subtitle: "تهيئة السنة الدراسية والفصول والصفوف والشعب وسعتها، وتسكين الطلاب في الشعب، وإعداد سياسات العلامات.",
-    ids: ["academic", "timetable-setup", "enrollments", "grading-policies", "year-end"],
-  },
+  // Admissions and registration also runs the school set-up (migration 072).
   {
     key: "admissions",
-    number: "القسم 3",
+    number: "القسم 2",
     title: "قسم القبول والتسجيل",
     icon: "how_to_reg",
-    subtitle: "استقبال طلبات القبول الجديدة، وإدارة ملفات الطلاب وأولياء أمورهم وروابط الأسرة.",
-    ids: ["admissions", "students", "guardians", "family"],
+    subtitle: "استقبال طلبات القبول وأولياء الأمور، وملفات الطلاب وروابط الأسرة، وتهيئة السنة الدراسية والصفوف والشعب وتسكين الطلاب وسياسات العلامات ونهاية السنة.",
+    ids: ["admissions", "students", "guardians", "family", "academic", "timetable-setup", "enrollments", "grading-policies", "year-end"],
   },
   {
     key: "finance",
-    number: "القسم 4",
+    number: "القسم 3",
     title: "قسم المالية والرواتب",
     icon: "account_balance_wallet",
     subtitle: "إدارة مدخولات المدرسة المالية وأقساط الطلاب والرسوم والإيصالات، ومسيرات رواتب الموظفين.",
@@ -46,7 +39,7 @@ const departmentDefinitions = [
   },
   {
     key: "hr",
-    number: "القسم 5",
+    number: "القسم 4",
     title: "قسم الموارد البشرية (HR)",
     icon: "badge",
     subtitle: "إدارة ملفات الموظفين والكادر، وإبرام عقود العمل والبدلات، ومراجعة الإجازات وأرصدتها.",
@@ -54,7 +47,7 @@ const departmentDefinitions = [
   },
   {
     key: "services",
-    number: "القسم 6",
+    number: "القسم 5",
     title: "قسم الخدمات المدرسية",
     icon: "directions_bus",
     subtitle: "النقل المدرسي والحافلات والمسارات ورحلات الصعود والنزول، والعيادة والملفات الصحية للطلاب.",
@@ -62,7 +55,7 @@ const departmentDefinitions = [
   },
   {
     key: "platform",
-    number: "القسم 7",
+    number: "القسم 6",
     title: "إدارة المنصة والتراخيص",
     icon: "corporate_fare",
     subtitle: "المؤسسات والفروع وباقات الترخيص وحدودها وفترات سريانها.",
@@ -331,7 +324,7 @@ async function boot() {
       navGroup("قسم تقنية المعلومات (IT)", itLinksHtml, "it") +
       groupedDepartments.map((d) => navGroup(d.title, d.modules.map(navButton).join(""), d.key)).join("");
 
-    const filterTabsHtml = `<nav class="ops-dept-tabs" aria-label="التنقل بين الأقسام الإدارية الخمسة">
+    const filterTabsHtml = `<nav class="ops-dept-tabs" aria-label="التنقل بين الأقسام الإدارية">
       <button type="button" class="ops-dept-tab is-active" data-ops-dept-filter="all" aria-pressed="true">
         <span class="material-symbols-outlined" aria-hidden="true">apps</span>
         <span>جميع الأقسام</span>

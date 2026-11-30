@@ -15,7 +15,7 @@
     
     <link rel="stylesheet" href="assets/css/variables.css">
     <link rel="stylesheet" href="assets/css/admin-dashboard.css?v=users-paging-20261130">
-    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "7" : "users-paging-20261130")"></script>
+    <script type="module" src="js/features/admin-dashboard.js?v=@(Runtime.DemoMode ? "8" : "setup-admissions-20261130")"></script>
   
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
     <link rel="stylesheet" href="assets/css/sidebar.css?v=nav-rail-1">
@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="assets/css/components.css?v=1">
     <link rel="stylesheet" href="assets/css/app-shell.css?v=1">
     <script src="js/config/app-config.js"></script>
-    <script src="js/config/roles.js?v=departments-20261124" asp-append-version="true"></script>
+    <script src="js/config/roles.js?v=setup-admissions-20261130" asp-append-version="true"></script>
     <script src="js/utils/shared.js"></script>
     <script src="js/services/http-client.js"></script>
     @if (Runtime.DemoMode) { <script src="js/services/demo-store.js"></script> }
@@ -53,7 +53,7 @@
             <div>
               <p class="admin-eyebrow">منصة عون التعليمية · الإدارة المركزية</p>
               <h1 data-page-title>نظرة عامة (IT)</h1>
-              <p data-page-description>إدارة حسابات المنظومة والأقسام الإدارية الخمسة للمدرسة.</p>
+              <p data-page-description>إدارة حسابات المنظومة والأقسام الإدارية للمدرسة.</p>
             </div>
             <span class="admin-date" data-current-date></span>
           </div>
@@ -61,13 +61,13 @@
           <p class="admin-live-region" data-admin-status role="status" aria-live="polite"></p>
 
           <section class="admin-view" id="view-overview" data-panel="overview" aria-labelledby="overview-heading">
-            <h2 class="admin-visually-hidden" id="overview-heading">ملخص المنظومة والأقسام الخمسة</h2>
+            <h2 class="admin-visually-hidden" id="overview-heading">ملخص المنظومة والأقسام الإدارية</h2>
 
             <div class="admin-banner">
               <div class="admin-banner__content">
-                <span class="admin-banner__tag">بوابة مسؤول النظام · 7 أقسام متكاملة</span>
+                <span class="admin-banner__tag">بوابة مسؤول النظام · 6 أقسام متكاملة</span>
                 <h2>مرحبًا، <span data-admin-name>@(ViewData["Account"] is awn_mvc.Authentication.AccountSession account ? account.Name : "آدمن النظام")</span></h2>
-                <p>صلاحياتك منظمة في 7 أقسام: تقنية المعلومات (IT)، تهيئة المدرسة والشعب، القبول والتسجيل، المالية والرواتب، الموارد البشرية (HR)، الخدمات المدرسية، وإدارة المنصة والتراخيص.</p>
+                <p>صلاحياتك منظمة في 6 أقسام: تقنية المعلومات (IT)، القبول والتسجيل (ومعه تهيئة المدرسة والشعب)، المالية والرواتب، الموارد البشرية (HR)، الخدمات المدرسية، وإدارة المنصة والتراخيص.</p>
                 <div class="admin-banner__actions">
                   <button type="button" class="admin-hero-btn admin-hero-btn--primary" data-quick-add-user>
                     <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
@@ -118,11 +118,11 @@
               </article>
             </div>
 
-            <section class="admin-departments-section" aria-label="الأقسام الإدارية الخمسة">
+            <section class="admin-departments-section" aria-label="الأقسام الإدارية الأربعة">
               <div class="admin-section-header">
                 <div>
                   <span class="admin-eyebrow">الهيكلة المعتمدة لدور الآدمن</span>
-                  <h2>الأقسام الإدارية الخمسة</h2>
+                  <h2>الأقسام الإدارية الأربعة</h2>
                   <p>اختر أي خدمة فرعية للانتقال إليها مباشرةً بضغطة واحدة، أو افتح القسم الكامل لاستعراض جميع أدواته.</p>
                 </div>
               </div>
@@ -164,60 +164,16 @@
                   </footer>
                 </article>
 
-                <!-- القسم 2: تهيئة المدرسة والشعب -->
-                <article class="admin-dept-card admin-dept-card--setup">
-                  <header class="admin-dept-card__head">
-                    <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">domain</span>
-                    <div class="admin-dept-card__titles">
-                      <span class="admin-dept-badge">القسم 2 · تهيئة المدرسة</span>
-                      <h3>تهيئة المدرسة والشعب</h3>
-                    </div>
-                  </header>
-                  <p class="admin-dept-card__desc">إعداد السنة الدراسية والفصول والصفوف والشعب وسعتها الاستيعابية، وتسكين الطلاب في الشعب، وإعداد سياسات العلامات.</p>
-                  <div class="admin-service-list" role="list">
-                    <a class="admin-service-row" href="/admin-operations.html?dept=setup&amp;view=academic">
-                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
-                      <span class="admin-service-row__copy">
-                        <strong>تهيئة السنة الدراسية والشعب</strong>
-                        <small>الأعوام، الفصول، الصفوف، الشعب وسعتها، والمباحث</small>
-                      </span>
-                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    </a>
-                    <a class="admin-service-row" href="/admin-operations.html?dept=setup&amp;view=enrollments">
-                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">chair_alt</span>
-                      <span class="admin-service-row__copy">
-                        <strong>تسكين الطلاب في الشعب</strong>
-                        <small>توزيع الطلبة على الشعب ومتابعة أعدادهم وسعة كل شعبة</small>
-                      </span>
-                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    </a>
-                    <a class="admin-service-row" href="/admin-operations.html?dept=setup&amp;view=grading-policies">
-                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">tune</span>
-                      <span class="admin-service-row__copy">
-                        <strong>سياسات توزيع العلامات</strong>
-                        <small>ضبط أوزان الفئات التقييمية للعام الدراسي</small>
-                      </span>
-                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    </a>
-                  </div>
-                  <footer class="admin-dept-card__foot">
-                    <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup">
-                      <span>فتح قسم تهيئة المدرسة</span>
-                      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    </a>
-                  </footer>
-                </article>
-
-                <!-- القسم 3: القبول والتسجيل -->
+                <!-- القسم 2: القبول والتسجيل (ومعه تهيئة المدرسة) -->
                 <article class="admin-dept-card admin-dept-card--admissions">
                   <header class="admin-dept-card__head">
                     <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
                     <div class="admin-dept-card__titles">
-                      <span class="admin-dept-badge">القسم 3 · القبول والتسجيل</span>
+                      <span class="admin-dept-badge">القسم 2 · القبول والتسجيل</span>
                       <h3>قبول وتسجيل الطلاب وأولياء الأمور</h3>
                     </div>
                   </header>
-                  <p class="admin-dept-card__desc">استقبال طلبات القبول الجديدة، وإدارة ملفات الطلاب وأولياء أمورهم، وربط كل طالب بولي أمره.</p>
+                  <p class="admin-dept-card__desc">استقبال طلبات القبول وأولياء الأمور، وملفات الطلاب وروابط الأسرة، وتهيئة السنة الدراسية والصفوف والشعب وتسكين الطلاب وسياسات العلامات.</p>
                   <div class="admin-service-list" role="list">
                     <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=admissions">
                       <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">assignment_ind</span>
@@ -251,6 +207,30 @@
                       </span>
                       <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
                     </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=academic">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                      <span class="admin-service-row__copy">
+                        <strong>تهيئة السنة الدراسية والشعب</strong>
+                        <small>الأعوام، الفصول، الصفوف، الشعب وسعتها، والمباحث</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=enrollments">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">chair_alt</span>
+                      <span class="admin-service-row__copy">
+                        <strong>تسكين الطلاب في الشعب</strong>
+                        <small>توزيع الطلبة على الشعب ومتابعة أعدادهم وسعة كل شعبة</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
+                    <a class="admin-service-row" href="/admin-operations.html?dept=admissions&amp;view=grading-policies">
+                      <span class="admin-service-row__icon material-symbols-outlined" aria-hidden="true">tune</span>
+                      <span class="admin-service-row__copy">
+                        <strong>سياسات توزيع العلامات</strong>
+                        <small>ضبط أوزان الفئات التقييمية للعام الدراسي</small>
+                      </span>
+                      <span class="admin-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    </a>
                   </div>
                   <footer class="admin-dept-card__foot">
                     <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions">
@@ -260,12 +240,12 @@
                   </footer>
                 </article>
 
-                <!-- القسم 4: المالية والرواتب -->
+                <!-- القسم 3: المالية والرواتب -->
                 <article class="admin-dept-card admin-dept-card--finance">
                   <header class="admin-dept-card__head">
                     <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
                     <div class="admin-dept-card__titles">
-                      <span class="admin-dept-badge">القسم 4 · المالية والرواتب</span>
+                      <span class="admin-dept-badge">القسم 3 · المالية والرواتب</span>
                       <h3>المالية وأقساط الطلاب والرواتب</h3>
                     </div>
                   </header>
@@ -296,12 +276,12 @@
                   </footer>
                 </article>
 
-                <!-- القسم 5: الموارد البشرية (HR) -->
+                <!-- القسم 4: الموارد البشرية (HR) -->
                 <article class="admin-dept-card admin-dept-card--hr">
                   <header class="admin-dept-card__head">
                     <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">badge</span>
                     <div class="admin-dept-card__titles">
-                      <span class="admin-dept-badge">القسم 5 · الموارد البشرية (HR)</span>
+                      <span class="admin-dept-badge">القسم 4 · الموارد البشرية (HR)</span>
                       <h3>شؤون وعقود الموظفين</h3>
                     </div>
                   </header>
@@ -434,66 +414,14 @@
             </div>
           </section>
 
-          <section class="admin-view" id="view-dept-setup" data-panel="dept-setup" aria-labelledby="dept-setup-heading" hidden>
-            <div class="admin-dept-hero admin-dept-hero--setup">
-              <div class="admin-dept-hero__main">
-                <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">domain</span>
-                <div>
-                  <span class="admin-dept-badge">القسم الثاني · تهيئة المدرسة</span>
-                  <h2 id="dept-setup-heading">قسم تهيئة المدرسة وتسكين الشعب</h2>
-                  <p>تهيئة البنية الأكاديمية للعام الدراسي، ضبط الشعب وسعتها، تسكين الطلاب في الشعب، وإعداد سياسات العلامات.</p>
-                </div>
-              </div>
-              <a class="admin-primary-button" href="/admin-operations.html?dept=setup">فتح مساحة عمل التهيئة الكاملة ←</a>
-            </div>
-            <div class="admin-step-grid">
-              <article class="admin-step-card">
-                <div class="admin-step-card__top">
-                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
-                  <span class="admin-step-num">الخدمة 1</span>
-                </div>
-                <h3>تهيئة السنة الدراسية والشعب</h3>
-                <p>إنشاء وتفعيل السنوات الدراسية والفصول والمراحل والصفوف والشعب، وتحديد السعة الاستيعابية لكل شعبة والمباحث الدراسية.</p>
-                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup&amp;view=academic">
-                  <span>بدء تهيئة الهيكل الأكاديمي</span>
-                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                </a>
-              </article>
-              <article class="admin-step-card">
-                <div class="admin-step-card__top">
-                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">chair_alt</span>
-                  <span class="admin-step-num">الخدمة 2</span>
-                </div>
-                <h3>تسكين الطلاب في الشعب</h3>
-                <p>توزيع وتسكين الطلبة المسجلين في الصفوف والشعب الدراسية، نقلهم بين الشعب، ومتابعة أعداد الطلاب مقارنةً بسعة كل شعبة.</p>
-                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup&amp;view=enrollments">
-                  <span>فتح تسكين الطلاب في الشعب</span>
-                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                </a>
-              </article>
-              <article class="admin-step-card">
-                <div class="admin-step-card__top">
-                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">tune</span>
-                  <span class="admin-step-num">الخدمة 3</span>
-                </div>
-                <h3>سياسات توزيع العلامات</h3>
-                <p>إعداد سياسات التقييم وتوزيع أوزان العلامات (الشهر الأول، الشهر الثاني، المشاركة، الاختبار النهائي) حسب الصف والمبحث.</p>
-                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=setup&amp;view=grading-policies">
-                  <span>فتح سياسات العلامات</span>
-                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                </a>
-              </article>
-            </div>
-          </section>
-
           <section class="admin-view" id="view-dept-admissions" data-panel="dept-admissions" aria-labelledby="dept-admissions-heading" hidden>
             <div class="admin-dept-hero admin-dept-hero--admissions">
               <div class="admin-dept-hero__main">
                 <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
                 <div>
-                  <span class="admin-dept-badge">القسم الثالث · القبول والتسجيل</span>
+                  <span class="admin-dept-badge">القسم الثاني · القبول والتسجيل</span>
                   <h2 id="dept-admissions-heading">قسم قبول وتسجيل الطلاب وأولياء أمورهم</h2>
-                  <p>إدارة دورة قبول الطلبة الجدد بالكامل، وملفات الطلاب وأولياء الأمور، والربط الأسري بينهم.</p>
+                  <p>إدارة دورة قبول الطلبة الجدد بالكامل، وملفات الطلاب وأولياء الأمور والربط الأسري بينهم، وتهيئة السنة الدراسية والشعب وتسكين الطلاب وسياسات العلامات.</p>
                 </div>
               </div>
               <a class="admin-primary-button" href="/admin-operations.html?dept=admissions">فتح مساحة عمل القبول والتسجيل ←</a>
@@ -547,6 +475,42 @@
                   <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
                 </a>
               </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                  <span class="admin-step-num">الخدمة 5</span>
+                </div>
+                <h3>تهيئة السنة الدراسية والشعب</h3>
+                <p>إنشاء وتفعيل السنوات الدراسية والفصول والمراحل والصفوف والشعب، وتحديد السعة الاستيعابية لكل شعبة والمباحث الدراسية.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=academic">
+                  <span>بدء تهيئة الهيكل الأكاديمي</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">chair_alt</span>
+                  <span class="admin-step-num">الخدمة 6</span>
+                </div>
+                <h3>تسكين الطلاب في الشعب</h3>
+                <p>توزيع وتسكين الطلبة المسجلين في الصفوف والشعب الدراسية، نقلهم بين الشعب، ومتابعة أعداد الطلاب مقارنةً بسعة كل شعبة.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=enrollments">
+                  <span>فتح تسكين الطلاب في الشعب</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
+              <article class="admin-step-card">
+                <div class="admin-step-card__top">
+                  <span class="admin-step-icon material-symbols-outlined" aria-hidden="true">tune</span>
+                  <span class="admin-step-num">الخدمة 7</span>
+                </div>
+                <h3>سياسات توزيع العلامات</h3>
+                <p>إعداد سياسات التقييم وتوزيع أوزان العلامات (الشهر الأول، الشهر الثاني، المشاركة، الاختبار النهائي) حسب الصف والمبحث.</p>
+                <a class="admin-primary-button admin-dept-btn-full" href="/admin-operations.html?dept=admissions&amp;view=grading-policies">
+                  <span>فتح سياسات العلامات</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                </a>
+              </article>
             </div>
           </section>
 
@@ -555,7 +519,7 @@
               <div class="admin-dept-hero__main">
                 <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
                 <div>
-                  <span class="admin-dept-badge">القسم الرابع · المالية والرواتب</span>
+                  <span class="admin-dept-badge">القسم الثالث · المالية والرواتب</span>
                   <h2 id="dept-finance-heading">قسم المالية وأقساط الطلاب ورواتب الموظفين</h2>
                   <p>إدارة إيرادات المدرسة وأقساط الطلاب والرسوم والإيصالات، ومسيرات رواتب الموظفين الشهرية.</p>
                 </div>
@@ -595,7 +559,7 @@
               <div class="admin-dept-hero__main">
                 <span class="admin-dept-icon material-symbols-outlined" aria-hidden="true">badge</span>
                 <div>
-                  <span class="admin-dept-badge">القسم الخامس · الموارد البشرية (HR)</span>
+                  <span class="admin-dept-badge">القسم الرابع · الموارد البشرية (HR)</span>
                   <h2 id="dept-hr-heading">قسم الموارد البشرية وعقود الموظفين</h2>
                   <p>إدارة ملفات الكادر الوظيفية، وإبرام وتجديد عقود عمل الموظفين والبدلات، وإجازات الإدارة وأرصدتها.</p>
                 </div>
