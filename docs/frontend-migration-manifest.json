@@ -1,14 +1,14 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "HR and admissions inner pages: balances table, leave cancel step, timetable tabs",
+  "scope": "Sign-in page: forgotten-password request; IT overview lists the requests",
   "pages": [
     {
       "source": "index.html",
       "view": "Views/Home/Index.cshtml",
       "route": "/index.html",
       "sha256": "9bf48b33ac8296c31b6e06cf31002f194c65cf095588c93f7343d6f216b16526",
-      "domSha256": "9c708330177eb40ad7078ed523d03621de02e14fd005d1e656148e2c45ca24c2"
+      "domSha256": "7756650fe0ede40b7cb4062c77202c3439c5756d710c5ca58d96bd2478e786a6"
     },
     {
       "source": "about.html",
@@ -22,7 +22,7 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "9d76c282051aad4f42f4b6c721efc4f1b1edb90eaa81af032d6d80b27e52f790"
+      "domSha256": "a13644aef7cacb761fc54aa6a0933d5c830a76fa31cf49b60efd7aa2953bd671"
     },
     {
       "source": "principal-dashboard.html",
@@ -79,7 +79,7 @@
     },
     {
       "path": "assets/css/admin-dashboard.css",
-      "sha256": "0e08a7dafa9085562d12cc3747f823222d0be1e5e1c6e45a42516eb20e4ed7bc"
+      "sha256": "885d269a0cc88a4e5fb9d0141aba3b8ec43baabad71cca89fd40971265bc2958"
     },
     {
       "path": "assets/css/app-shell.css",
@@ -123,7 +123,7 @@
     },
     {
       "path": "assets/css/index.css",
-      "sha256": "8559fa26e90b7b00ae6f3060626e95eb428a7c9b97c63ce2b0e4c6cbd6f4f301"
+      "sha256": "f4db848af37970a9875a6f13cdc6a1c03f16be1346346bc8e47777fc1041c9ae"
     },
     {
       "path": "assets/css/openemis-exchange.css",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "92c028af5317c073a5dca447c7bad064c64c8e13af6ee46a1c2bd64b9d57f307",
+      "sha256": "da25d20549a421387f1893f3bc274ecd6de0f0ed6a3f3c05069d49f462097b4c",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -249,7 +249,7 @@
     },
     {
       "path": "js/features/auth.js",
-      "sha256": "2e33da4e899c3fa05e24598110489de035fce5a9ff8da69e95788eadb0159ddd"
+      "sha256": "25ad2f0581698bf407b98d0c6067e449755781b13eff8314df436ba9fb060eaf"
     },
     {
       "path": "js/features/daily-plan-editor.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T11:03:11.332Z",
-  "previousManifestSha256": "18fd74156108635a61059425a9a92ddba9aab09566a14844ade0f88b5c08755b",
+  "updatedAt": "2026-12-01T11:50:35.370Z",
+  "previousManifestSha256": "fb99a7ea83d2f2b3d3db93b4b999d5bce64088de3ceb8cba07c9fe90c0824f9c",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

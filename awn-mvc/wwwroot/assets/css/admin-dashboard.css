@@ -216,3 +216,18 @@
 [data-panel="users"] .admin-table td:nth-child(3) { min-width: 7rem; max-width: 9rem; }
 /* On a desktop card the columns above fit; the fixed 58rem minimum only forced a scroll that hid the actions. */
 @media (min-width: 1024px) { .admin-table--users { min-width: 0; } }
+/* Password help requests on the IT overview: who asked, when, and the two decisions IT can take. */
+.admin-help { margin-block: 1.25rem 0; padding: 1.1rem 1.25rem; border-color: var(--color-warning-soft); }
+.admin-help__head { display: flex; align-items: flex-start; gap: .85rem; margin-bottom: .85rem; }
+.admin-help__head h2 { margin: 0; font-size: 1.05rem; display: flex; align-items: center; gap: .5rem; }
+.admin-help__head p { margin: .3rem 0 0; color: var(--color-text-muted); font-size: .82rem; line-height: 1.7; }
+.admin-help__icon { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: var(--color-warning-soft); color: var(--color-warning); font-size: 1.35rem; }
+.admin-help__count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: 999px; background: var(--color-brand); color: var(--color-on-brand); font-size: .78rem; }
+.admin-help__list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.admin-help__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem .9rem; border: 1px solid var(--color-border); border-radius: .75rem; background: var(--color-surface); }
+.admin-help__who { display: grid; gap: .1rem; min-width: 0; }
+.admin-help__who strong { font-size: .92rem; }
+.admin-help__who span { color: var(--color-text-secondary); font-size: .82rem; text-align: right; }
+.admin-help__who small { color: var(--color-text-muted); font-size: .78rem; }
+.admin-help__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.admin-help__note { color: var(--color-text-muted); font-size: .8rem; }

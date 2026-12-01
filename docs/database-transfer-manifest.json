@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-11-30T17:39:56.001Z",
-  "scope": "Re-baselined 2026-11-30 after migration 072 (the school set-up department is folded into admissions and registration) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
+  "verifiedAt": "2026-12-01T11:50:03.393Z",
+  "scope": "Re-baselined 2026-12-01 after migration 073 (password help requests: a forgotten password is asked for from the sign-in page and answered by IT with the existing temporary-password reset) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
   "database": "Awn",
   "counts": {
     "tables": 144,
     "columns": 1188,
     "foreignKeys": 331,
-    "migrations": 72
+    "migrations": 73
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -18,7 +18,7 @@
     },
     {
       "path": "database/catalog/erd-metadata.json",
-      "sha256": "19cfb9072150f630ef6ae15809df2aeee27bceb01a3b018830926a7d5ec8aa29"
+      "sha256": "a4497ca1c1c8a6c13fde7d7ac312dcaffb22275791f374478a9f81914b9c023d"
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "4bee2e42b18b26077cc2ca95e43e369613f4465c90c34c41c87b61f7515531fd"
+      "sha256": "03ff6a972c6f510ea287c25dd7e1eb6d662e9ad2c0805d85b71fda158c70d6cf"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -499,6 +499,10 @@
     {
       "path": "database/migrations/072_setup_in_admissions.sql",
       "sha256": "7f033232bfef883c5ed26df5da172306b0eab0bca29b7bad52649ac9c0ccd980"
+    },
+    {
+      "path": "database/migrations/073_password_help_requests.sql",
+      "sha256": "dc20f4801a4d83c1e864a7b5429a231e3b52a3dc8b67ee06875ec9b1b9754a77"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",

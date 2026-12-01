@@ -6110,6 +6110,31 @@ IF EXISTS(SELECT 1 FROM security.Permission p WHERE p.Code IN(''school.manage'',
   THROW 52720,''The admissions department did not receive every set-up permission.'',1;
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(72,N''072_setup_in_admissions.sql'',0x7f033232bfef883c5ed26df5da172306b0eab0bca29b7bad52649ac9c0ccd980,''executed'');';
+ -- BEGIN 073_password_help_requests.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+-- Password help. A user who forgot their password asks from the sign-in page; the request reaches the school''s
+-- IT admins, who confirm the person and issue a temporary password through the existing reset (which forces a
+-- change at the next sign-in). There is no e-mail or SMS recovery. A request changes nothing on the account,
+-- proves only that someone typed the username, and is closed by the reset or dismissed by IT.
+CREATE TABLE security.PasswordHelpRequest(
+ PasswordHelpRequestId uniqueidentifier NOT NULL CONSTRAINT DF_PasswordHelpRequest_Id DEFAULT NEWSEQUENTIALID(),
+ UserId uniqueidentifier NOT NULL,
+ RequestedAtUtc datetime2(3) NOT NULL CONSTRAINT DF_PasswordHelpRequest_RequestedAt DEFAULT SYSUTCDATETIME(),
+ Status varchar(12) NOT NULL CONSTRAINT DF_PasswordHelpRequest_Status DEFAULT ''open'',
+ ClosedByUserId uniqueidentifier NULL,
+ ClosedAtUtc datetime2(3) NULL,
+ CONSTRAINT PK_PasswordHelpRequest PRIMARY KEY(PasswordHelpRequestId),
+ CONSTRAINT FK_PasswordHelpRequest_User FOREIGN KEY(UserId) REFERENCES security.UserAccount(UserId),
+ CONSTRAINT FK_PasswordHelpRequest_ClosedBy FOREIGN KEY(ClosedByUserId) REFERENCES security.UserAccount(UserId),
+ CONSTRAINT CK_PasswordHelpRequest_Status CHECK(Status IN(''open'',''resolved'',''dismissed'')),
+ CONSTRAINT CK_PasswordHelpRequest_Closed CHECK((Status=''open'' AND ClosedAtUtc IS NULL AND ClosedByUserId IS NULL) OR (Status<>''open'' AND ClosedAtUtc IS NOT NULL))
+);
+-- One open request per account: asking again does not add rows.
+CREATE UNIQUE INDEX UX_PasswordHelpRequest_OpenPerUser ON security.PasswordHelpRequest(UserId) WHERE Status=''open'';
+CREATE INDEX IX_PasswordHelpRequest_Open ON security.PasswordHelpRequest(Status,RequestedAtUtc) INCLUDE(UserId);
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(73,N''073_password_help_requests.sql'',0xdc20f4801a4d83c1e864a7b5429a231e3b52a3dc8b67ee06875ec9b1b9754a77,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

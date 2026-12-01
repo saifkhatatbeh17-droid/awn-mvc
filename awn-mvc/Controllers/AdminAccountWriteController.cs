@@ -60,6 +60,16 @@ public sealed class AdminAccountWriteController(AdminAccountManagement managemen
             }
         });
     });
+    // Password help requests filed from the sign-in page (migration 073).
+    [HttpGet("password-help")]
+    public Task<IActionResult> PasswordHelp(CancellationToken cancellation) => Execute(async actor =>
+        Ok(new { success = true, data = new { records = await management.PasswordHelpRequestsAsync(actor, cancellation) } }));
+    [HttpPost("password-help/{requestId:guid}/dismiss")]
+    public Task<IActionResult> DismissPasswordHelp(Guid requestId, CancellationToken cancellation) => Execute(async actor =>
+    {
+        await management.DismissPasswordHelpAsync(actor, requestId, cancellation);
+        return Ok(new { success = true, data = new { id = requestId } });
+    });
     [HttpPost("{id:guid}/password-reset")]
     public Task<IActionResult> ResetPassword(Guid id, CancellationToken cancellation) => Execute(async actor =>
     {

@@ -362,9 +362,87 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
             ("@hash", SqlDbType.NVarChar, hasher.HashPassword(account, temporary)), ("@scheme", SqlDbType.NVarChar, AccountRules.Scheme), ("@id", SqlDbType.UniqueIdentifier, id)))
             await update.ExecuteNonQueryAsync(cancellation);
         await AuditAsync(connection, transaction, actor, id, "users.password.reset", null, null, cancellation);
+        // The reset answers the account's open password-help request (migration 073).
+        await using (var close = Command(connection, transaction, "UPDATE security.PasswordHelpRequest SET Status='resolved',ClosedByUserId=@actor,ClosedAtUtc=SYSUTCDATETIME() WHERE UserId=@id AND Status='open';",
+            ("@actor", SqlDbType.UniqueIdentifier, actor.Id), ("@id", SqlDbType.UniqueIdentifier, id)))
+            await close.ExecuteNonQueryAsync(cancellation);
         await transaction.CommitAsync(cancellation);
         tickets.RevokeUser(id);
         return temporary;
+    }
+
+    // Password help (migration 073). Someone who forgot their password asks from the sign-in page; IT confirms the
+    // person and issues a temporary password with ResetPasswordAsync. There is no e-mail or SMS recovery.
+
+    /// <summary>Anonymous. Files one open request for an active account and says nothing back: unknown, inactive and
+    /// already-asked usernames end the same way. It changes nothing on the account and takes no account locks.</summary>
+    public async Task RequestPasswordHelpAsync(string? username, CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(username) || username.Length > 120)
+            return;
+        await using var connection = accounts.Connect();
+        await connection.OpenAsync(cancellation);
+        await using var command = new SqlCommand("""
+            INSERT security.PasswordHelpRequest(UserId)
+            SELECT u.UserId FROM security.UserAccount u
+            WHERE u.NormalizedUsername=@name AND u.Status='active'
+              AND NOT EXISTS(SELECT 1 FROM security.PasswordHelpRequest p WHERE p.UserId=u.UserId AND p.Status='open');
+            """, connection);
+        command.Parameters.Add("@name", SqlDbType.NVarChar, 256).Value = AccountRules.Normalize(username);
+        try { await command.ExecuteNonQueryAsync(cancellation); }
+        catch (SqlException e) when (e.Number is 2601 or 2627) { /* a second request at the same moment: one is enough */ }
+    }
+
+    /// <summary>Open requests for IT. A request only proves someone typed the username, so requests older than two
+    /// weeks, or older than the account's last successful sign-in, are left out.</summary>
+    public async Task<IReadOnlyList<object>> PasswordHelpRequestsAsync(AccountSession actor, CancellationToken cancellation)
+    {
+        RequireManager(actor);
+        await using var connection = accounts.Connect();
+        await connection.OpenAsync(cancellation);
+        if (!await SqlPermissionGate.AllowsAsync(connection, null, actor, "users.manage", cancellation))
+            throw new AccountProblem(403, "لا تملك صلاحية تعديل الحسابات.");
+        await using var command = new SqlCommand("""
+            SELECT TOP(100) h.PasswordHelpRequestId,h.RequestedAtUtc,u.UserId,u.Username,
+                COALESCE(NULLIF(p.PreferredName,N''),NULLIF(CONCAT(p.GivenName,N' ',p.FamilyName),N' '),u.Username),
+                (SELECT TOP(1) r.Code FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId
+                 WHERE ur.UserId=u.UserId AND ur.Status='active' ORDER BY CASE r.Code WHEN 'admin' THEN 0 ELSE 1 END)
+            FROM security.PasswordHelpRequest h
+            JOIN security.UserAccount u ON u.UserId=h.UserId
+            LEFT JOIN people.Person p ON p.PersonId=u.PersonId
+            WHERE h.Status='open' AND u.Status='active' AND h.RequestedAtUtc>=DATEADD(day,-14,SYSUTCDATETIME())
+              AND (u.LastSignInAtUtc IS NULL OR u.LastSignInAtUtc<h.RequestedAtUtc)
+            ORDER BY h.RequestedAtUtc DESC;
+            """, connection);
+        var rows = new List<(Guid Id, DateTime At, Guid User, string Username, string Name, string? Role)>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellation))
+            while (await reader.ReadAsync(cancellation))
+                rows.Add((reader.GetGuid(0), reader.GetDateTime(1), reader.GetGuid(2), reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5)));
+        var result = new List<object>();
+        foreach (var r in rows)
+            result.Add(new { id = r.Id, requestedAt = DateTime.SpecifyKind(r.At, DateTimeKind.Utc), userId = r.User, username = r.Username, name = r.Name, role = r.Role,
+                canReset = r.User != actor.Id && await MayManageAsync(connection, null, actor, r.User, cancellation) });
+        return result;
+    }
+
+    /// <summary>IT closes a request without a reset, for example when the person could not be confirmed.</summary>
+    public async Task DismissPasswordHelpAsync(AccountSession actor, Guid requestId, CancellationToken cancellation)
+    {
+        RequireManager(actor);
+        await using var connection = accounts.Connect();
+        await connection.OpenAsync(cancellation);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellation);
+        if (!await SqlPermissionGate.AllowsAsync(connection, transaction, actor, "users.manage", cancellation))
+            throw new AccountProblem(403, "لا تملك صلاحية تعديل الحسابات.");
+        Guid user;
+        await using (var find = Command(connection, transaction, "SELECT UserId FROM security.PasswordHelpRequest WITH(UPDLOCK) WHERE PasswordHelpRequestId=@r AND Status='open';", ("@r", SqlDbType.UniqueIdentifier, requestId)))
+            user = await find.ExecuteScalarAsync(cancellation) is Guid found ? found : throw new AccountProblem(404, "الطلب غير موجود أو أُغلق.");
+        await RequireMayManageAsync(connection, transaction, actor, user, cancellation);
+        await using (var close = Command(connection, transaction, "UPDATE security.PasswordHelpRequest SET Status='dismissed',ClosedByUserId=@actor,ClosedAtUtc=SYSUTCDATETIME() WHERE PasswordHelpRequestId=@r AND Status='open';",
+            ("@actor", SqlDbType.UniqueIdentifier, actor.Id), ("@r", SqlDbType.UniqueIdentifier, requestId)))
+            await close.ExecuteNonQueryAsync(cancellation);
+        await AuditAsync(connection, transaction, actor, user, "users.password.help.dismissed", null, null, cancellation);
+        await transaction.CommitAsync(cancellation);
     }
 
     private static async Task AuditAsync(SqlConnection c, SqlTransaction t, AccountSession actor, Guid target, string action, Guid? org, Guid? school, CancellationToken cancellation)

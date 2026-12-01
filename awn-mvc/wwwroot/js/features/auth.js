@@ -33,6 +33,17 @@ const messages = {
     invalidCredentials: "تعذر تسجيل الدخول. تحقق من البيانات وحاول مرة أخرى.",
     sessionExpired: "انتهت جلستك لعدم النشاط أو لانقضاء مدتها. سجّل الدخول للمتابعة.",
     serviceUnavailable: "تعذر الاتصال بخدمة الدخول. تحقق من الاتصال أو تواصل مع مسؤول النظام.",
+    forgotPassword: "نسيت كلمة المرور؟",
+    helpTitle: "نسيت كلمة المرور؟",
+    helpText: "اكتب اسم المستخدم، وسيصل طلبك إلى مسؤول تقنية المعلومات في مدرستك. سيتأكد من هويتك ثم يعطيك كلمة مرور مؤقتة تغيّرها عند أول دخول.",
+    helpSubmit: "إرسال الطلب",
+    helpSending: "جارٍ الإرسال…",
+    helpDone: "وصل طلبك. إذا كان اسم المستخدم صحيحًا، سيتواصل معك مسؤول تقنية المعلومات في مدرستك ويعطيك كلمة مرور مؤقتة.",
+    helpNote: "لا تشارك كلمة المرور المؤقتة مع أحد، وغيّرها عند أول دخول.",
+    helpBack: "العودة إلى تسجيل الدخول",
+    helpMissing: "اكتب اسم المستخدم أولًا.",
+    helpBusy: "أرسلت طلبات كثيرة. انتظر دقيقة ثم حاول مجددًا.",
+    helpFailed: "تعذر إرسال الطلب الآن. حاول لاحقًا أو تواصل مع مسؤول مدرستك.",
   },
   en: {
     pageTitle: "Sign in | Awn",
@@ -62,6 +73,17 @@ const messages = {
     invalidCredentials: "Sign-in failed. Check your details and try again.",
     sessionExpired: "Your session ended after a period without activity. Sign in to continue.",
     serviceUnavailable: "The sign-in service is unavailable. Check your connection or contact the system administrator.",
+    forgotPassword: "Forgot your password?",
+    helpTitle: "Forgot your password?",
+    helpText: "Enter your username and your request reaches your school's IT administrator. They will confirm who you are and give you a temporary password to change when you sign in.",
+    helpSubmit: "Send request",
+    helpSending: "Sending…",
+    helpDone: "Your request is in. If the username is right, your school's IT administrator will contact you with a temporary password.",
+    helpNote: "Do not share the temporary password, and change it when you sign in.",
+    helpBack: "Back to sign in",
+    helpMissing: "Enter your username first.",
+    helpBusy: "Too many requests. Wait a minute and try again.",
+    helpFailed: "The request could not be sent. Try later or contact your school administrator.",
   },
 };
 
@@ -94,6 +116,7 @@ function renderLanguage() {
   document.title = translate("pageTitle");
   if (currentErrorKey && !errorAlert.hidden) errorAlert.textContent = translate(currentErrorKey);
   if (submitButton.disabled) submitLabel.textContent = translate("loading");
+  if (helpErrorKey && helpError && !helpError.hidden) helpError.textContent = translate(helpErrorKey);
 }
 
 function setLoading(isLoading) {
@@ -155,6 +178,55 @@ passwordToggle.addEventListener("click", () => {
   passwordToggle.dataset.i18nAria = isVisible ? "hidePassword" : "showPassword";
   passwordToggle.setAttribute("aria-label", translate(passwordToggle.dataset.i18nAria));
 });
+
+// Forgotten password: a request for the school's IT admins (no e-mail or SMS recovery). The answer is the same
+// for every username, so the page tells nobody which accounts exist. Demo mode has no server, so no request.
+const helpPanel = document.querySelector("[data-password-help]");
+const helpForm = document.querySelector("[data-password-help-form]");
+const helpError = document.querySelector("[data-password-help-error]");
+const helpSubmit = document.querySelector("[data-password-help-submit]");
+let helpErrorKey = null;
+if (window.AWN_CONFIG?.apiBaseUrl && helpPanel) {
+  document.querySelector("[data-password-help-entry]").hidden = false;
+  const showHelp = (open) => {
+    form.hidden = open;
+    document.querySelector(".login-card__heading").hidden = open;
+    helpPanel.hidden = !open;
+    errorAlert.hidden = true;
+    if (open) {
+      document.querySelector("[data-password-help-ask]").hidden = false;
+      document.querySelector("[data-password-help-done]").hidden = true;
+      helpError.hidden = true;
+      helpErrorKey = null;
+      document.querySelector("#help-username").value = document.querySelector("#username").value.trim();
+      document.querySelector("#password-help-title").focus();
+    } else {
+      document.querySelector("[data-password-help-open]").focus();
+    }
+  };
+  document.querySelector("[data-password-help-open]").addEventListener("click", () => showHelp(true));
+  document.querySelector("[data-password-help-close]").addEventListener("click", () => showHelp(false));
+  helpForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (helpSubmit.disabled) return;
+    const username = String(new FormData(helpForm).get("username") || "").trim();
+    const fail = (key) => { helpErrorKey = key; helpError.textContent = translate(key); helpError.hidden = false; };
+    if (!username) return fail("helpMissing");
+    helpError.hidden = true;
+    AwnUI.setBusy(helpSubmit, true);
+    helpSubmit.firstElementChild.textContent = translate("helpSending");
+    try {
+      await AwnHttp.data("/api/auth/password-help", { method: "POST", body: JSON.stringify({ username }), skipUnauthorized: true });
+      document.querySelector("[data-password-help-ask]").hidden = true;
+      document.querySelector("[data-password-help-done]").hidden = false;
+    } catch (error) {
+      fail(error?.status === 429 ? "helpBusy" : "helpFailed");
+    } finally {
+      AwnUI.setBusy(helpSubmit, false);
+      helpSubmit.firstElementChild.textContent = translate("helpSubmit");
+    }
+  });
+}
 
 document.querySelector("[data-language-toggle]").addEventListener("click", () => {
   language = language === "ar" ? "en" : "ar";

@@ -100,3 +100,19 @@ html[dir="ltr"] .login-form__submit:hover:not(:disabled) .entry-submit-arrow { t
 @media(min-width:901px) and (max-height:720px) { .login-page__main { padding-block:12px; }.login-page__footer { padding-block:6px 8px; }.entry-motion { min-height:32px; } }
 @media(max-width:440px) { .login-page__footer { justify-content:space-between; gap:10px; }.entry-motion { min-height:36px; font-size:9px; padding-inline:10px; } }
 @media(prefers-reduced-motion:reduce) { .entry-art { transform:none!important; }.entry-landscape::after { display:none; }body .entry-paper,body .entry-flow { animation:none!important; }.login-form__submit:hover:not(:disabled) .entry-submit-arrow { transform:none; }html[dir="ltr"] .login-form__submit:hover:not(:disabled) .entry-submit-arrow { transform:rotate(180deg); } }
+
+/* Forgotten password: a quiet link under the password, then a short request panel inside the same card. */
+.login-form__forgot { margin:-6px 0 0; text-align:end; }
+.login-form__link { display:inline-flex; align-items:center; min-height:44px; padding:0 2px; border:0; background:none; color:var(--entry-rose); font:inherit; font-size:12px; font-weight:600; cursor:pointer; text-decoration:underline; text-decoration-color:#8b355340; text-underline-offset:4px; }
+.login-form__link:hover { text-decoration-color:currentColor; }
+.login-form__link:focus-visible { outline:3px solid #245ea8; outline-offset:2px; border-radius:4px; }
+.password-help { display:grid; gap:14px; }
+.password-help[hidden] { display:none; }
+.password-help__title { margin:0; font-size:24px; font-weight:600; letter-spacing:-.03em; line-height:1.5; }
+.password-help__title:focus { outline:none; }
+.password-help__text { margin:0 0 4px; color:var(--entry-muted); font-size:13px; line-height:1.9; }
+.password-help__note { margin:0; padding:10px 12px; border-inline-start:3px solid var(--entry-rose); border-radius:6px; background:#f8eef0; color:var(--entry-ink); font-size:12px; line-height:1.8; }
+.password-help__done { display:grid; gap:12px; }
+.password-help__done[hidden] { display:none; }
+.password-help__back { justify-self:start; }
+.password-help .form-alert { margin:0; }

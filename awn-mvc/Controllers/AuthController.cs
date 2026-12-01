@@ -12,8 +12,18 @@ namespace awn_mvc.Controllers;
 
 [ApiController, Route("api/auth")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antiforgery, MemoryTicketStore tickets, LoginFailureThrottle failures) : ControllerBase
+public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antiforgery, MemoryTicketStore tickets, LoginFailureThrottle failures, awn_mvc.AccountManagement.AdminAccountManagement management) : ControllerBase
 {
+    /// <summary>Forgotten password: files a request for the school's IT admins. Every username gets the same answer,
+    /// so the page cannot be used to learn which accounts exist.</summary>
+    [HttpPost("password-help"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting("password-help")]
+    public async Task<IActionResult> PasswordHelp(PasswordHelpRequestInput request, CancellationToken cancellation)
+    {
+        try { await management.RequestPasswordHelpAsync(request.Username, cancellation); }
+        catch (SqlException) { return StatusCode(503, new { success = false, message = "تعذر إرسال الطلب الآن. حاول لاحقًا." }); }
+        return Accepted(new { success = true, data = new { sent = true } });
+    }
+
     [HttpPost("login"), AllowAnonymous, ValidateAntiForgeryToken, EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellation)
     {
@@ -82,6 +92,8 @@ public sealed class AuthController(SqlAccountStore accounts, IAntiforgery antifo
 
     [HttpGet("me"), Authorize]
     public IActionResult Me() => Ok(new { success = true, data = new { user = ((AccountSession)HttpContext.Items[typeof(AccountSession)]!).PublicUser } });
+
+    public sealed record PasswordHelpRequestInput(string? Username);
 
     [HttpPost("logout"), Authorize, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()

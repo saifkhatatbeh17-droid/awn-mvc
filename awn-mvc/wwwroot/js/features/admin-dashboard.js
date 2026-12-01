@@ -588,6 +588,75 @@ function openSidebar() {
   document.querySelector("[data-sidebar-toggle]").setAttribute("aria-label", "إغلاق القائمة");
   document.querySelector("[data-sidebar-close]").hidden = false;
 }
+// Password help (migration 073): requests filed from the sign-in page. IT confirms the person, then issues a
+// temporary password with the existing reset, which also closes the request. Shown only when there are requests.
+let helpRequests = [];
+async function renderPasswordHelp() {
+  if (!connectedMode) return;
+  let box = document.querySelector("[data-password-help-requests]");
+  try {
+    helpRequests = (await AwnHttp.data("/api/admin/users/password-help"))?.records || [];
+  } catch {
+    helpRequests = [];
+  }
+  if (!helpRequests.length) {
+    if (box) box.hidden = true;
+    return;
+  }
+  if (!box) {
+    box = document.createElement("section");
+    box.className = "admin-card admin-help";
+    box.dataset.passwordHelpRequests = "";
+    box.setAttribute("aria-labelledby", "admin-help-title");
+    document.querySelector(".admin-banner")?.after(box);
+    box.addEventListener("click", onPasswordHelpClick);
+  }
+  box.hidden = false;
+  box.innerHTML =
+    '<header class="admin-help__head"><span class="admin-help__icon material-symbols-outlined" aria-hidden="true">lock_reset</span><div>' +
+    '<h2 id="admin-help-title">طلبات استعادة كلمة المرور <span class="admin-help__count">' + helpRequests.length + "</span></h2>" +
+    "<p>الطلب يعني فقط أن أحدًا كتب اسم المستخدم. تأكد من هوية صاحبه، بالهاتف المسجل أو حضوريًا، قبل أن تسلّمه كلمة المرور المؤقتة.</p></div></header>" +
+    '<ul class="admin-help__list">' +
+    helpRequests
+      .map(
+        (r) =>
+          '<li class="admin-help__row"><div class="admin-help__who"><strong>' + escapeHtml(r.name) + '</strong><span dir="ltr">' + escapeHtml(r.username) +
+          "</span><small>" + escapeHtml(roleName(r.role)) + " · طُلب " + escapeHtml(AwnUtils.dateTime(r.requestedAt)) + "</small></div>" +
+          '<div class="admin-help__actions">' +
+          (r.canReset
+            ? '<button type="button" class="awn-btn awn-btn--primary" data-help-reset="' + escapeHtml(r.userId) + '">إصدار كلمة مؤقتة</button>'
+            : '<span class="admin-help__note">يُعاد تعيينها من المدير العام</span>') +
+          '<button type="button" class="awn-btn awn-btn--secondary" data-help-dismiss="' + escapeHtml(r.id) + '">تجاهل</button></div></li>',
+      )
+      .join("") +
+    "</ul>";
+}
+async function onPasswordHelpClick(event) {
+  const reset = event.target.closest("[data-help-reset]");
+  const dismiss = event.target.closest("[data-help-dismiss]");
+  if (!reset && !dismiss) return;
+  const request = helpRequests.find((r) => String(reset ? r.userId : r.id) === (reset ? reset.dataset.helpReset : dismiss.dataset.helpDismiss));
+  if (!request) return;
+  const button = reset || dismiss;
+  if (reset && !window.confirm("هل تأكدت من هوية " + request.name + "؟ ستصدر كلمة مرور مؤقتة جديدة، وتنتهي جلساته المفتوحة، ويُطلب منه تغييرها عند الدخول.")) return;
+  if (dismiss && !window.confirm("تجاهل طلب " + request.name + " دون إصدار كلمة مرور؟")) return;
+  button.disabled = true;
+  try {
+    if (reset) {
+      const result = AwnUtils.unwrap(await adminService.resetPassword(request.userId));
+      showTemporaryPassword(request.username, result?.temporaryPassword);
+      status.textContent = "أُصدرت كلمة مرور مؤقتة وأُغلق الطلب.";
+    } else {
+      await AwnHttp.data("/api/admin/users/password-help/" + encodeURIComponent(request.id) + "/dismiss", { method: "POST" });
+      status.textContent = "تم تجاهل الطلب.";
+    }
+  } catch (error) {
+    showError(error.message || "تعذر تنفيذ الطلب.");
+  } finally {
+    button.disabled = false;
+    await renderPasswordHelp();
+  }
+}
 async function refreshUsers() {
   clearError();
   try {
@@ -597,6 +666,7 @@ async function refreshUsers() {
     usersMeta = res?.meta || null;
     renderSummary();
     renderUsers();
+    await renderPasswordHelp();
     await renderRecentAudit();
     await renderAudit();
   } catch (error) {

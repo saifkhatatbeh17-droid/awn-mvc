@@ -14,9 +14,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/variables.css">
-    <link rel="stylesheet" href="assets/css/index.css?v=5">
+    <link rel="stylesheet" href="assets/css/index.css?v=password-help-1">
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
-    <script type="module" src="js/features/auth.js?v=4"></script>
+    <script type="module" src="js/features/auth.js?v=password-help-1"></script>
     <script defer src="js/features/entry-effects.js?v=1"></script>
   <link rel="stylesheet" href="assets/css/components.css?v=1">
 
@@ -74,11 +74,32 @@
             </div>
           </div>
 
+          <p class="login-form__forgot" data-password-help-entry hidden><button type="button" class="login-form__link" data-password-help-open data-i18n="forgotPassword">نسيت كلمة المرور؟</button></p>
+
           <button class="login-form__submit" type="submit" data-submit="">
             <span data-submit-label="" data-i18n="submit">تسجيل الدخول</span>
             <svg class="entry-submit-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span class="login-form__spinner" data-spinner="" aria-hidden="true" hidden=""></span>
           </button>
-        </form><div class="entry-pass__footer"><span class="entry-pass__seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span><div><p id="username-help" data-i18n="usernameHint">استخدم الحساب الذي زوّدتك به مدرستك.</p><p class="login-form__support" data-i18n="support">للمساعدة في الدخول، تواصل مع مسؤول مدرستك.</p></div></div>
+        </form>
+        <section class="password-help" data-password-help hidden aria-labelledby="password-help-title">
+          <h2 class="password-help__title" id="password-help-title" tabindex="-1" data-i18n="helpTitle">نسيت كلمة المرور؟</h2>
+          <div data-password-help-ask>
+            <p class="password-help__text" data-i18n="helpText">اكتب اسم المستخدم، وسيصل طلبك إلى مسؤول تقنية المعلومات في مدرستك. سيتأكد من هويتك ثم يعطيك كلمة مرور مؤقتة تغيّرها عند أول دخول.</p>
+            <form class="login-form" data-password-help-form novalidate>
+              <div class="form-field">
+                <label class="form-field__label" for="help-username" data-i18n="usernameLabel">اسم المستخدم</label>
+                <input class="form-field__input" id="help-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120">
+              </div>
+              <p class="form-alert" data-password-help-error role="alert" hidden></p>
+              <button class="login-form__submit" type="submit" data-password-help-submit><span data-i18n="helpSubmit">إرسال الطلب</span></button>
+            </form>
+          </div>
+          <div class="password-help__done" data-password-help-done hidden role="status">
+            <p class="password-help__text" data-i18n="helpDone">وصل طلبك. إذا كان اسم المستخدم صحيحًا، سيتواصل معك مسؤول تقنية المعلومات في مدرستك ويعطيك كلمة مرور مؤقتة.</p>
+            <p class="password-help__note" data-i18n="helpNote">لا تشارك كلمة المرور المؤقتة مع أحد، وغيّرها عند أول دخول.</p>
+          </div>
+          <button type="button" class="login-form__link password-help__back" data-password-help-close data-i18n="helpBack">العودة إلى تسجيل الدخول</button>
+        </section><div class="entry-pass__footer"><span class="entry-pass__seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span><div><p id="username-help" data-i18n="usernameHint">استخدم الحساب الذي زوّدتك به مدرستك.</p><p class="login-form__support" data-i18n="support">للمساعدة في الدخول، تواصل مع مسؤول مدرستك.</p></div></div>
       </section></div>
       <div class="entry-art" aria-hidden="true">
         <div class="entry-art__caption"><span lang="en">A SPACE TO GROW</span><i></i><p data-i18n="artCaption">كلّ فكرة،<br>تفتح أفقًا.</p></div>
