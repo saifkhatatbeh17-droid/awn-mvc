@@ -39,7 +39,7 @@
       const query=event.target.value.trim();
       if (!query) return;
       if(options.buttonNavigation){
-        const target=[...sidebar.querySelectorAll('[data-view]')].find(entry=>entry.textContent.includes(query));
+        const target=[...sidebar.querySelectorAll('[data-view]')].find(entry=>entry.textContent.includes(query)||entry.dataset.searchAliases?.includes(query));
         if(target)target.click();else AwnUI.notify('لم يُعثر على قسم بهذا الاسم.');
         return;
       }

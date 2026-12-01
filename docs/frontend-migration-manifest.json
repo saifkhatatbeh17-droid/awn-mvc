@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Finance: approvals follow maker-checker; payroll and accounts tables fit",
+  "scope": "Department sidebar: each tool's sections and waiting counts",
   "pages": [
     {
       "source": "index.html",
@@ -22,7 +22,7 @@
       "view": "Views/Dashboard/Admin.cshtml",
       "route": "/admin-dashboard.html",
       "sha256": "c9bcf7b597ece998433d815e8214aa2b426f6d49f91bd95f2454baa24f8c28ad",
-      "domSha256": "dc964d8a6cc8423c81890bd4b3731953be9f677f425ebeb7a04a459c26531148"
+      "domSha256": "9d76c282051aad4f42f4b6c721efc4f1b1edb90eaa81af032d6d80b27e52f790"
     },
     {
       "source": "principal-dashboard.html",
@@ -79,7 +79,7 @@
     },
     {
       "path": "assets/css/admin-dashboard.css",
-      "sha256": "05b3ca12f5dda09623f2c185756ccccf0c6b4aa83626ec09da7c03075104e180"
+      "sha256": "0e08a7dafa9085562d12cc3747f823222d0be1e5e1c6e45a42516eb20e4ed7bc"
     },
     {
       "path": "assets/css/app-shell.css",
@@ -179,7 +179,7 @@
     },
     {
       "path": "js/components/app-shell.js",
-      "sha256": "3ca2a8292fdd05cd4aba69fb4da86a10325d96dea40ae04926297d2272a8c554"
+      "sha256": "752b1ce935e0345971c6a0b634260aa41a9d71049f64e21aa7ead9477973de6f"
     },
     {
       "path": "js/components/brand.js",
@@ -239,7 +239,7 @@
     },
     {
       "path": "js/features/admin-dashboard.js",
-      "sha256": "71a6a9d972d62575ac4e80b1ca6537f6d65696b67a2db0c33f1651e8736d4a39",
+      "sha256": "92c028af5317c073a5dca447c7bad064c64c8e13af6ee46a1c2bd64b9d57f307",
       "originalSha256": "8c5ade74a69955ee172d676ebf91c86a38e0a6dfb884c553b105f63e9842d12d",
       "changeReason": "SQL academic setup, safe scope selection, row revisions and academic audit display."
     },
@@ -453,11 +453,11 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "b5e6f5f4446c256fcd572a08ca557cd3150e305560719342234cda0f56e7969c"
+      "sha256": "94f44dbb18b4f0e9cd5a2462d88fab0d1076b54d931a47bc1da25046625837b6"
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "1e64fe74373401edf36b6250e277b6f5da524f0c4771860b6ec6e8ca1d61191a"
+      "sha256": "3d3f78b4fba76c631661c42259f5907fe6772b69447de5f19ba5e41ea9cc0362"
     },
     {
       "path": "js/features/finance-workspace.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T09:49:17.757Z",
-  "previousManifestSha256": "f40ba87cd466bae8b1285c4a6ec2d483bfd6b91244ada87174d183cc37d6333b",
+  "updatedAt": "2026-12-01T10:00:52.420Z",
+  "previousManifestSha256": "aec8b15223cbbcee0f132d7139f34c76e45a563ca9cf5390ed16b58ddb29bf1e",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

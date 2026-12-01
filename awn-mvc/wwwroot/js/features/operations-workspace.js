@@ -184,6 +184,7 @@ async function loadToday() {
       continue;
     }
     host.innerHTML = todayHtml(mine);
+    badgeTools(mine);
     host.removeAttribute("aria-busy");
     const summary = host.closest(".dept-home")?.querySelector("[data-dept-summary]");
     if (summary) {
@@ -194,6 +195,59 @@ async function loadToday() {
           ? "لا يوجد ما ينتظر إجراءك اليوم. أدوات القسم جاهزة في الأسفل."
           : "مؤشرات القسم لليوم وأدواته في مكان واحد.";
     }
+  }
+}
+
+// Short names for the sidebar; the page title keeps the full name.
+const sidebarLabels = {
+  finance: "الأقساط والمدخولات", payroll: "الرواتب ومسيرات الصرف",
+  employees: "ملفات الموظفين", contracts: "العقود والبدلات", leaves: "إجازات الإدارة", balances: "أرصدة الإجازات",
+  transport: "النقل والأسطول", clinic: "العيادة المدرسية",
+  admissions: "طلبات القبول", students: "ملفات الطلاب", guardians: "ملفات أولياء الأمور", family: "روابط الأسرة",
+  academic: "السنة والصفوف والشعب", "timetable-setup": "أوقات الحصص والقاعات", enrollments: "تسكين الطلاب",
+  "grading-policies": "سياسات العلامات", "year-end": "نهاية السنة والترفيع",
+};
+// The sections inside a tool, shown under it in the sidebar so the whole department reads as one map.
+// Each entry names the tab button the page itself uses; a section the page does not offer just opens the tool.
+const toolSections = {
+  finance: ["data-fin-view", [["accounts", "حسابات الطلاب", "person_search"], ["items", "بنود الرسوم", "receipt_long"], ["siblings", "خصم الإخوة", "family_restroom"], ["requests", "طلبات الاعتماد", "approval"]]],
+  contracts: ["data-tab", [["contracts", "سجل عقود العمل", "description"], ["salaries", "رواتب الموظفين وبنودها", "payments"], ["components", "دليل البنود والبدلات", "list_alt"]]],
+  transport: ["data-tp-tab", [["runs", "الرحلات اليومية", "schedule"], ["routes", "المسارات والمحطات", "alt_route"], ["enrollments", "اشتراكات الطلبة", "group"], ["vehicles", "أسطول الحافلات", "directions_bus"]]],
+  clinic: ["data-cl-tab", [["encounters", "زيارات العيادة", "stethoscope"], ["profiles", "الملفات الصحية", "health_and_safety"]]],
+};
+const sectionsHtml = (id) => {
+  const entry = toolSections[id];
+  if (!entry) return "";
+  return `<div class="ops-nav-sub" role="group" aria-label="أقسام ${esc(data?.modules.find((m) => m.id === id)?.label || "")}">${entry[1]
+    .map(([key, label, icon]) => `<button type="button" class="ops-nav-subitem" data-ops-sub="${esc(id)}:${esc(key)}" aria-current="false"><span class="material-symbols-outlined" aria-hidden="true">${esc(icon)}</span><span class="awn-nav-label">${esc(label)}</span></button>`)
+    .join("")}</div>`;
+};
+// Mark the sidebar section that matches the tab the open tool is showing.
+function syncSections() {
+  const entry = toolSections[activeModuleId];
+  const panelEl = document.querySelector("#admin-main>[data-panel]:not([hidden])");
+  let current = null;
+  if (entry && panelEl) {
+    const active = [...panelEl.querySelectorAll(`[${entry[0]}]`)].find((b) => b.getAttribute("aria-current") === "page" || b.getAttribute("aria-pressed") === "true" || b.classList.contains("active"));
+    current = active ? activeModuleId + ":" + active.getAttribute(entry[0]) : null;
+  }
+  document.querySelectorAll("[data-ops-sub]").forEach((b) => {
+    const on = b.dataset.opsSub === current;
+    if ((b.getAttribute("aria-current") === "page") !== on) b.setAttribute("aria-current", on ? "page" : "false");
+  });
+}
+// Waiting counts on the tools themselves, from the same numbers as the home.
+function badgeTools(metrics) {
+  const waiting = new Map();
+  for (const m of metrics) if (m.todo && m.count > 0) waiting.set(m.view, (waiting.get(m.view) || 0) + m.count);
+  for (const [view, count] of waiting) {
+    const nav = document.querySelector(`[data-ops-navigation] [data-view="${CSS.escape(view)}"]`);
+    if (!nav || nav.querySelector(".awn-nav-badge")) continue;
+    const badge = document.createElement("span");
+    badge.className = "awn-nav-badge";
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.setAttribute("aria-label", count + " بانتظار إجراء");
+    nav.append(badge);
   }
 }
 
@@ -418,7 +472,7 @@ async function boot() {
       .filter((dept) => dept.modules.length > 0);
 
     const navButton = (m) =>
-      `<button type="button" class="admin-nav__item" data-view="${esc(m.id)}" aria-current="${m.id === "overview" ? "page" : "false"}"><span class="material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span><span class="awn-nav-label">${esc(m.label)}</span></button>`;
+      `<button type="button" class="admin-nav__item" data-view="${esc(m.id)}" data-search-aliases="${esc(m.label)}" aria-current="${m.id === "overview" ? "page" : "false"}"><span class="material-symbols-outlined" aria-hidden="true">${serviceIcon(m.id)}</span><span class="awn-nav-label">${esc((singleDept && sidebarLabels[m.id]) || m.label)}</span></button>${singleDept ? sectionsHtml(m.id) : ""}`;
     const navLink = (href, icon, text) =>
       `<a class="admin-nav__item ops-nav-link" href="${esc(href)}"><span class="material-symbols-outlined" aria-hidden="true">${esc(icon)}</span><span class="awn-nav-label">${esc(text)}</span></a>`;
     const navGroup = (name, contentHtml, key) =>
@@ -626,6 +680,22 @@ document.addEventListener("click", async (e) => {
     await show(b.dataset.view);
     return;
   }
+  const sub = e.target.closest("[data-ops-sub]");
+  if (sub) {
+    e.preventDefault();
+    const [tool, key] = sub.dataset.opsSub.split(":");
+    if (activeModuleId !== tool) await show(tool);
+    if (activeModuleId !== tool) return; // a draft guard kept the user where they were
+    const attr = toolSections[tool][0];
+    for (let i = 0; i < 40; i++) {
+      const tab = document.querySelector(`#admin-main>[data-panel]:not([hidden]) [${attr}="${CSS.escape(key)}"]`);
+      if (tab) { if (tab.getAttribute("aria-current") !== "page" && tab.getAttribute("aria-pressed") !== "true" && !tab.classList.contains("active")) tab.click(); break; }
+      await new Promise((resolve) => setTimeout(resolve, 75));
+    }
+    syncSections();
+    if (window.matchMedia("(max-width: 1023px)").matches) window.AwnSidebar?.close();
+    return;
+  }
   const card = e.target.closest("[data-ops-open]");
   if (card) {
     const nav = document.querySelector(`[data-ops-navigation] [data-view="${card.dataset.opsOpen}"]`);
@@ -650,6 +720,6 @@ function hideRepeatedHeading() {
   marked.forEach((m) => m !== row && m.classList.remove("ops-repeated-heading"));
   if (row) row.classList.toggle("ops-repeated-heading", visibleText(first) === title);
 }
-new MutationObserver(hideRepeatedHeading).observe($("#admin-main"), { childList: true, subtree: true });
+new MutationObserver(() => { hideRepeatedHeading(); syncSections(); }).observe($("#admin-main"), { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current", "aria-pressed", "class"] });
 
 await boot();
