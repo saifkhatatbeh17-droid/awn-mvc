@@ -91,31 +91,73 @@ const serviceDetails = {
 const serviceIcon = (id) => serviceDetails[id]?.[0] || "dashboard";
 const deptForModule = (id) => departmentDefinitions.find((d) => d.ids.includes(id)) || null;
 
-// The department home: today's numbers, what waits for action, then the department's tools.
+// The department home: what waits for action first, then today's other numbers, then the department's tools.
+// Each number appears once: a waiting item is an action card, everything else is an indicator.
 const numberText = (value) => Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+// Presentation only; an id the server adds later still shows with its own label.
+const metricDetails = {
+  "installments.overdue": ["event_busy", "أقساط تجاوزت تاريخ استحقاقها ولم تُسدَّد بالكامل.", "متابعة التحصيل"],
+  "approvals.pending": ["approval", "خصومات وإعفاءات واستردادات تنتظر قرار الاعتماد.", "مراجعة الطلبات"],
+  "payroll.submitted": ["request_quote", "مسيرات أُرسلت للاعتماد قبل صرف الرواتب.", "مراجعة المسيرة"],
+  "payments.today": ["payments"],
+  "applications.waiting": ["assignment_ind", "طلبات جديدة أو قيد المراجعة تنتظر قبولاً أو رفضاً.", "مراجعة الطلبات"],
+  "applications.accepted": ["how_to_reg", "طلاب قُبلوا ولم يُسكَّنوا في شعبة بعد.", "متابعة التسجيل"],
+  "visitors.inside": ["person_pin_circle"],
+  "students.enrolled": ["groups"],
+  "sections.active": ["meeting_room"],
+  "leaves.waiting": ["event_upcoming", "طلبات إجازة من الإداريين تنتظر قرارك.", "اتخاذ القرار"],
+  "contracts.ending": ["history_edu", "عقود عمل فعّالة تنتهي خلال الثلاثين يوماً القادمة.", "مراجعة العقود"],
+  "employees.active": ["badge"],
+  "runs.today": ["directions_bus"],
+  "clinic.today": ["medical_services"],
+};
+// A number leads somewhere only when this account has that page in its navigation.
+const canOpen = (view) => Boolean(document.querySelector(`[data-ops-navigation] [data-view="${CSS.escape(view)}"]`));
+function actionHtml(m) {
+  const [icon = "pending_actions", hint = "", cta = "فتح"] = metricDetails[m.id] || [];
+  const inner = `<span class="dept-action__icon material-symbols-outlined" aria-hidden="true">${esc(icon)}</span>
+      <span class="dept-action__body">
+        <span class="dept-action__count">${numberText(m.count)}</span>
+        <span class="dept-action__label">${esc(m.label)}</span>
+        ${hint ? `<span class="dept-action__hint">${esc(hint)}</span>` : ""}
+      </span>`;
+  return canOpen(m.view)
+    ? `<li><button type="button" class="dept-action" data-ops-open="${esc(m.view)}">${inner}
+        <span class="dept-action__cta">${esc(cta)}<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></span>
+      </button></li>`
+    : `<li><div class="dept-action">${inner}</div></li>`;
+}
 function statHtml(m) {
-  const attention = m.todo && m.count > 0;
+  const icon = (metricDetails[m.id] || [])[0] || "monitoring";
   const value = m.amount != null ? `${numberText(m.amount)} <small>د.أ</small>` : numberText(m.count);
   const note = m.amount != null ? `<span class="dept-stat__note">${numberText(m.count)} سند</span>` : "";
-  return `<button type="button" class="dept-stat${attention ? " is-attention" : ""}" data-ops-open="${esc(m.view)}">
-      <span class="dept-stat__value">${value}</span>
-      <span class="dept-stat__label">${esc(m.label)}</span>${note}
-    </button>`;
+  const inner = `<span class="dept-stat__label"><span class="material-symbols-outlined" aria-hidden="true">${esc(icon)}</span>${esc(m.label)}</span>
+      <span class="dept-stat__value${Number(m.count) === 0 && m.amount == null ? " is-zero" : ""}">${value}</span>${note}`;
+  return canOpen(m.view)
+    ? `<button type="button" class="dept-stat" data-ops-open="${esc(m.view)}">${inner}</button>`
+    : `<div class="dept-stat">${inner}</div>`;
 }
-function todoHtml(metrics) {
+function todayHtml(metrics) {
   const waiting = metrics.filter((m) => m.todo && m.count > 0);
-  const body = waiting.length
-    ? `<ul class="dept-todo__list">${waiting
-        .map(
-          (m) => `<li>
-            <span class="dept-todo__count">${numberText(m.count)}</span>
-            <span class="dept-todo__label">${esc(m.label)}</span>
-            <button type="button" class="awn-btn awn-btn--secondary dept-todo__open" data-ops-open="${esc(m.view)}" aria-label="افتح: ${esc(m.label)}">افتح</button>
-          </li>`,
-        )
-        .join("")}</ul>`
-    : `<p class="dept-todo__empty"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>لا يوجد ما ينتظر إجراءك الآن.</p>`;
-  return `<h3 class="dept-section-title">يحتاج إجراءك</h3>${body}`;
+  const others = metrics.filter((m) => !waiting.includes(m));
+  // A department with nothing that can ever wait (services) gets no "needs your action" block at all.
+  const actions = !metrics.some((m) => m.todo)
+    ? ""
+    : `<section class="dept-actions" data-dept-todo aria-labelledby="dept-actions-title">
+        <h3 class="dept-section-title" id="dept-actions-title">يحتاج إجراءك${waiting.length ? `<span class="dept-section-title__count">${waiting.length}</span>` : ""}</h3>
+        ${
+          waiting.length
+            ? `<ul class="dept-actions__list">${waiting.map(actionHtml).join("")}</ul>`
+            : `<p class="dept-actions__empty"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>لا يوجد ما ينتظر إجراءك الآن.</p>`
+        }
+      </section>`;
+  const stats = others.length
+    ? `<section class="dept-kpis" aria-labelledby="dept-kpis-title">
+        <h3 class="dept-section-title" id="dept-kpis-title">مؤشرات اليوم</h3>
+        <div class="dept-stats" data-dept-stats>${others.map(statHtml).join("")}</div>
+      </section>`
+    : "";
+  return actions + stats;
 }
 async function loadToday() {
   const hosts = [...document.querySelectorAll("[data-dept-today]")];
@@ -133,8 +175,8 @@ async function loadToday() {
       host.hidden = true;
       continue;
     }
-    host.querySelector("[data-dept-stats]").innerHTML = mine.map(statHtml).join("");
-    host.querySelector("[data-dept-todo]").innerHTML = todoHtml(mine);
+    host.innerHTML = todayHtml(mine);
+    host.removeAttribute("aria-busy");
   }
 }
 
@@ -446,10 +488,7 @@ async function boot() {
               <span class="dept-home__icon material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
               <div><h2>${esc(d.title)}</h2><p>${esc(d.subtitle)}</p></div>
             </header>`}
-            <div class="dept-today" data-dept-today="${esc(d.key)}">
-              <div><h3 class="dept-section-title">اليوم</h3><div class="dept-stats" data-dept-stats>${skeleton}</div></div>
-              <div class="dept-todo" data-dept-todo aria-live="polite"></div>
-            </div>
+            <div class="dept-today" data-dept-today="${esc(d.key)}" aria-busy="true" aria-live="polite"><div class="dept-stats">${skeleton}</div></div>
             <div class="dept-tools"><h3 class="dept-section-title">أدوات القسم</h3>${toolsHtml(d)}</div>
           </section>`,
       )
@@ -466,6 +505,8 @@ async function boot() {
       $("[data-ops-title]").textContent = singleDept.title;
       $("[data-ops-description]").textContent = [schoolName, todayText].filter(Boolean).join(" · ");
       document.querySelector(".ops-top-bar__badges")?.setAttribute("hidden", "");
+      // A department's home opens on a plain page heading, not a card around a title.
+      document.querySelector(".ops-top-bar")?.classList.add("ops-top-bar--dept");
     }
     // One school: its name is in the heading; a picker with a single choice is noise.
     if (data.schools.length <= 1) document.querySelector(".ops-school-picker")?.setAttribute("hidden", "");
