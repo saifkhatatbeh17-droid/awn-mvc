@@ -395,3 +395,12 @@ html[dir="ltr"] .awn-sidebar [data-awn-sidebar-rail]>.material-symbols-outlined 
 .wf-cancel > summary:hover { background: var(--color-danger-soft); border-color: currentColor; }
 .wf-cancel[open] > summary { margin-bottom: 8px; }
 .wf-cancel > p { margin: 0 0 8px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+
+/* ---------- Forms ---------- */
+/* The shared one-row form style (sql-role-dashboard.css) is for small search and filter forms. A form built on its
+   own field grid is a full form: it stacks its sections at full width instead of shrinking them to one side. */
+.sql-role-dashboard form:has([class*="form-grid"]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+/* A required label reads "الموظف *" on one line; a control it wraps sits below it at full width. */
+.sql-role-dashboard label:has(> :is(span[aria-hidden="true"], [class*="required"])) { display: block; }
+.sql-role-dashboard label:has(> :is(span[aria-hidden="true"], [class*="required"])) > :is(span[aria-hidden="true"], [class*="required"]) { display: inline; margin-inline-start: 2px; color: var(--color-danger); }
+.sql-role-dashboard label:has(> :is(span[aria-hidden="true"], [class*="required"])) > :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { display: block; width: 100%; margin-top: 8px; }
