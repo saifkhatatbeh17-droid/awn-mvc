@@ -241,13 +241,13 @@
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
   font-weight: 700;
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--space-3, 12px);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .adm-table td {
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--space-3, 12px);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
   vertical-align: middle;
@@ -263,6 +263,7 @@
 
 .adm-action-btn {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   min-height: var(--control-height-sm, 36px);

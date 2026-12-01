@@ -212,7 +212,8 @@ function renderSubnav() {
         ? activeDeptFilter
         : null;
   const dept = groupedDepartments.find((d) => d.key === activeDeptKey);
-  if (!dept || !dept.modules.length) {
+  // One department: the sidebar already lists every page, so a second row of the same links is noise.
+  if (singleDept || !dept || !dept.modules.length) {
     subnav.hidden = true;
     subnav.innerHTML = "";
     return;
@@ -432,7 +433,16 @@ async function boot() {
     $("[data-ops-navigation]").innerHTML =
       navButton({ id: "overview", label: singleDept ? "الرئيسية" : "جميع أقسام المدرسة" }) +
       navGroup("قسم تقنية المعلومات (IT)", itLinksHtml, "it") +
-      groupedDepartments.map((d) => navGroup(d.title, d.modules.map(navButton).join(""), d.key)).join("");
+      groupedDepartments
+        .map((d) =>
+          // A department with sections (admissions and school set-up) gets one sidebar group per section, as on its home.
+          d.sections
+            ? d.sections
+                .map((section) => navGroup(section.title, section.ids.map((id) => d.modules.find((m) => m.id === id)).filter(Boolean).map(navButton).join(""), d.key))
+                .join("")
+            : navGroup(d.title, d.modules.map(navButton).join(""), d.key),
+        )
+        .join("");
 
     const filterTabsHtml = singleDept ? `<div data-ops-subnav hidden></div>` : `<nav class="ops-dept-tabs" aria-label="التنقل بين الأقسام الإدارية">
       <button type="button" class="ops-dept-tab is-active" data-ops-dept-filter="all" aria-pressed="true">
@@ -617,5 +627,16 @@ document.addEventListener("click", async (e) => {
     if (nav) nav.click();
   }
 });
+
+// Some pages open with their own heading that repeats the page title word for word; show the title once.
+function hideRepeatedHeading() {
+  const title = $("[data-ops-title]")?.textContent.trim();
+  const active = document.querySelector("#admin-main>[data-panel]:not([hidden])");
+  if (!title || !active || active.dataset.panel === "overview") return;
+  const first = [...active.querySelectorAll("h1, h2")].find((h) => h.classList.contains("ops-repeated-heading") || h.getClientRects().length);
+  active.querySelectorAll(".ops-repeated-heading").forEach((h) => h !== first && h.classList.remove("ops-repeated-heading"));
+  if (first) first.classList.toggle("ops-repeated-heading", first.textContent.trim() === title);
+}
+new MutationObserver(hideRepeatedHeading).observe($("#admin-main"), { childList: true, subtree: true });
 
 await boot();

@@ -658,3 +658,4 @@ html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) tr
 .dept-tool__go { transition: transform 0.15s ease, color 0.15s ease; }
 .dept-tools__title { color: var(--color-brand); }
 @media (prefers-reduced-motion: reduce) { .dept-tool__go { transition: none; } }
+.ops-repeated-heading { display: none !important; }
