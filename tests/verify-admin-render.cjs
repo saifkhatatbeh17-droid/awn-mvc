@@ -31,7 +31,9 @@ async function request(route,options={}){
   await w.eval('(async()=>{'+fs.readFileSync(path.join(root,'js/features/admin-dashboard.js'),'utf8').replace(/^import .*;\r?\n/gm,'')+'})()');
   assert.equal(errors.length,0,errors.join('\n'));
   assert.equal(w.document.querySelector('[data-stat="total"]').textContent,String(payload.data.items.length));
-  assert.equal(w.document.querySelector('[data-admin-name]').textContent,username);
+  // An account without a display name is greeted by its job, not by its username.
+  const signedIn=w.AwnSession.current();
+  assert.equal(w.document.querySelector('[data-admin-name]').textContent,signedIn.name&&signedIn.name!==signedIn.username?signedIn.name:'مسؤول تقنية المعلومات');
   assert.equal(w.document.querySelector('[data-api-state]').textContent,'متصل');
   assert(w.document.querySelector('[data-app-sidebar] .brand-symbol'));
   assert(!w.document.querySelector('[data-add-user]').disabled);

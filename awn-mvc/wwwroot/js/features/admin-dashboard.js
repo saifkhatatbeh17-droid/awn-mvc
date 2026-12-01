@@ -305,7 +305,7 @@ function renderSummary() {
           '</span></td><td dir="ltr">' +
           escapeHtml(user.username) +
           "</td><td>" +
-          escapeHtml(roleName(user.role)) +
+          escapeHtml(roleName(user.role, user.departments)) +
           '</td><td><span class="admin-badge ' +
           (user.isActive === false ? "admin-badge--inactive" : "admin-badge--active") +
           '">' +
@@ -559,6 +559,8 @@ function setView(view) {
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
+  // The overview opens on its welcome band, as every department home does; the heading stays for screen readers.
+  document.querySelector(".admin-main")?.classList.toggle("admin-main--home", view === "overview");
   document.querySelector("[data-page-title]").textContent = titles[view][0];
   document.querySelector("[data-page-description]").textContent = titles[view][1];
   if (view === "workflows") window.AwnSchoolWorkflows?.renderAdmin();
@@ -744,12 +746,21 @@ function initializeConfiguration() {
   const config = window.AWN_CONFIG || { apiBaseUrl: "", demoMode: false };
   const demoMode = config.demoMode === true && !config.apiBaseUrl;
   const apiConfigured = Boolean(config.apiBaseUrl);
+  // An account without a display name greets by its job, not by its username.
+  const displayName = session.name && session.name !== session.username ? session.name : "مسؤول تقنية المعلومات";
   document.querySelectorAll("[data-admin-name]").forEach((element) => {
-    element.textContent = session.name || "آدمن النظام";
+    element.textContent = displayName;
   });
-  document.querySelector("[data-current-date]").textContent = AwnUtils.formatDate(new Date().toISOString(), {
-    dateStyle: "full",
-  });
+  const todayText = AwnUtils.formatDate(new Date().toISOString(), { dateStyle: "full" });
+  document.querySelector("[data-current-date]").textContent = todayText;
+  const bannerContent = document.querySelector(".admin-banner__content");
+  if (bannerContent && !bannerContent.parentElement.querySelector(".admin-banner__date")) {
+    const chip = document.createElement("span");
+    chip.className = "ph-date admin-banner__date";
+    chip.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">calendar_today</span><span></span>';
+    chip.lastElementChild.textContent = todayText;
+    bannerContent.after(chip);
+  }
   document.querySelector("[data-mode-label]").textContent = demoMode
     ? "وضع تجريبي"
     : apiConfigured
@@ -1006,4 +1017,5 @@ if (!AWN_CONFIG.demoMode) {
     .forEach((n) => (n.textContent = AwnRoles.definitions[AwnSession.current().role].label));
   const initialAdminView = new URLSearchParams(location.search).get("view");
   if (initialAdminView) setView(initialAdminView);
+  else document.querySelector(".admin-main")?.classList.add("admin-main--home");
 }
