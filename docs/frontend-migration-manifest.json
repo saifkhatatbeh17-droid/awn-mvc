@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Department homes: action cards first, indicators once, plain heading",
+  "scope": "Department pages share Awn identity: welcome band, brand colour, section subtitles",
   "pages": [
     {
       "source": "index.html",
@@ -453,11 +453,11 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "a93d04b7085c6d1e9576530cc6650091db6f8177f6c740b420b6ee575dad1f98"
+      "sha256": "29887b0756c80555d0b7fcc87a04b29becd27a129accfcf8915cb28c66335189"
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "cd6665dfebed915c734a6a273d11360b476baf50d3bbd97a0a73aeadae3533c6"
+      "sha256": "418ccec43ecd6bd960f86defebd203af7aa5958a9dcd0fc204ff6606596d6c5c"
     },
     {
       "path": "js/features/finance-workspace.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T09:20:57.959Z",
-  "previousManifestSha256": "10d274456c99f88f7b476ddd0a9b3155d47dd52548e779fcac8ca65d99948514",
+  "updatedAt": "2026-12-01T09:33:21.338Z",
+  "previousManifestSha256": "9afe5a1b5b0164a69ab926ff846fdda7110fa01964d3b2cf6f14ec30ab055bb7",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

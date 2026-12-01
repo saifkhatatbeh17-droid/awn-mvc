@@ -107,6 +107,9 @@ const metricDetails = {
   "sections.active": ["meeting_room"],
   "leaves.waiting": ["event_upcoming", "طلبات إجازة من الإداريين تنتظر قرارك.", "اتخاذ القرار"],
   "contracts.ending": ["history_edu", "عقود عمل فعّالة تنتهي خلال الثلاثين يوماً القادمة.", "مراجعة العقود"],
+  "contracts.missing": ["person_alert", "موظفون على رأس عملهم ليس لهم عقد عمل فعّال مسجَّل.", "إضافة العقود"],
+  "balances.missing": ["beach_access", "موظفون لم يُحدَّد لهم رصيد إجازات للسنة الحالية.", "تحديد الأرصدة"],
+  "leaves.today": ["luggage"],
   "employees.active": ["badge"],
   "runs.today": ["directions_bus"],
   "clinic.today": ["medical_services"],
@@ -144,7 +147,7 @@ function todayHtml(metrics) {
   const actions = !metrics.some((m) => m.todo)
     ? ""
     : `<section class="dept-actions" data-dept-todo aria-labelledby="dept-actions-title">
-        <h3 class="dept-section-title" id="dept-actions-title">يحتاج إجراءك${waiting.length ? `<span class="dept-section-title__count">${waiting.length}</span>` : ""}</h3>
+        <header class="dept-section-head"><h3 class="dept-section-title" id="dept-actions-title">يحتاج إجراءك${waiting.length ? `<span class="dept-section-title__count">${waiting.length}</span>` : ""}</h3><p>بنود تنتظر قرارك أو متابعتك.</p></header>
         ${
           waiting.length
             ? `<ul class="dept-actions__list">${waiting.map(actionHtml).join("")}</ul>`
@@ -153,7 +156,7 @@ function todayHtml(metrics) {
       </section>`;
   const stats = others.length
     ? `<section class="dept-kpis" aria-labelledby="dept-kpis-title">
-        <h3 class="dept-section-title" id="dept-kpis-title">مؤشرات اليوم</h3>
+        <header class="dept-section-head"><h3 class="dept-section-title" id="dept-kpis-title">مؤشرات اليوم</h3><p>صورة سريعة عن القسم، اضغط أي رقم لفتح تفاصيله.</p></header>
         <div class="dept-stats" data-dept-stats>${others.map(statHtml).join("")}</div>
       </section>`
     : "";
@@ -177,6 +180,15 @@ async function loadToday() {
     }
     host.innerHTML = todayHtml(mine);
     host.removeAttribute("aria-busy");
+    const summary = host.closest(".dept-home")?.querySelector("[data-dept-summary]");
+    if (summary) {
+      const waiting = mine.filter((m) => m.todo && m.count > 0).length;
+      summary.textContent = waiting
+        ? `لديك ${waiting === 1 ? "بند واحد ينتظر" : waiting === 2 ? "بندان ينتظران" : `${waiting} بنود تنتظر`} إجراءك اليوم.`
+        : mine.some((m) => m.todo)
+          ? "لا يوجد ما ينتظر إجراءك اليوم. أدوات القسم جاهزة في الأسفل."
+          : "مؤشرات القسم لليوم وأدواته في مكان واحد.";
+    }
   }
 }
 
@@ -263,6 +275,8 @@ async function show(id) {
   activeModuleId = id;
   $("#admin-main").classList.toggle("ops-academic-active", id === "academic");
   $("#admin-main").classList.toggle("ops-records-active", ["employees","students","guardians","enrollments","family"].includes(id));
+  // A department's home opens on its welcome band; the page heading stays for screen readers only.
+  $("#admin-main").classList.toggle("ops-dept-home", Boolean(singleDept) && id === "overview");
   document
     .querySelectorAll("[data-ops-navigation] button")
     .forEach((b) => b.setAttribute("aria-current", b.dataset.view === id ? "page" : "false"));
@@ -484,12 +498,19 @@ async function boot() {
       .map(
         (d) =>
           `<section class="dept-home dept-home--${esc(d.key)}" data-ops-overview-group="${esc(d.key)}" aria-label="${esc(d.title)}">
-            ${singleDept ? "" : `<header class="dept-home__head">
+            ${singleDept ? `<header class="ph-hero dept-hero">
+              <div>
+                <p class="ph-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>${esc(d.title)}</p>
+                <h2>أهلًا، <bdi>${esc(AwnSession.current()?.name || "")}</bdi></h2>
+                <p data-dept-summary>هذه مساحة عمل قسمك لليوم.</p>
+              </div>
+              <span class="ph-date" data-dept-date hidden><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span><span></span></span>
+            </header>` : `<header class="dept-home__head">
               <span class="dept-home__icon material-symbols-outlined" aria-hidden="true">${esc(d.icon)}</span>
               <div><h2>${esc(d.title)}</h2><p>${esc(d.subtitle)}</p></div>
             </header>`}
             <div class="dept-today" data-dept-today="${esc(d.key)}" aria-busy="true" aria-live="polite"><div class="dept-stats">${skeleton}</div></div>
-            <div class="dept-tools"><h3 class="dept-section-title">أدوات القسم</h3>${toolsHtml(d)}</div>
+            <div class="dept-tools"><header class="dept-section-head"><h3 class="dept-section-title">أدوات القسم</h3><p>كل أعمال القسم في مكان واحد.</p></header>${toolsHtml(d)}</div>
           </section>`,
       )
       .join("");
@@ -507,6 +528,12 @@ async function boot() {
       document.querySelector(".ops-top-bar__badges")?.setAttribute("hidden", "");
       // A department's home opens on a plain page heading, not a card around a title.
       document.querySelector(".ops-top-bar")?.classList.add("ops-top-bar--dept");
+      $("#admin-main").classList.add("ops-dept-home");
+      const dateChip = document.querySelector("[data-dept-date]");
+      if (dateChip) {
+        dateChip.lastElementChild.textContent = [todayText, schoolName].filter(Boolean).join(" · ");
+        dateChip.hidden = false;
+      }
     }
     // One school: its name is in the heading; a picker with a single choice is noise.
     if (data.schools.length <= 1) document.querySelector(".ops-school-picker")?.setAttribute("hidden", "");

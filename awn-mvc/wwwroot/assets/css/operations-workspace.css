@@ -192,30 +192,6 @@
   box-shadow: 0 2px 8px rgb(138 21 56 / 8%);
 }
 
-.ops-dept-tab--setup.is-active {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
-}
-
-.ops-dept-tab--admissions.is-active {
-  background: #f0fdfa;
-  color: #0f766e;
-  border-color: #99f6e4;
-}
-
-.ops-dept-tab--finance.is-active {
-  background: #fffbeb;
-  color: #b45309;
-  border-color: #fde68a;
-}
-
-.ops-dept-tab--hr.is-active {
-  background: #f5f3ff;
-  color: #5b21b6;
-  border-color: #ddd6fe;
-}
-
 /* Contextual Sub-Service Bar */
 .ops-subnav {
   --sub-accent: var(--color-brand);
@@ -230,15 +206,10 @@
   padding: 10px 16px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-inline-start: 4px solid var(--sub-accent);
   border-radius: 14px;
   box-shadow: 0 4px 14px rgb(23 32 48 / 4%);
 }
 
-.ops-subnav--setup { --sub-accent: #1d4ed8; --sub-soft: #eff6ff; --sub-border: #bfdbfe; }
-.ops-subnav--admissions { --sub-accent: #0f766e; --sub-soft: #f0fdfa; --sub-border: #99f6e4; }
-.ops-subnav--finance { --sub-accent: #b45309; --sub-soft: #fffbeb; --sub-border: #fde68a; }
-.ops-subnav--hr { --sub-accent: #5b21b6; --sub-soft: #f5f3ff; --sub-border: #ddd6fe; }
 
 .ops-subnav__meta {
   display: inline-flex;
@@ -338,10 +309,6 @@
   background: linear-gradient(115deg, #fff9fb, #fcf4f7);
 }
 
-.ops-service-group--setup { --dept-accent: #1d4ed8; --dept-soft: #eff6ff; --dept-border: #bfdbfe; }
-.ops-service-group--admissions { --dept-accent: #0f766e; --dept-soft: #f0fdfa; --dept-border: #99f6e4; }
-.ops-service-group--finance { --dept-accent: #b45309; --dept-soft: #fffbeb; --dept-border: #fde68a; }
-.ops-service-group--hr { --dept-accent: #5b21b6; --dept-soft: #f5f3ff; --dept-border: #ddd6fe; }
 
 .ops-group-header {
   display: flex;
@@ -634,7 +601,7 @@ button.dept-stat:hover { background: var(--color-surface-muted); }
 
 .dept-tools__group + .dept-tools__group { margin-top: 1.25rem; }
 .dept-tools__title { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 700; color: var(--color-text-muted); }
-.dept-tools__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem; }
+.dept-tools__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0.75rem; }
 @media (max-width: 720px) { .dept-tools__grid { grid-template-columns: minmax(0, 1fr); } }
 button.dept-tool {
   display: flex; align-items: center; gap: 0.875rem; min-height: 4.5rem; padding: 0.875rem 1rem;
@@ -655,3 +622,39 @@ button.dept-tool {
   .dept-skeleton { animation: none; }
   .dept-stat, .dept-tool, .dept-action { transition: none; }
 }
+
+/* ── Awn identity on department pages: the same welcome band, brand colour and card language as every role ── */
+#admin-main.ops-dept-home .ops-top-bar {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0 !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.dept-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem 1.5rem; flex-wrap: wrap; margin: 0 0 0.5rem; }
+.dept-hero > div { min-width: 0; }
+.dept-hero .ph-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.dept-hero .ph-eyebrow .material-symbols-outlined { font-size: 1.125rem; color: #fff; }
+.dept-hero .ph-date .material-symbols-outlined { font-size: 1.125rem; color: #fff; }
+.dept-section-head { display: grid; gap: 0.125rem; margin: 0 0 0.875rem; }
+.dept-section-head .dept-section-title { margin: 0; font-size: 1.125rem; }
+.dept-section-head p { margin: 0; font-size: 0.8125rem; line-height: 1.6; color: var(--color-text-muted); }
+
+/* Action cards speak in the brand colour; the waiting count carries the urgency. */
+.dept-action__icon { background: var(--color-brand-subtle); color: var(--color-brand); }
+.dept-action__count { color: var(--color-brand); }
+.dept-action__cta { background: var(--color-brand); color: var(--color-on-brand); box-shadow: var(--shadow-xs); }
+button.dept-action:hover { border-color: var(--color-brand-border); }
+button.dept-action:hover .dept-action__cta { background: var(--color-brand-hover); }
+.dept-section-title__count { background: var(--color-brand); color: var(--color-on-brand); }
+
+/* Indicators and tools: raised cards with brand icon tiles, like the principal's home. */
+.dept-stats { box-shadow: var(--shadow-xs); }
+.dept-stat__label .material-symbols-outlined {
+  display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem;
+  background: var(--color-brand-subtle); color: var(--color-brand); font-size: 1.125rem;
+}
+.dept-stat__value { font-size: 1.875rem; }
+button.dept-tool { box-shadow: var(--shadow-xs); }
+button.dept-tool:hover { border-color: var(--color-brand-border); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+button.dept-tool:hover .dept-tool__go { color: var(--color-brand); transform: translateX(-3px); }
+html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) translateX(-3px); }
+.dept-tool__go { transition: transform 0.15s ease, color 0.15s ease; }
+.dept-tools__title { color: var(--color-brand); }
+@media (prefers-reduced-motion: reduce) { .dept-tool__go { transition: none; } }
