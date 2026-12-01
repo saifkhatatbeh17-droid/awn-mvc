@@ -1,14 +1,14 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Sign-in page: forgotten-password request; IT overview lists the requests",
+  "scope": "Sign-in page responds to the user; the pass sits on the reading side",
   "pages": [
     {
       "source": "index.html",
       "view": "Views/Home/Index.cshtml",
       "route": "/index.html",
       "sha256": "9bf48b33ac8296c31b6e06cf31002f194c65cf095588c93f7343d6f216b16526",
-      "domSha256": "7756650fe0ede40b7cb4062c77202c3439c5756d710c5ca58d96bd2478e786a6"
+      "domSha256": "6415a3b53e652a97daa774971970247926cc3b5b9992c3c33a853e2e08889f5f"
     },
     {
       "source": "about.html",
@@ -123,7 +123,7 @@
     },
     {
       "path": "assets/css/index.css",
-      "sha256": "f4db848af37970a9875a6f13cdc6a1c03f16be1346346bc8e47777fc1041c9ae"
+      "sha256": "54a592650b324547e83938645756a5a78c2f6c8660059ea0a9f4bb28436b5abc"
     },
     {
       "path": "assets/css/openemis-exchange.css",
@@ -249,7 +249,7 @@
     },
     {
       "path": "js/features/auth.js",
-      "sha256": "25ad2f0581698bf407b98d0c6067e449755781b13eff8314df436ba9fb060eaf"
+      "sha256": "11827b86c7038bfd506675a58ce768e562e20877c8ddadc14154ebc410b349a4"
     },
     {
       "path": "js/features/daily-plan-editor.js",
@@ -261,7 +261,7 @@
     },
     {
       "path": "js/features/entry-effects.js",
-      "sha256": "7bd858bf12a60089c06b0ce3925376b03c822eb5ca55324fc29181bde1ec129b"
+      "sha256": "2601a43cb697d6b0be9eba723794b73d01c557089cd1663fa6bd29cebbe89ace"
     },
     {
       "path": "js/features/family-operations.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T11:50:35.370Z",
-  "previousManifestSha256": "fb99a7ea83d2f2b3d3db93b4b999d5bce64088de3ceb8cba07c9fe90c0824f9c",
+  "updatedAt": "2026-12-01T17:08:51.156Z",
+  "previousManifestSha256": "10ba5ce23b8a592061d02c035d406b8d796e7398b00c682da70e1d5f798b6142",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

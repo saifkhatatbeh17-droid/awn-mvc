@@ -17,6 +17,8 @@ const messages = {
     hidePassword: "إخفاء كلمة المرور",
     submit: "تسجيل الدخول",
     loading: "جارٍ التحقق…",
+    signedIn: "تم الدخول، لحظة…",
+    capsLock: "زر الأحرف الكبيرة (Caps Lock) مفعّل.",
     support: "تحتاج مساعدة في الدخول؟ تواصل مع مسؤول مدرستك.",
     passLabel: "بطاقة دخولك إلى عون",
     entryKicker: "كلّ الأدوار. بداية واحدة.",
@@ -57,6 +59,8 @@ const messages = {
     hidePassword: "Hide password",
     submit: "Sign in",
     loading: "Checking…",
+    signedIn: "Signed in, one moment…",
+    capsLock: "Caps Lock is on.",
     support: "Need help signing in? Contact your school administrator.",
     passLabel: "Your entry pass to Awn",
     entryKicker: "Every role. One beginning.",
@@ -126,7 +130,16 @@ function setLoading(isLoading) {
   submitLabel.textContent = translate(isLoading ? "loading" : "submit");
 }
 
+function setEntryState(state) {
+  // Presentation only: index.css animates the pass, the book and the button from this state.
+  delete document.body.dataset.entryState;
+  if (!state) return;
+  void document.body.offsetWidth;
+  document.body.dataset.entryState = state;
+}
+
 function showError(key) {
+  setEntryState("error");
   currentErrorKey = key;
   errorAlert.textContent = translate(key);
   errorAlert.hidden = false;
@@ -143,11 +156,14 @@ form.addEventListener("submit", async (event) => {
   errorAlert.hidden = true;
   currentErrorKey = null;
   statusMessage.textContent = "";
+  setEntryState(null);
 
   if (!form.reportValidity()) return;
 
   const values = new FormData(form);
   setLoading(true);
+  setEntryState("loading");
+  let signedIn = false;
 
   try {
     const authResult = await authenticate(String(values.get("username")).trim(), String(values.get("password")));
@@ -162,13 +178,37 @@ form.addEventListener("submit", async (event) => {
 
     // Demo only: Ensure password is never stored
     AwnSession.set(user);
-    window.location.assign(user.redirect);
+    // entry-effects.js sets data-motion="on" only when motion is allowed (not reduced, not paused).
+    const canAnimate = document.body.dataset.motion === "on";
+    if (!canAnimate) {
+      window.location.assign(user.redirect);
+      return;
+    }
+    // Hold the page for a short confirmation, then leave; the button stays locked until the navigation starts.
+    signedIn = true;
+    spinner.hidden = true;
+    submitButton.setAttribute("aria-busy", "false");
+    submitLabel.textContent = translate("signedIn");
+    statusMessage.textContent = translate("signedIn");
+    setEntryState("success");
+    window.setTimeout(() => {
+      window.location.assign(user.redirect);
+      submitButton.disabled = false;
+    }, 700);
   } catch (error) {
     console.error("Sign-in failed", error);
     showError("serviceUnavailable");
   } finally {
-    setLoading(false);
+    if (!signedIn) setLoading(false);
   }
+});
+
+// Coming back with the browser's Back button restores this page from cache: unlock the form again.
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  setEntryState(null);
+  setLoading(false);
+  statusMessage.textContent = "";
 });
 
 passwordToggle.addEventListener("click", () => {

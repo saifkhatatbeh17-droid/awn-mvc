@@ -116,3 +116,115 @@ html[dir="ltr"] .login-form__submit:hover:not(:disabled) .entry-submit-arrow { t
 .password-help__done[hidden] { display:none; }
 .password-help__back { justify-self:start; }
 .password-help .form-alert { margin:0; }
+
+/* Reorganised entry: the message and the book read as one side, the pass stands alone on the other,
+   and every text is set at a readable size on one shared rhythm. */
+.login-page__nav { font-size:13px; gap:20px; }
+.language-toggle { font-size:13px; padding:6px 16px; }
+.entry-kicker { font-size:13px; margin-bottom:20px; }
+.entry-intro__note { max-width:30ch; margin-top:20px; font-size:15px; line-height:1.95; }
+.entry-intro__signature { margin-top:28px; font-size:12px; }
+.entry-pass__label { font-size:12px; }.entry-pass__serial { font-size:11px; }
+.login-card__title { font-size:30px; }
+.login-card__description { font-size:14px; margin-top:4px; }
+.form-field__label { font-size:13px; }
+.form-field__input { font-size:15px; border-radius:10px; }
+.login-page .form-field__input.awn-control { border-radius:10px!important; }
+.login-form__submit { font-size:15px; font-weight:600; border-radius:10px; }
+.entry-pass__footer p { font-size:12px; }.entry-pass__footer .login-form__support { font-size:12px; }
+.login-page__footer { font-size:12px; }
+.entry-motion { font-size:12px; }
+.login-form__link { font-size:13px; }
+.login-form__link:focus-visible { outline-color:#7d2442; }
+@media(min-width:901px) {
+  .login-page__header,.login-page__main,.login-page__footer { width:min(1180px,calc(100% - 80px)); }
+  .login-page__main { grid-template-columns:minmax(360px,410px) minmax(170px,250px) minmax(0,1fr); gap:clamp(28px,4vw,64px); padding-block:40px; }
+  .entry-pass { grid-column:1; grid-row:1; }
+  .entry-art { grid-column:2; grid-row:1; min-height:0; align-self:center; }
+  .entry-intro { grid-column:3; grid-row:1; padding:0; }
+  .entry-paper { width:100%; max-width:240px; }
+  .login-card { padding:30px 34px 26px; }
+  .entry-pass__top { padding-bottom:16px; margin-bottom:24px; }
+  .login-card__heading { margin-bottom:26px; }
+  .login-form { gap:18px; }
+  .entry-pass__footer { margin-top:24px; padding-top:18px; }
+  .entry-pass__footer::before { right:-41px; }.entry-pass__footer::after { left:-41px; }
+}
+@media(min-width:901px) and (max-width:1100px) {
+  .login-page__main { grid-template-columns:minmax(360px,390px) minmax(0,1fr); }
+  .entry-art { display:none; }
+  .entry-pass { grid-column:1; }
+  .entry-intro { grid-column:2; }
+  .login-card { padding-inline:30px; }
+  .entry-pass__footer::before { right:-37px; }.entry-pass__footer::after { left:-37px; }
+}
+@media(min-width:901px) and (max-height:760px) {
+  .login-page__main { padding-block:10px; }
+  .entry-intro__signature { display:none; }
+  .entry-intro h2 { font-size:clamp(32px,3.2vw,44px); line-height:1.5; }
+  .entry-kicker { margin-bottom:14px; }
+  .entry-paper { max-width:200px; }
+  .login-card { padding:24px 30px 20px; }
+  .entry-pass__top { padding-bottom:12px; margin-bottom:16px; }
+  .login-card__heading { margin-bottom:18px; }
+  .login-form { gap:14px; }
+  .entry-pass__footer { margin-top:16px; padding-top:12px; }
+  .entry-pass__footer::before { right:-37px; }.entry-pass__footer::after { left:-37px; }
+}
+@media(max-width:900px) {
+  .login-card__title { font-size:28px; }
+  .entry-pass__footer p,.entry-pass__footer .login-form__support { font-size:12px; }
+}
+
+/* A sign-in that answers the user: the pass fills as the fields do, the book turns toward the field in use
+   and looks away from the password, then the pass confirms or gently refuses. Colour carries every state,
+   so nothing is lost when motion is reduced. */
+:root { --entry-ease:cubic-bezier(.22,.8,.24,1); --entry-ok:#2f7d55; --entry-bad:#b3261e; }
+.entry-pass__top { position:relative; }
+.entry-pass__top::after { content:""; position:absolute; inset-inline:0; bottom:-1px; height:2px; border-radius:2px; background:linear-gradient(270deg,#b78157,#7d2442); transform:scaleX(var(--entry-progress,0)); transform-origin:right; transition:transform .7s var(--entry-ease),background .4s; }
+html[dir="ltr"] .entry-pass__top::after { transform-origin:left; background:linear-gradient(90deg,#b78157,#7d2442); }
+.entry-pass__label::before { transition:background-color .4s,box-shadow .4s; }
+body[data-entry-ready] .entry-pass__label::before { background:var(--entry-ok); box-shadow:0 0 0 4px #2f7d551f; }
+.form-field__label { display:inline-flex; align-items:center; gap:6px; }
+.form-field__label::after { content:""; width:14px; height:14px; border-radius:50%; background:var(--entry-ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m4 7.2 2 2 4-4.4' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; opacity:0; scale:.3; transition:opacity .3s,scale .45s var(--entry-ease); }
+.form-field[data-filled] .form-field__label::after { opacity:1; scale:1; }
+.login-form__caps { display:flex; align-items:center; gap:8px; margin:2px 0 0; padding:7px 11px; border-radius:8px; color:#7a4b00; background:#fff4dc; font-size:12px; line-height:1.6; animation:entry-drop .3s var(--entry-ease); }
+.login-form__caps::before { content:"⇪"; font-size:14px; line-height:1; }
+
+/* The book follows the form. */
+.entry-paper { transition:rotate .8s var(--entry-ease),scale .8s var(--entry-ease),translate .8s var(--entry-ease),filter .6s; }
+body[data-entry-focus="username"] .entry-paper { rotate:5deg; translate:-12px -6px; }
+body[data-entry-focus="password"] .entry-paper { rotate:-7deg; scale:.9; translate:6px 6px; filter:drop-shadow(8px 16px 16px #71314818) saturate(.8); }
+body[data-motion="on"][data-entry-state="loading"] .entry-paper { animation:entry-float 9s ease-in-out infinite,entry-think 1.2s ease-in-out infinite; animation-play-state:paused,running!important; }
+body[data-entry-state="success"] .entry-paper { rotate:-2deg; scale:1.08; translate:-18px -20px; filter:drop-shadow(10px 26px 24px #7131482e); }
+body[data-entry-state="error"] .entry-paper { rotate:-13deg; translate:0 10px; }
+
+/* Loading: a slow light runs across the button. */
+.login-form__submit { position:relative; overflow:hidden; transition:background-color .35s,box-shadow .35s,transform .15s; }
+.login-form__submit::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg,#fff0 30%,#ffffff2e 50%,#fff0 70%); transform:translateX(120%); opacity:0; }
+body[data-entry-state="loading"] .login-form__submit::before { opacity:1; animation:entry-sweep 1.3s ease-in-out infinite; }
+.login-form__submit>* { position:relative; }
+
+/* Success: the button turns green, the pass glows and the seal is stamped. */
+body[data-entry-state="success"] .login-form__submit,body[data-entry-state="success"] .login-form__submit:disabled { opacity:1; color:#fff; border-color:var(--entry-ok); background:var(--entry-ok); box-shadow:0 10px 24px -10px #2f7d55aa; cursor:default; }
+body[data-entry-state="success"] .login-card { border-color:#9cc9b0; box-shadow:0 24px 60px #2f7d551f,0 0 0 4px #2f7d5514; }
+body[data-entry-state="success"] .entry-pass__top::after { background:var(--entry-ok); }
+.entry-pass__seal { transition:color .4s; }
+body[data-entry-state="success"] .entry-pass__seal { color:var(--entry-ok); animation:entry-stamp .6s var(--entry-ease); }
+body[data-entry-state="success"] .form-status { animation:entry-drop .35s var(--entry-ease); }
+
+/* Error: one short shake, and the fields say where to look. */
+body[data-entry-state="error"] .entry-pass { animation:entry-shake .5s cubic-bezier(.36,.07,.19,.97); }
+body[data-entry-state="error"] .form-field__input,body[data-entry-state="error"] .form-field__input.awn-control { border-color:#d98b93!important; }
+body[data-entry-state="error"] .form-alert { animation:entry-drop .35s var(--entry-ease); }
+
+@keyframes entry-think { 0%,100% { translate:0 0; } 50% { translate:0 -12px; } }
+@keyframes entry-sweep { from { transform:translateX(120%); } to { transform:translateX(-120%); } }
+@keyframes entry-stamp { 0% { scale:1.6; opacity:0; } 60% { scale:.92; opacity:1; } 100% { scale:1; } }
+@keyframes entry-shake { 10%,90% { transform:translateX(-1px); } 20%,80% { transform:translateX(3px); } 30%,50%,70% { transform:translateX(-6px); } 40%,60% { transform:translateX(6px); } }
+@keyframes entry-drop { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+body[data-motion="off"] :is(.entry-pass,.entry-pass__seal),body[data-motion="off"] .login-form__submit::before { animation:none!important; }
+body[data-motion="off"] .entry-paper { rotate:0deg; scale:1; translate:0 0; }
+@media(prefers-reduced-motion:reduce) { .entry-paper { rotate:0deg!important; scale:1!important; translate:0 0!important; } body[data-entry-state] .entry-pass { animation:none!important; } }
+body[data-entry-state="error"] .entry-pass__top::after { background:#c25b6a; }
+.login-page .form-field__input.awn-control:focus-visible { outline:none!important; box-shadow:0 0 0 4px #7d24421c; }

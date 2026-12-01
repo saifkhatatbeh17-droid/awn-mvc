@@ -14,10 +14,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/variables.css">
-    <link rel="stylesheet" href="assets/css/index.css?v=password-help-1">
+    <link rel="stylesheet" href="assets/css/index.css?v=login-v7">
     <link rel="stylesheet" href="assets/css/brand.css?v=1">
-    <script type="module" src="js/features/auth.js?v=password-help-1"></script>
-    <script defer src="js/features/entry-effects.js?v=1"></script>
+    <script type="module" src="js/features/auth.js?v=login-v7"></script>
+    <script defer src="js/features/entry-effects.js?v=login-v7"></script>
   <link rel="stylesheet" href="assets/css/components.css?v=1">
 
     <script src="js/config/app-config.js"></script>
@@ -72,6 +72,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               </button>
             </div>
+            <p class="login-form__caps" data-caps-warning data-i18n="capsLock" role="status" hidden>زر الأحرف الكبيرة (Caps Lock) مفعّل.</p>
           </div>
 
           <p class="login-form__forgot" data-password-help-entry hidden><button type="button" class="login-form__link" data-password-help-open data-i18n="forgotPassword">نسيت كلمة المرور؟</button></p>
@@ -102,14 +103,11 @@
         </section><div class="entry-pass__footer"><span class="entry-pass__seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span><div><p id="username-help" data-i18n="usernameHint">استخدم الحساب الذي زوّدتك به مدرستك.</p><p class="login-form__support" data-i18n="support">للمساعدة في الدخول، تواصل مع مسؤول مدرستك.</p></div></div>
       </section></div>
       <div class="entry-art" aria-hidden="true">
-        <div class="entry-art__caption"><span lang="en">A SPACE TO GROW</span><i></i><p data-i18n="artCaption">كلّ فكرة،<br>تفتح أفقًا.</p></div>
         <svg class="entry-paper" viewBox="0 0 300 360" fill="none"><defs><linearGradient id="paper-front" x1="60" y1="0" x2="240" y2="360" gradientUnits="userSpaceOnUse"><stop stop-color="#d7a9b7"/><stop offset=".55" stop-color="#a75c7a"/><stop offset="1" stop-color="#713148"/></linearGradient><linearGradient id="paper-back" x1="0" y1="40" x2="280" y2="310" gradientUnits="userSpaceOnUse"><stop stop-color="#b993a0"/><stop offset="1" stop-color="#5c2940"/></linearGradient><linearGradient id="paper-edge" x1="100" y1="40" x2="160" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="#f4d8c6"/><stop offset="1" stop-color="#9f6270"/></linearGradient></defs><path d="M55 72 164 26 258 254 148 310 55 72Z" fill="url(#paper-back)" stroke="#d5a17d" stroke-opacity=".45"/><path d="m43 87 112-49 91 230-115 55L43 87Z" fill="#dbc3c4"/><path d="M31 102 144 51l91 230-116 56L31 102Z" fill="#bf8e9e"/><path d="M21 119 132 65c-34 71-10 142 85 231l-112 54C13 260-12 190 21 119Z" fill="url(#paper-front)"/><path d="M132 65c-34 71-10 142 85 231l-12 6C117 218 90 143 124 69l8-4Z" fill="url(#paper-edge)"/><path d="M40 139c-15 55 8 116 65 176M54 132c-15 55 8 116 65 176M68 125c-15 55 8 116 65 176" stroke="#fff3dd" stroke-opacity=".32"/><path d="M23 119 132 65M105 350l112-54" stroke="#fff4e0" stroke-opacity=".5"/></svg>
-        <div class="entry-art__index"><span>01 /</span><span data-i18n="artIndex">مساحة للتعلّم.<br>ومساحة لك.</span></div>
       </div>
     </main>
 
     <footer class="login-page__footer"><span class="entry-footer__note" data-i18n="footerNote">التعلّم يبدأ بالإنسان.</span>
-      <button class="entry-motion" type="button" data-entry-motion aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10m6-10v10"/></svg><span data-motion-label>إيقاف الحركة</span></button>
       <p data-i18n="copyright">© عون — مساحة تجمع مدرستك</p>
     </footer>
   
