@@ -98,7 +98,8 @@ const numberText = (value) => Number(value || 0).toLocaleString("en-US", { maxim
 const metricDetails = {
   "installments.overdue": ["event_busy", "أقساط تجاوزت تاريخ استحقاقها ولم تُسدَّد بالكامل.", "متابعة التحصيل"],
   "approvals.pending": ["approval", "خصومات وإعفاءات واستردادات تنتظر قرار الاعتماد.", "مراجعة الطلبات"],
-  "payroll.submitted": ["request_quote", "مسيرات أُرسلت للاعتماد قبل صرف الرواتب.", "مراجعة المسيرة"],
+  "payroll.submitted": ["request_quote", "أعدّها زميل؛ الاعتماد يحتاج شخصاً ثانياً قبل صرف الرواتب.", "مراجعة المسيرة"],
+  "payroll.mine": ["hourglass_top"],
   "payments.today": ["payments"],
   "applications.waiting": ["assignment_ind", "طلبات جديدة أو قيد المراجعة تنتظر قبولاً أو رفضاً.", "مراجعة الطلبات"],
   "applications.accepted": ["how_to_reg", "طلاب قُبلوا ولم يُسكَّنوا في شعبة بعد.", "متابعة التسجيل"],

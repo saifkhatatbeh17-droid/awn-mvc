@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Services home and pages: fuller indicators, no stray gaps or scroll arrows",
+  "scope": "Finance: approvals follow maker-checker; payroll and accounts tables fit",
   "pages": [
     {
       "source": "index.html",
@@ -453,7 +453,7 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "eeafdd1add510da45dcd35be04585a394601e77699bdbc2f1cbd3e04e315e0e0"
+      "sha256": "b5e6f5f4446c256fcd572a08ca557cd3150e305560719342234cda0f56e7969c"
     },
     {
       "path": "assets/css/operations-workspace.css",
@@ -465,7 +465,7 @@
     },
     {
       "path": "assets/css/finance-workspace.css",
-      "sha256": "bc5a93f77c8a953793739d9c568c23aa632beff1297f1d185f1d3560d20cbb11"
+      "sha256": "8fa214943cf887d3c0cc93b065086bdbd70941073473ad2cb474d2fb9d9202fd"
     },
     {
       "path": "js/features/assessment-workspace.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T09:44:24.987Z",
-  "previousManifestSha256": "b4878a1a198e898feef821ba5ea6a431856016428ca28ad6da079e61ec9d24cc",
+  "updatedAt": "2026-12-01T09:49:17.757Z",
+  "previousManifestSha256": "f40ba87cd466bae8b1285c4a6ec2d483bfd6b91244ada87174d183cc37d6333b",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

@@ -291,13 +291,13 @@
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
   font-weight: 700;
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--space-3, 12px) 10px;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .payroll-table td {
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--space-3, 12px) 10px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
   vertical-align: middle;
@@ -616,3 +616,9 @@
 .ye-workspace [data-ye-decision] { min-width: 9.5rem; }
 .ye-workspace [data-ye-target] { min-width: 11rem; }
 .ye-workspace [data-ye-reason] { min-width: 10rem; }
+
+/* The runs table fits its card: the period reads in two lines at most, long headers may wrap. */
+.payroll-table th { white-space: normal; line-height: 1.4; }
+.payroll-table td:first-child { min-width: 9.5rem; }
+.payroll-table .payroll-row-actions { flex-direction: column; align-items: stretch; gap: 6px; min-width: 7.5rem; }
+.payroll-table .payroll-row-actions > * { white-space: nowrap; }

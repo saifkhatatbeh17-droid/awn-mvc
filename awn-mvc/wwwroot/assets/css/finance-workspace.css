@@ -276,3 +276,10 @@
 .fin-sibling-items { display: grid; gap: 8px; border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; }
 .fin-sibling-items legend { font-weight: 700; padding: 0 6px; }
 .fin-warning { color: var(--color-warning); font-weight: 600; }
+
+/* A search is one row: the field grows, the button sits beside it at its own width. */
+[data-fin-host] form[data-fin-search] { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+[data-fin-host] form[data-fin-search] > label { flex: 1 1 16rem; margin: 0; }
+[data-fin-host] form[data-fin-search] > button { flex: none; width: auto; min-height: 44px; padding-inline: 20px; }
+/* Table captions read as a quiet label above the table, aligned with its text. */
+[data-fin-host] caption { caption-side: top; padding: 0 0 8px; text-align: start; font-size: var(--font-size-xs, 0.8125rem); font-weight: 600; color: var(--color-text-muted); }

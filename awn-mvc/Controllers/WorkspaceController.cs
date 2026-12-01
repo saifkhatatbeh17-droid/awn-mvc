@@ -116,10 +116,14 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
             "SELECT COUNT(*),NULL FROM academic.ClassSection c JOIN core.SchoolYear y ON y.SchoolYearId=c.SchoolYearId WHERE c.SchoolId=@s AND c.Status='active' AND y.StartDate<=@today AND y.EndDate>=@today"),
         ("finance", "installments.overdue", "أقساط متأخرة عن موعدها", "finance.read", "finance", true,
             "SELECT COUNT(*),NULL FROM finance.Installment WHERE SchoolId=@s AND Status IN('due','partially_paid') AND DueDate<@today"),
-        ("finance", "approvals.pending", "طلبات مالية بانتظار الاعتماد", "finance.read", "finance", true,
-            "SELECT COUNT(*),NULL FROM finance.ApprovalRequest WHERE SchoolId=@s AND Status='pending'"),
-        ("finance", "payroll.submitted", "مسيرات رواتب بانتظار الاعتماد", "payroll.read", "payroll", true,
-            "SELECT COUNT(*),NULL FROM hr.PayrollRun WHERE SchoolId=@s AND Status='submitted'"),
+        // Approval needs a second person: what someone else asked for waits for this viewer,
+        // what the viewer prepared waits for a colleague (the same rule the payroll page applies).
+        ("finance", "approvals.pending", "طلبات مالية بانتظار اعتمادك", "finance.approve", "finance", true,
+            "SELECT COUNT(*),NULL FROM finance.ApprovalRequest WHERE SchoolId=@s AND Status='pending' AND RequestedByUserId<>@viewer"),
+        ("finance", "payroll.submitted", "مسيرات رواتب بانتظار اعتمادك", "payroll.manage", "payroll", true,
+            "SELECT COUNT(*),NULL FROM hr.PayrollRun pr WHERE pr.SchoolId=@s AND pr.Status='submitted' AND hr.IsPayrollPreparer(@s,pr.PayrollRunId,@viewer)=0"),
+        ("finance", "payroll.mine", "مسيرات أعددتها بانتظار اعتماد زميل", "payroll.read", "payroll", false,
+            "SELECT COUNT(*),NULL FROM hr.PayrollRun pr WHERE pr.SchoolId=@s AND pr.Status='submitted' AND hr.IsPayrollPreparer(@s,pr.PayrollRunId,@viewer)=1"),
         ("finance", "payments.today", "مقبوضات اليوم", "finance.read", "finance", false,
             "SELECT COUNT(*),SUM(Amount) FROM finance.Payment WHERE SchoolId=@s AND Status IN('settled','partially_refunded') AND SettledAtUtc>=@dayStart AND SettledAtUtc<@dayEnd"),
         ("hr", "employees.active", "موظفون على رأس عملهم", "profiles.employees.read", "employees", false,
@@ -175,7 +179,7 @@ public sealed class WorkspaceController(SqlAccountStore accounts, ILogger<Worksp
                 if (!InDepartment(m.Department) || !allowed.Contains(m.Permission))
                     continue;
                 await using var cmd = Command(c, null, m.Sql + ";", ("@s", SqlDbType.UniqueIdentifier, school), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)),
-                    ("@dayStart", SqlDbType.DateTime2, dayStart), ("@dayEnd", SqlDbType.DateTime2, dayEnd));
+                    ("@dayStart", SqlDbType.DateTime2, dayStart), ("@dayEnd", SqlDbType.DateTime2, dayEnd), ("@viewer", SqlDbType.UniqueIdentifier, a.Id));
                 await using var r = await cmd.ExecuteReaderAsync(cancellation);
                 await r.ReadAsync(cancellation);
                 metrics.Add(new
