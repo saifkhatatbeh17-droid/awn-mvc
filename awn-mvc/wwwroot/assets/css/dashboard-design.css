@@ -404,3 +404,40 @@ html[dir="ltr"] .awn-sidebar [data-awn-sidebar-rail]>.material-symbols-outlined 
 .sql-role-dashboard label:has(> :is(span[aria-hidden="true"], [class*="required"])) { display: block; }
 .sql-role-dashboard label:has(> :is(span[aria-hidden="true"], [class*="required"])) > :is(span[aria-hidden="true"], [class*="required"]) { display: inline; margin-inline-start: 2px; color: var(--color-danger); }
 .sql-role-dashboard label:has(> :is(span[aria-hidden="true"], [class*="required"])) > :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { display: block; width: 100%; margin-top: 8px; }
+
+/* ---------- Buttons: one hierarchy and one colour for every role ----------
+   Each module named its buttons differently and some carried a hand-mixed maroon (#7b244b) or turned white under
+   the generic ".sql-role-dashboard button" rule. These rules map them all onto the tokens:
+   primary = the page's main action (solid brand), secondary = other actions (brand outline), danger = destructive. */
+.tc-workspace, .tc-pending { --tc-brand: var(--color-brand); }
+.ep-workspace { --ep-brand: var(--color-brand); }
+.gs-workspace { --gs-brand: var(--color-brand); }
+.tl-workspace { --tl-brand: var(--color-brand); }
+
+html body.awn-dashboard :is(button, a, input[type="submit"]):is(.awn-btn--primary, .tp-btn-primary, .cl-btn-primary, .pd-primary, .ps-primary, .pt-primary, .gs-primary, .tc-primary, .tl-primary, .ta-primary, .ep-primary, .hr-primary, .term-send):not(:disabled) {
+  background: var(--color-brand) !important; border-color: var(--color-brand) !important; color: var(--color-on-brand) !important;
+  box-shadow: 0 1px 2px rgb(98 27 52 / 20%);
+}
+html body.awn-dashboard :is(button, a, input[type="submit"]):is(.awn-btn--primary, .tp-btn-primary, .cl-btn-primary, .pd-primary, .ps-primary, .pt-primary, .gs-primary, .tc-primary, .tl-primary, .ta-primary, .ep-primary, .hr-primary, .term-send):not(:disabled):hover {
+  background: var(--color-brand-hover) !important; border-color: var(--color-brand-hover) !important; color: var(--color-on-brand) !important;
+}
+html body.awn-dashboard :is(button, a):is(.awn-btn--primary, .tp-btn-primary, .cl-btn-primary, .pd-primary, .ps-primary, .pt-primary, .gs-primary, .tc-primary, .tl-primary, .ta-primary, .ep-primary, .hr-primary, .term-send) :is(.material-symbols-outlined, svg) { color: inherit !important; }
+
+html body.awn-dashboard :is(button, a):is(.awn-btn--secondary, .tp-btn-secondary, .cl-btn-secondary, .gs-secondary, .tc-secondary, .ep-outline):not(:disabled) {
+  background: var(--color-surface) !important; border: 1px solid var(--color-brand-border) !important; color: var(--color-brand) !important;
+}
+html body.awn-dashboard :is(button, a):is(.awn-btn--secondary, .tp-btn-secondary, .cl-btn-secondary, .gs-secondary, .tc-secondary, .ep-outline):not(:disabled):hover {
+  background: var(--color-brand-soft) !important; border-color: var(--color-brand) !important; color: var(--color-brand-hover) !important;
+}
+
+html body.awn-dashboard :is(button, a).awn-btn--danger:not(:disabled) { background: var(--color-danger) !important; border-color: var(--color-danger) !important; color: var(--color-on-brand) !important; }
+html body.awn-dashboard :is(button, a).awn-btn--danger:not(:disabled):hover { background: var(--color-danger-hover) !important; border-color: var(--color-danger-hover) !important; }
+html body.awn-dashboard :is(button, a).pd-danger:not(:disabled) { background: var(--color-surface) !important; border: 1px solid currentColor !important; color: var(--color-danger) !important; }
+html body.awn-dashboard :is(button, a).pd-danger:not(:disabled):hover { background: var(--color-danger-soft) !important; }
+
+/* Disabled looks the same everywhere: quiet, not a faded brand colour. */
+html body.awn-dashboard :is(button, a):is(.awn-btn--primary, .tp-btn-primary, .cl-btn-primary, .pd-primary, .ps-primary, .pt-primary, .gs-primary, .tc-primary, .tl-primary, .ta-primary, .ep-primary, .hr-primary, .term-send, .awn-btn--secondary, .tp-btn-secondary, .cl-btn-secondary, .gs-secondary, .tc-secondary, .awn-btn--danger, .pd-danger):disabled {
+  background: var(--color-surface-muted) !important; border-color: var(--color-border) !important; color: var(--color-text-subtle) !important; box-shadow: none; cursor: not-allowed;
+}
+/* A chosen filter chip uses the same light brand tint as an active tab. */
+.awn-dashboard .comm-workspace .vm-filters button[aria-pressed="true"] { color: var(--color-brand); background: var(--color-brand-soft); border-color: var(--color-brand-border); }
