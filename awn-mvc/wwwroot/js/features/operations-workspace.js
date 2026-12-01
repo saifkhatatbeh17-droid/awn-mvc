@@ -111,8 +111,12 @@ const metricDetails = {
   "balances.missing": ["beach_access", "موظفون لم يُحدَّد لهم رصيد إجازات للسنة الحالية.", "تحديد الأرصدة"],
   "leaves.today": ["luggage"],
   "employees.active": ["badge"],
-  "runs.today": ["directions_bus"],
+  "runs.today": ["route"],
+  "transport.riders": ["directions_bus"],
+  "vehicles.active": ["airport_shuttle"],
+  "vehicles.maintenance": ["car_repair", "حافلات خارج الخدمة؛ تأكد من تغطية مساراتها قبل رحلة الغد.", "متابعة الأسطول"],
   "clinic.today": ["medical_services"],
+  "clinic.week": ["monitor_heart"],
 };
 // A number leads somewhere only when this account has that page in its navigation.
 const canOpen = (view) => Boolean(document.querySelector(`[data-ops-navigation] [data-view="${CSS.escape(view)}"]`));
@@ -157,7 +161,7 @@ function todayHtml(metrics) {
   const stats = others.length
     ? `<section class="dept-kpis" aria-labelledby="dept-kpis-title">
         <header class="dept-section-head"><h3 class="dept-section-title" id="dept-kpis-title">مؤشرات اليوم</h3><p>صورة سريعة عن القسم، اضغط أي رقم لفتح تفاصيله.</p></header>
-        <div class="dept-stats" data-dept-stats>${others.map(statHtml).join("")}</div>
+        <div class="dept-stats" data-dept-stats style="--stat-cols:${others.length <= 4 ? others.length : others.length % 3 === 0 ? 3 : 4}">${others.map(statHtml).join("")}</div>
       </section>`
     : "";
   return actions + stats;
@@ -629,13 +633,21 @@ document.addEventListener("click", async (e) => {
 });
 
 // Some pages open with their own heading that repeats the page title word for word; show the title once.
+// Icons are ignored when comparing, and a title row that holds only an icon and that heading goes with it.
+const visibleText = (el) => {
+  const copy = el.cloneNode(true);
+  copy.querySelectorAll(".material-symbols-outlined").forEach((icon) => icon.remove());
+  return copy.textContent.replace(/s+/g, " ").trim();
+};
 function hideRepeatedHeading() {
   const title = $("[data-ops-title]")?.textContent.trim();
   const active = document.querySelector("#admin-main>[data-panel]:not([hidden])");
   if (!title || !active || active.dataset.panel === "overview") return;
-  const first = [...active.querySelectorAll("h1, h2")].find((h) => h.classList.contains("ops-repeated-heading") || h.getClientRects().length);
-  active.querySelectorAll(".ops-repeated-heading").forEach((h) => h !== first && h.classList.remove("ops-repeated-heading"));
-  if (first) first.classList.toggle("ops-repeated-heading", first.textContent.trim() === title);
+  const marked = [...active.querySelectorAll(".ops-repeated-heading")];
+  const first = [...active.querySelectorAll("h1, h2")].find((h) => marked.some((m) => m.contains(h)) || h.getClientRects().length);
+  const row = first && first.parentElement !== active && visibleText(first.parentElement) === visibleText(first) ? first.parentElement : first;
+  marked.forEach((m) => m !== row && m.classList.remove("ops-repeated-heading"));
+  if (row) row.classList.toggle("ops-repeated-heading", visibleText(first) === title);
 }
 new MutationObserver(hideRepeatedHeading).observe($("#admin-main"), { childList: true, subtree: true });
 

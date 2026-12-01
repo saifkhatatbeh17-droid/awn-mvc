@@ -659,3 +659,10 @@ html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) tr
 .dept-tools__title { color: var(--color-brand); }
 @media (prefers-reduced-motion: reduce) { .dept-tool__go { transition: none; } }
 .ops-repeated-heading { display: none !important; }
+
+/* Indicator grid: each cell draws the line above it and beside it; the card clips the outer edges,
+   so any number of rows keeps its dividers and an empty slot stays white. */
+.dept-today:not([aria-busy]) .dept-stats { grid-template-columns: repeat(var(--stat-cols, 4), minmax(0, 1fr)); gap: 0; }
+.dept-today:not([aria-busy]) :is(div, button).dept-stat { border: 0 !important; background: var(--color-surface); box-shadow: -1px -1px 0 0 var(--color-border); }
+.dept-today:not([aria-busy]) button.dept-stat:hover { background: var(--color-surface-muted); }
+@media (max-width: 720px) { .dept-today:not([aria-busy]) .dept-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -507,3 +507,10 @@
         transform: none;
     }
 }
+
+/* Inside the department shell: no double gap from the empty message area, no stray scroll arrows, actions on one line. */
+/* The message area stays rendered for screen readers; while empty it takes no space. */
+#tp-feedback:not(:has(*)) { margin-block-start: calc(-1 * var(--space-6)); }
+.tp-tabs { overflow-y: hidden; margin-bottom: 0; }
+.tp-table-actions { flex-wrap: nowrap; }
+.tp-table-actions :is(button, a) { white-space: nowrap; }

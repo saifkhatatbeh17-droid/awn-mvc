@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Department pages: no repeated links row or title, sidebar groups by section",
+  "scope": "Services home and pages: fuller indicators, no stray gaps or scroll arrows",
   "pages": [
     {
       "source": "index.html",
@@ -453,11 +453,11 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "408f25ca7c80af2e111887088ff92f438671743281b998d568416ed1c17ac4b4"
+      "sha256": "eeafdd1add510da45dcd35be04585a394601e77699bdbc2f1cbd3e04e315e0e0"
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "bf253c4f2428632c65b1e6a59142a49c9a5e53c313eddbe8fa3798f8df682e04"
+      "sha256": "1e64fe74373401edf36b6250e277b6f5da524f0c4771860b6ec6e8ca1d61191a"
     },
     {
       "path": "js/features/finance-workspace.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T09:38:26.706Z",
-  "previousManifestSha256": "c5583b091a1a28bad7fdb26431a1e51bcd6abcc2818e11ef1d0d2aafdc436719",
+  "updatedAt": "2026-12-01T09:44:24.987Z",
+  "previousManifestSha256": "b4878a1a198e898feef821ba5ea6a431856016428ca28ad6da079e61ec9d24cc",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

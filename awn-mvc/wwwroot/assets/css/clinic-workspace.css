@@ -122,13 +122,13 @@
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
   font-weight: 700;
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--space-3, 12px) 10px;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .cl-table td {
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--space-3, 12px) 10px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
   vertical-align: middle;
@@ -407,3 +407,8 @@
     border: 1px solid var(--color-border) !important;
   }
 }
+
+/* Inside the department shell: no double gap from the empty message area, no stray scroll arrows. */
+/* The message area stays rendered for screen readers; while empty it takes no space. */
+#cl-feedback:not(:has(*)) { margin-block-start: calc(-1 * var(--space-5, 1.5rem)); }
+.cl-tabs { overflow-y: hidden; margin-bottom: 0; }
