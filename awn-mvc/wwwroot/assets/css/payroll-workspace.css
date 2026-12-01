@@ -622,3 +622,5 @@
 .payroll-table td:first-child { min-width: 9.5rem; }
 .payroll-table .payroll-row-actions { flex-direction: column; align-items: stretch; gap: 6px; min-width: 7.5rem; }
 .payroll-table .payroll-row-actions > * { white-space: nowrap; }
+/* The contracts tabs scroll sideways on small screens only; no stray vertical scroll arrows beside them. */
+.payroll-tabs { overflow-y: hidden; }

@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Department sidebar: each tool's sections and waiting counts",
+  "scope": "HR and admissions inner pages: balances table, leave cancel step, timetable tabs",
   "pages": [
     {
       "source": "index.html",
@@ -425,7 +425,7 @@
     },
     {
       "path": "js/features/school-links.js",
-      "sha256": "aa692fead784c4f8083cc3e0006481f342dfdd4f14e9da82770444aed0016208"
+      "sha256": "051cb88bf7f3977ccf326445c6a9a913e271fab88c8bc1ed380aca4a1f37532e"
     },
     {
       "path": "js/features/timetable.js",
@@ -445,7 +445,7 @@
     },
     {
       "path": "js/features/school-workflows.js",
-      "sha256": "8e5d83d9d2064b67c76eafaafda311469dbebd8cae8e1ad12a9ee5d4c70fe0a2"
+      "sha256": "80257dc16ac4c52468e4fcf0eb557fd067e76c3a7d0f521c808b0bf685d38544"
     },
     {
       "path": "js/features/session-contexts.js",
@@ -453,11 +453,11 @@
     },
     {
       "path": "js/features/operations-workspace.js",
-      "sha256": "94f44dbb18b4f0e9cd5a2462d88fab0d1076b54d931a47bc1da25046625837b6"
+      "sha256": "733965c39d8915f35c514dc621aab8d40e6b1029313a9fda92c565b5adb96480"
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "3d3f78b4fba76c631661c42259f5907fe6772b69447de5f19ba5e41ea9cc0362"
+      "sha256": "5cb4640dd4d3338115e4eab94461c37d0386d62d28b82f8e075dab1a9ab85b1d"
     },
     {
       "path": "js/features/finance-workspace.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-01T10:00:52.420Z",
-  "previousManifestSha256": "aec8b15223cbbcee0f132d7139f34c76e45a563ca9cf5390ed16b58ddb29bf1e",
+  "updatedAt": "2026-12-01T11:03:11.332Z",
+  "previousManifestSha256": "18fd74156108635a61059425a9a92ddba9aab09566a14844ade0f88b5c08755b",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

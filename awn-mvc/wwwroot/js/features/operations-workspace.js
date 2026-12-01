@@ -4,8 +4,8 @@ import "./academic-setup.js";
 import "./timetable.js?v=timetable-20261101";
 import "./people-management.js";
 import "./enrollments.js";
-import "./school-links.js";
-import "./school-workflows.js";
+import "./school-links.js?v=dept-pages-1";
+import "./school-workflows.js?v=hr-pages-1";
 import "./session-contexts.js?v=departments-20261124";
 import "./finance-workspace.js";
 

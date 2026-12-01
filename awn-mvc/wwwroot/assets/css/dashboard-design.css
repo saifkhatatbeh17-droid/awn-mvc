@@ -376,3 +376,22 @@ html[dir="ltr"] .awn-sidebar [data-awn-sidebar-rail]>.material-symbols-outlined 
 .awn-dashboard .th-shortcuts>div>button { border:1px solid var(--color-border)!important; border-radius:var(--radius-lg)!important; background:var(--color-surface)!important; box-shadow:none!important; transition:border-color var(--duration-fast),box-shadow var(--duration-fast),background-color var(--duration-fast); }
 .awn-dashboard .th-shortcuts>div>button:hover { border-color:var(--brand-200)!important; background:var(--color-brand-subtle)!important; box-shadow:var(--shadow-sm)!important; }
 .awn-dashboard .th-shortcuts .th-shortcut-arrow { width:auto!important; height:auto!important; background:none!important; border:0!important; font-size:20px; }
+
+/* ---------- Workflow lists (leaves and balances) ---------- */
+/* Leave balances read as one table: employee, type, period and days side by side. */
+.wf-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.wf-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); text-align: start; }
+.wf-table caption { caption-side: top; padding: 12px 14px 8px; text-align: start; font-size: var(--font-size-xs); font-weight: 600; color: var(--color-text-muted); }
+.wf-table :is(th, td) { padding: 10px 14px; border-top: 1px solid var(--color-border); vertical-align: middle; text-align: start; }
+.wf-table thead th { background: var(--color-surface-muted); color: var(--color-text-muted); font-size: var(--font-size-xs); font-weight: 700; white-space: nowrap; }
+.wf-table tbody th { font-weight: 600; color: var(--color-text); }
+.wf-table tbody tr:hover :is(th, td) { background: var(--color-surface-raised); }
+.wf-table td:last-child button { white-space: nowrap; }
+.wf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Cancelling an approved leave is a deliberate step behind its own button, not an open form on every card. */
+.wf-cancel { margin-top: 10px; border-top: 1px solid var(--color-border); padding-top: 10px; }
+.wf-cancel > summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-danger); font-weight: 600; font-size: var(--font-size-sm); cursor: pointer; list-style: none; }
+.wf-cancel > summary::-webkit-details-marker { display: none; }
+.wf-cancel > summary:hover { background: var(--color-danger-soft); border-color: currentColor; }
+.wf-cancel[open] > summary { margin-bottom: 8px; }
+.wf-cancel > p { margin: 0 0 8px; font-size: var(--font-size-xs); color: var(--color-text-muted); }

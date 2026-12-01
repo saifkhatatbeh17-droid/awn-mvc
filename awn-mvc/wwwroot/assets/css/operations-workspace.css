@@ -684,3 +684,8 @@ html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) tr
 @media (max-width: 1023px) { .awn-sidebar .ops-nav-subitem { min-height: 44px; } }
 @media (min-width: 1024px) { .awn-nav-rail .awn-sidebar .ops-nav-sub { display: none; } }
 @media (prefers-reduced-motion: reduce) { .awn-sidebar .ops-nav-subitem { transition: none; } }
+
+/* Lesson times and rooms: its sections are tabs side by side, and a school picker with one school is noise. */
+#admin-main [data-panel="timetable-setup"] .school-admin-groups { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+#admin-main [data-panel="timetable-setup"] .school-admin-groups > .school-admin-section { width: auto; flex: 0 0 auto; }
+#admin-main label:has(> select[data-timetable-school] > option:only-child) { display: none; }
