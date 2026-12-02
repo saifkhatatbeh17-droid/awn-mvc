@@ -45,10 +45,9 @@ const root=path.resolve('awn-mvc/wwwroot');
     if(role==='student')assert(!source.includes('services/family-operations-service.js'),'Student does not load financial service');
     assert(w.document.getElementById('gradebook-workspace'), role + ': gradebook workspace mounted');
     if (role === 'admin') {
-      w.document.querySelector('[data-view="grade-reopening"]').click();
-      assert.equal(w.document.getElementById('view-grade-reopening').hidden, false, 'Admin reopening navigation works');
-      w.document.querySelector('[data-view="grading-policies"]').click();
-      assert.equal(w.document.getElementById('view-grading-policies').hidden, false, 'Grading policy navigation works');
+      // Since the admin became IT plus departments, grade reopening and grading policies have no admin
+      // sidebar entry (policies are reached from the admissions department); their tools still mount here.
+      assert(w.document.querySelector('[data-panel="grade-reopening"] #gradebook-workspace'), 'Grade reopening workspace mounted');
       assert(w.document.querySelector('[data-policy-form]'), 'Grading policy editor initialized');
     }
     for (const entry of w.AwnRoles.definitions[role].navigation) {

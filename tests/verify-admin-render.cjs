@@ -46,7 +46,9 @@ async function request(route,options={}){
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.document.querySelector('[data-add-user]').click();await new Promise(resolve=>setTimeout(resolve,30));
   assert(w.document.querySelector('[data-user-dialog]').open);
-  const scope=w.document.querySelector('select[name="scope"]');assert(scope?.options.length>=2);assert.equal(scope.value,'global');
+  const scope=w.document.querySelector('select[name="scope"]');assert(scope?.options.length>=2);
+  // A new account has no role yet, so no scope can be chosen until the role decides which scopes apply.
+  assert.equal(scope.value,'');assert([...scope.options].every(option=>option.disabled));
   assert(w.document.querySelector('input[name="organization"]').readOnly);
   const qaUsername='awn.auth.qa.'+require('node:crypto').randomUUID().replaceAll('-','');
   const waitFor=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('UI operation did not finish: '+w.document.querySelector('[data-form-error]').textContent);};
@@ -55,6 +57,8 @@ async function request(route,options={}){
     form.elements.namedItem('name').value='فحص واجهة الحسابات';
     form.elements.namedItem('username').value=qaUsername;
     form.elements.namedItem('role').value='teacher';
+    form.elements.namedItem('role').dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert([...scope.options].some(option=>option.value.startsWith('school:')&&!option.disabled),'A teacher can be placed in a school');
     scope.value=[...scope.options].find(option=>option.value.startsWith('school:')).value;
     scope.dispatchEvent(new w.Event('change',{bubbles:true}));
     form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));

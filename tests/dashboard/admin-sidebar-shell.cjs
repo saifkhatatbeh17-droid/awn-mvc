@@ -9,6 +9,8 @@ for (const mobile of [false, true]) {
   const dom = new JSDOM('<body><div class="admin-backdrop" hidden></div><aside class="awn-sidebar admin-sidebar" id="admin-sidebar" data-app-sidebar></aside><div><header data-app-header></header><main></main></div></body>', { runScripts: 'outside-only' });
   const w = dom.window;
   w.matchMedia = () => ({ matches: mobile, addEventListener() {} });
+  // The connected admin page loads app-config.js before the shell, with an API base URL.
+  w.AWN_CONFIG = { apiBaseUrl: '/api' };
   w.AwnUtils = { escapeHtml: x => String(x) };
   w.AwnSession = { current: () => ({ name: 'مسؤول التجربة', role: 'admin' }), ready: Promise.resolve() };
   w.AwnBrand = { render: () => '<span>عون</span>' };
@@ -21,6 +23,7 @@ for (const mobile of [false, true]) {
   const toggle = w.document.querySelector('[data-sidebar-toggle]');
   assert(sidebar.querySelector('[data-view="users"]'));
   assert(sidebar.querySelector('[data-admin-logout]'));
+  assert.equal(sidebar.querySelector('[data-change-password]').hidden, false, 'Connected admin can change the password');
   assert.equal(sidebar.getAttribute('aria-hidden'), mobile ? 'true' : null);
   if (mobile) {
     toggle.click();
