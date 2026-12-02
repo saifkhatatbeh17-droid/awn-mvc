@@ -1027,6 +1027,23 @@ public sealed class TransportService(SqlAccountStore accounts)
         if (stopsCheck.Count < expectedStopCount)
             throw new OperationProblem(400, "نقطة الصعود أو النزول لا تتبع المسار المحدد.");
 
+        // A student rides one route at a time: an active subscription may not overlap another active one.
+        if (x.Status == "active")
+        {
+            var overlapping = await QueryRows(c, t,
+                "SELECT TOP(1) TransportEnrollmentId FROM transport.TransportEnrollment WITH(UPDLOCK,HOLDLOCK) " +
+                "WHERE SchoolId=@s AND StudentEnrollmentId=@se AND Status='active' AND (@id IS NULL OR TransportEnrollmentId<>@id) " +
+                "AND ValidFrom<=COALESCE(@to,'99991231') AND COALESCE(ValidTo,'99991231')>=@from;",
+                ct,
+                ("@s", SqlDbType.UniqueIdentifier, schoolId),
+                ("@se", SqlDbType.UniqueIdentifier, x.StudentEnrollmentId),
+                ("@id", SqlDbType.UniqueIdentifier, x.Id.HasValue ? x.Id.Value : DBNull.Value),
+                ("@from", SqlDbType.Date, x.ValidFrom.ToDateTime(TimeOnly.MinValue)),
+                ("@to", SqlDbType.Date, x.ValidTo.HasValue ? x.ValidTo.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value));
+            if (overlapping.Count > 0)
+                throw new OperationProblem(409, "للطالب اشتراك نقل فعال في الفترة نفسها. أنهِ الاشتراك القائم أو عدّله بدل إضافة اشتراك ثانٍ.");
+        }
+
         Guid id;
         if (x.Id.HasValue)
         {

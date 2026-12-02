@@ -442,6 +442,22 @@ public sealed class PayrollService(SqlAccountStore accounts)
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, schoolId, "contracts.manage", ct);
 
+        // Calculation refuses two values of one component in a period, so the overlap is refused here, when it
+        // is entered, instead of at the month's end.
+        var overlapping = await QueryRows(c, t,
+            "SELECT TOP(1) EffectiveFrom AS effectiveFrom FROM hr.EmployeeSalaryComponent WITH(UPDLOCK,HOLDLOCK) " +
+            "WHERE SchoolId=@s AND EmployeeId=@emp AND SalaryComponentId=@comp AND (@id IS NULL OR EmployeeSalaryComponentId<>@id) " +
+            "AND EffectiveFrom<=COALESCE(@to,'99991231') AND COALESCE(EffectiveTo,'99991231')>=@from;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@emp", SqlDbType.UniqueIdentifier, x.EmployeeId),
+            ("@comp", SqlDbType.UniqueIdentifier, x.SalaryComponentId),
+            ("@id", SqlDbType.UniqueIdentifier, x.Id.HasValue ? x.Id.Value : DBNull.Value),
+            ("@from", SqlDbType.Date, x.EffectiveFrom.ToDateTime(TimeOnly.MinValue)),
+            ("@to", SqlDbType.Date, x.EffectiveTo.HasValue ? x.EffectiveTo.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value));
+        if (overlapping.Count > 0)
+            throw new OperationProblem(409, "للموظف قيمة سارية لهذا البند في الفترة نفسها. عدّل القيمة القائمة أو أنهِ سريانها قبل إضافة قيمة جديدة.");
+
         Guid escId;
         if (x.Id.HasValue)
         {
