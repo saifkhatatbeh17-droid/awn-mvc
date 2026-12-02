@@ -152,6 +152,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+// Only the demo pages load a script from a CDN (SweetAlert from jsdelivr); a school's install allows no external script.
+var demoScriptSources = app.Services.GetRequiredService<FrontendRuntime>().DemoMode ? " https://cdn.jsdelivr.net" : "";
 app.Use((context, next) =>
 {
     var headers = context.Response.Headers;
@@ -159,7 +161,7 @@ app.Use((context, next) =>
     headers["X-Frame-Options"] = "DENY";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
-    headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+    headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'" + demoScriptSources + "; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; " +
         "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     return next();

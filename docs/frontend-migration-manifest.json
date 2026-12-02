@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Western digits, compact assistant launcher, no floating quick actions",
+  "scope": "Font Awesome loaded with SRI; CDN script source only in demo mode",
   "pages": [
     {
       "source": "index.html",
@@ -29,35 +29,35 @@
       "view": "Views/Dashboard/Principal.cshtml",
       "route": "/principal-dashboard.html",
       "sha256": "55b6cf3a7d6d2eef3d0d6ee0bc874582e5c5ff9a2304adac76efccb6f7ce35cd",
-      "domSha256": "6032379e8053b9d376a7c33d7aad1b261b67a66de7520a360a1a6d475ae89715"
+      "domSha256": "dc17bd4337dea41ec5379da77e5c5d64dafd2d6909bd0f31b5d07dda366feea6"
     },
     {
       "source": "supervisor-dashboard.html",
       "view": "Views/Dashboard/Supervisor.cshtml",
       "route": "/supervisor-dashboard.html",
       "sha256": "d6d5cbafadd6bb5f20b4971645c9586df7522eb4f1ad0ab40f81c43cebc9a825",
-      "domSha256": "8ea564a5ca6b91db6c1a6f18c3bfeb033b45ebb5fe5414b84e2399755e4a42ab"
+      "domSha256": "92175f9dcb325e414c7b0bbc3c2efdcac2ac1258ec2804556703bf8968e9ad9d"
     },
     {
       "source": "teacher-dashboard.html",
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "667be0411396736701e7dfbb136f30668366d2c2f6ab462e625c768cdf44d601"
+      "domSha256": "109a35136f857ca36aea50a3d16d2755c77d8f5da5be0ab225fefce6ab3d5d57"
     },
     {
       "source": "student-dashboard.html",
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "1cf4917ad525e606a717374c84a9aa394cbda402834b699631664a8344256543"
+      "domSha256": "5af588470df80da0c84b29b5696b3f19f2db0ce603b4e33ebc1d951e6a46c81f"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "b8f219c0cfdaa34c819a952caee725f3352070b5bc9e29c2049ad4416855ccca"
+      "domSha256": "45742599a80547e5fedb4ab89a1cfdae09facec860910b5c0ab3aeb234446c8e"
     }
   ],
   "assets": [
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-02T08:04:42.378Z",
-  "previousManifestSha256": "a9cc8860ff9d55dcbd966ed0c7a674b090c89fce9567a4c83d3fb01a9aa50586",
+  "updatedAt": "2026-12-02T09:05:54.557Z",
+  "previousManifestSha256": "c76460907044aa9317e37a1c53a14491f5778be4073ccefad56a61aa49ea6d39",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
