@@ -1204,7 +1204,8 @@ public sealed class TransportService(SqlAccountStore accounts)
             "JOIN transport.Route r ON r.SchoolId = te.SchoolId AND r.RouteId = te.RouteId " +
             "LEFT JOIN transport.RouteStop stopPick ON stopPick.SchoolId = te.SchoolId AND stopPick.RouteStopId = te.PickupRouteStopId " +
             "LEFT JOIN transport.RouteStop stopDrop ON stopDrop.SchoolId = te.SchoolId AND stopDrop.RouteStopId = te.DropoffRouteStopId " +
-            "WHERE " + current + " ORDER BY p.GivenName, p.FamilyName;", ct, ps);
+            "WHERE te.SchoolId = @s AND te.Status = 'active' AND te.ValidFrom <= @until AND (te.ValidTo IS NULL OR te.ValidTo >= @today) AND " +
+            GuardianOfEnrollmentSql + " ORDER BY p.GivenName, p.FamilyName;", ct, ps);
 
         var trips = await QueryRows(c, null,
             "SELECT sr.TransportEnrollmentId AS transportEnrollmentId, rr.RouteRunId AS runId, rr.Direction AS direction, rr.Status AS status, " +
@@ -1316,6 +1317,18 @@ public sealed class TransportService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, schoolId, "transport.ride_notice", ct);
+        // Same rule as sending: once a trip the notice covers has left, the driver's list for it is settled.
+        var left = await QueryRows(c, t,
+            "SELECT TOP(1) rr.Direction AS direction FROM transport.RideNotice n WITH (UPDLOCK, HOLDLOCK) " +
+            "JOIN transport.TransportEnrollment te ON te.SchoolId = n.SchoolId AND te.TransportEnrollmentId = n.TransportEnrollmentId " +
+            "JOIN transport.RouteRun rr ON rr.SchoolId = te.SchoolId AND rr.RouteId = te.RouteId AND rr.RunDate = n.NoticeDate " +
+            "WHERE n.SchoolId = @s AND n.RideNoticeId = @id AND n.Status = 'active' AND rr.Status IN ('in_progress', 'completed') " +
+            "AND (n.Direction = 'both' OR rr.Direction = n.Direction);",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, id));
+        if (left.Count > 0)
+            throw new OperationProblem(409, "انطلقت الرحلة التي يشملها الإشعار، فلا يمكن إلغاؤه الآن. إن تغيّر الأمر فتواصل مع قسم الخدمات.");
         var rows = await ExecCommand(c, t,
             "UPDATE n SET Status = 'cancelled', CancelledAtUtc = SYSUTCDATETIME() FROM transport.RideNotice n " +
             "JOIN transport.TransportEnrollment te ON te.SchoolId = n.SchoolId AND te.TransportEnrollmentId = n.TransportEnrollmentId " +
@@ -1333,8 +1346,8 @@ public sealed class TransportService(SqlAccountStore accounts)
         return new { id, status = "cancelled" };
     }
 
-    // The services department: who will not ride on a day, on every route.
-    public async Task<object> GetRideNotices(AccountSession a, Guid school, DateOnly? date, CancellationToken ct)
+    // The services department: who will not ride, on every route, from a day for a number of days (today alone by default).
+    public async Task<object> GetRideNotices(AccountSession a, Guid school, DateOnly? date, int? days, CancellationToken ct)
     {
         if (a.Role == "parent")
             throw new OperationProblem(403, "يرى ولي الأمر إشعاراته من صفحة النقل الخاصة بأبنائه.");
@@ -1343,6 +1356,7 @@ public sealed class TransportService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         var scope = await ReadScope(c, a, schoolId, ct);
         var day = date ?? scope.Today;
+        var span = Math.Clamp(days ?? 1, 1, RideNoticeDaysAhead + 1);
         var records = await QueryRows(c, null,
             "SELECT n.RideNoticeId AS id, n.NoticeDate AS noticeDate, n.Direction AS direction, n.Reason AS reason, n.CreatedAtUtc AS createdAt, " +
             "te.TransportEnrollmentId AS transportEnrollmentId, sp.StudentNumber AS studentNumber, CONCAT(p.GivenName, N' ', p.FamilyName) AS studentName, " +
@@ -1354,11 +1368,12 @@ public sealed class TransportService(SqlAccountStore accounts)
             "JOIN people.Person p ON p.PersonId = sp.PersonId " +
             "JOIN transport.Route r ON r.SchoolId = te.SchoolId AND r.RouteId = te.RouteId " +
             "LEFT JOIN transport.RouteStop stopPick ON stopPick.SchoolId = te.SchoolId AND stopPick.RouteStopId = te.PickupRouteStopId " +
-            "WHERE n.SchoolId = @s AND n.NoticeDate = @day AND n.Status = 'active' " +
-            "ORDER BY r.Code, p.FamilyName, p.GivenName;",
+            "WHERE n.SchoolId = @s AND n.NoticeDate BETWEEN @day AND @last AND n.Status = 'active' " +
+            "ORDER BY n.NoticeDate, r.Code, p.FamilyName, p.GivenName;",
             ct,
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
-            ("@day", SqlDbType.Date, day.ToDateTime(TimeOnly.MinValue)));
-        return new { date = day, records };
+            ("@day", SqlDbType.Date, day.ToDateTime(TimeOnly.MinValue)),
+            ("@last", SqlDbType.Date, day.AddDays(span - 1).ToDateTime(TimeOnly.MinValue)));
+        return new { date = day, days = span, records };
     }
 }

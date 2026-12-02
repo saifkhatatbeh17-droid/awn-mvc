@@ -4,7 +4,7 @@
   const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
   const directions = { morning: "رحلة الذهاب", afternoon: "رحلة العودة", both: "الذهاب والعودة" };
   const runStatus = { scheduled: "لم تنطلق بعد", in_progress: "في الطريق", completed: "انتهت", cancelled: "أُلغيت" };
-  const clock = (v) => (v ? new Date(v).toLocaleTimeString("ar-JO-u-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Amman" }) : "");
+  const clock = (v) => (v ? new Date(v).toLocaleTimeString("ar-JO-u-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: AwnUtils.schoolZone() }) : "");
   const isoDay = (v) => String(v || "").slice(0, 10);
   const dayName = (iso) =>
     new Date(iso + "T12:00:00Z").toLocaleDateString("ar-JO-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -53,9 +53,13 @@
     const trips = d.trips.filter((x) => x.transportEnrollmentId === sub.id);
     const notices = d.notices.filter((x) => x.transportEnrollmentId === sub.id);
     const todayNotice = notices.find((x) => isoDay(x.noticeDate) === today);
+    // Only days inside the subscription can carry a notice (the server refuses the others).
+    const from = isoDay(sub.validFrom), until = sub.validTo ? isoDay(sub.validTo) : null;
+    const started = from <= today;
     const days = [];
     for (let i = 0; i <= d.daysAhead; i++) {
       const iso = addDays(today, i);
+      if (iso < from || (until && iso > until)) continue;
       if (schoolDay(iso) && !notices.some((x) => isoDay(x.noticeDate) === iso)) days.push(iso);
     }
     s.host.innerHTML = `
@@ -68,7 +72,11 @@
       </section>
       <section class="sql-card">
         <h3>رحلات اليوم <span class="sql-muted">${esc(dayName(today))}</span></h3>
-        <ul class="ft-trips">${tripRow("morning", trips.find((t) => t.direction === "morning"), todayNotice)}${tripRow("afternoon", trips.find((t) => t.direction === "afternoon"), todayNotice)}</ul>
+        ${
+          started
+            ? `<ul class="ft-trips">${tripRow("morning", trips.find((t) => t.direction === "morning"), todayNotice)}${tripRow("afternoon", trips.find((t) => t.direction === "afternoon"), todayNotice)}</ul>`
+            : `<p class="sql-muted">يبدأ اشتراك النقل يوم ${esc(dayName(from))}.</p>`
+        }${until ? `<p class="sql-muted ft-until">ينتهي الاشتراك يوم ${esc(dayName(until))}.</p>` : ""}
       </section>
       <section class="sql-card">
         <h3>لن يركب الحافلة</h3>

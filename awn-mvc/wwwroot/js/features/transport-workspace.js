@@ -140,10 +140,16 @@
         async function loadRunsView(container) {
             const [res, noticeRes] = await Promise.all([
                 AwnHttp.data(`/api/transport/${school}/runs`),
-                AwnHttp.data(`/api/transport/${school}/notices`).catch(() => ({ records: [] })),
+                AwnHttp.data(`/api/transport/${school}/notices?days=15`).catch(() => ({ records: [] })),
             ]);
             runs = res.records || [];
-            const notices = noticeRes.records || [];
+            // Today's notices are the list the drivers need now; later days are kept below so trips can be planned ahead.
+            const today = String(noticeRes.date || "").slice(0, 10);
+            const all = noticeRes.records || [];
+            const notices = all.filter((n) => String(n.noticeDate).slice(0, 10) === today);
+            const upcoming = all.filter((n) => String(n.noticeDate).slice(0, 10) !== today);
+            const dayLabel = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("ar-JO-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+            const byDay = upcoming.reduce((groups, n) => { const d = String(n.noticeDate).slice(0, 10); (groups[d] = groups[d] || []).push(n); return groups; }, {});
             const noticeDirection = { morning: "الذهاب", afternoon: "العودة", both: "الذهاب والعودة" };
 
             container.innerHTML = `
@@ -164,6 +170,23 @@
                             `).join("")}
                         </ul>
                     `}
+                    ${upcoming.length ? `
+                        <details class="tp-upcoming">
+                            <summary>الإشعارات القادمة <span class="tp-badge tp-badge-neutral">${upcoming.length}</span></summary>
+                            ${Object.entries(byDay).map(([d, rows]) => `
+                                <h4 class="tp-upcoming-day">${esc(dayLabel(d))}</h4>
+                                <ul class="tp-notice-list">
+                                    ${rows.map((n) => `
+                                        <li>
+                                            <div><strong>${esc(n.studentName)}</strong> <span class="tp-ltr-code">${esc(n.studentNumber || "")}</span>
+                                            <p>${esc(n.routeName)}${n.pickupStop ? " · " + esc(n.pickupStop) : ""}${n.reason ? " · " + esc(n.reason) : ""}</p></div>
+                                            <span class="tp-badge tp-badge-warning">${esc(noticeDirection[n.direction] || n.direction)}</span>
+                                        </li>
+                                    `).join("")}
+                                </ul>
+                            `).join("")}
+                        </details>
+                    ` : ""}
                 </div>
                 <div class="tp-card">
                     <div class="tp-header-actions">

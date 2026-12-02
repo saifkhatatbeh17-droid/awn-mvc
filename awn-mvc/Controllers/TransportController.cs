@@ -156,6 +156,6 @@ public sealed class TransportController(TransportService service, ILogger<Transp
         Execute(a => service.CancelRideNotice(a, school, id, cancellation));
 
     [HttpGet("notices")]
-    public Task<IActionResult> RideNotices(Guid school, [FromQuery] DateOnly? date, CancellationToken cancellation) =>
-        Execute(a => service.GetRideNotices(a, school, date, cancellation));
+    public Task<IActionResult> RideNotices(Guid school, [FromQuery] DateOnly? date, [FromQuery] int? days, CancellationToken cancellation) =>
+        Execute(a => service.GetRideNotices(a, school, date, days, cancellation));
 }

@@ -522,3 +522,7 @@
 .tp-notice-list li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--color-border); border-radius:10px; }
 .tp-notice-list p { margin:2px 0 0; color:var(--color-text-muted); font-size:.8125rem; }
 .tp-ride-notice { margin:4px 0 0; color:#8a5300; font-size:.75rem; font-weight:600; }
+
+.tp-upcoming { margin-top: 14px; }
+.tp-upcoming > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.tp-upcoming-day { margin: 12px 0 8px; font-size: .875rem; color: var(--color-text-muted); }
