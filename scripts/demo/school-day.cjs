@@ -44,7 +44,10 @@ function sql(query) {
 const json = (query) => JSON.parse(sql(query) || "[]", (k, v) => typeof v === "string" && /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i.test(v) ? v.toLowerCase() : v);
 
 // ---- Steps already finished for this database (setup once, daily steps once per date).
-const stateFile = path.join(os.tmpdir(), `awn-day-state-${database}.json`);
+// Kept beside Awn's other local files (the temp folder can be cleared between days).
+const stateDir = path.join(process.env.LOCALAPPDATA || os.homedir(), "Awn", "demo");
+fs.mkdirSync(stateDir, { recursive: true });
+const stateFile = path.join(stateDir, `school-day-state-${database}.json`);
 const done = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
 const finished = (key) => Boolean(done[key]);
 const finish = (key, value = true) => { done[key] = value; fs.writeFileSync(stateFile, JSON.stringify(done, null, 1)); };
@@ -114,7 +117,9 @@ async function main() {
   const ctx = context();
   const S = ctx.school, term = ctx.terms.find((t) => today >= t.startDate && today <= t.endDate) || ctx.terms[0];
   const byRole = (r) => ctx.people.filter((p) => p.role === r);
+  // Each department works from its own account (the admin is IT only); payroll is approved by a second person.
   const admin = "ofuq.admin", principal = "ofuq.principal";
+  const hr = "ofuq.hr", finance = "ofuq.finance", financeManager = "ofuq.finance.manager", services = "ofuq.services", admissions = "ofuq.admissions";
   const supervisors = byRole("supervisor").map((p) => p.username);
   const teachers = byRole("teacher");
   const day = isoDay(today);
@@ -139,12 +144,12 @@ async function main() {
     const staff = ctx.people.filter((p) => p.employeeId);
     const lateStaff = new Set(sample(staff, 2).map((p) => p.employeeId));
     for (const p of staff)
-      await act("حضور الموظفين", "الآدمن", p.username, async () => {
-        const list = await call(admin, `/api/attendance/staff?schoolId=${S}&date=${today}&limit=200`);
+      await act("حضور الموظفين", "الموارد البشرية", p.username, async () => {
+        const list = await call(hr, `/api/attendance/staff?schoolId=${S}&date=${today}&limit=200`);
         const row = (list.records || list.items || []).find((r) => (r.employeeId || r.id) === p.employeeId);
         if (row?.status && row.status !== "not_recorded" && row.revision && row.recorded !== false && row.clockIn) return "done";
         const isLate = lateStaff.has(p.employeeId);
-        return call(admin, `/api/attendance/staff/${p.employeeId}?schoolId=${S}&date=${today}`, "PUT",
+        return call(hr, `/api/attendance/staff/${p.employeeId}?schoolId=${S}&date=${today}`, "PUT",
           { status: isLate ? "late" : "present", revision: row?.revision ?? null, clockIn: local(today, isLate ? "07:52" : pick(["07:10", "07:15", "07:20", "07:25"])), clockOut: null, note: isLate ? "تأخر بسبب الازدحام" : "دوام" });
       });
   }
@@ -177,7 +182,7 @@ async function main() {
     });
 
   const helpers = { act, call, pick, sample, local, addDays, isoDay, today, finished, finish, done };
-  const school = { ctx, S, term, admin, principal, supervisors, teachers, todays, sectionById, absent, run };
+  const school = { ctx, S, term, admin, principal, hr, finance, financeManager, services, admissions, supervisors, teachers, todays, sectionById, absent, run };
   for (const part of ["./school-day-teaching.cjs", "./school-day-office.cjs"])
     try { await require(part)(school, helpers); }
     catch (e) { log.push({ module: "خطأ في السكربت", role: "", label: part, ok: false, ms: 0, error: String(e.stack || e).slice(0, 400) }); }

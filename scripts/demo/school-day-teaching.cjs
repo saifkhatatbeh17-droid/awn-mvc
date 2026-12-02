@@ -4,7 +4,7 @@
 const crypto = require("node:crypto");
 
 module.exports = async function teachingDay(school, h) {
-  const { ctx, S, admin, principal, supervisors, teachers, todays, sectionById, absent, run } = school;
+  const { ctx, S, admin, principal, hr, services, admissions, supervisors, teachers, todays, sectionById, absent, run } = school;
   const { act, call, pick, sample, local, addDays, isoDay, today, finished, finish, done } = h;
   const user = (username) => ctx.people.find((p) => p.username === username);
   const list = (x) => x?.records || x?.items || (Array.isArray(x) ? x : []);
@@ -52,11 +52,11 @@ module.exports = async function teachingDay(school, h) {
 
   // 6) Behaviour: categories once, then the day's notes by teachers and one incident.
   if (run("behavior")) {
-    let categories = list(await act("السلوك", "الآدمن", "قائمة فئات السلوك", () => call(admin, B + "/categories")));
+    let categories = list(await act("السلوك", "المدير", "قائمة فئات السلوك", () => call(principal, B + "/categories")));
     if (!categories.length) {
       for (const [code, name, points] of [["PARTICIPATION", "مشاركة صفية متميزة", 2], ["HELPING", "مساعدة الزملاء", 3], ["LATE_CLASS", "تأخر عن الحصة", -1], ["NO_HOMEWORK", "عدم حل الواجب", -2], ["DISRUPTION", "إزعاج في الصف", -3]])
-        await act("السلوك", "الآدمن", "فئة " + name, () => call(admin, B + "/categories", "POST", { id: null, code, name, defaultPoints: points, status: "active" }));
-      categories = list(await act("السلوك", "الآدمن", "قائمة فئات السلوك", () => call(admin, B + "/categories")));
+        await act("السلوك", "المدير", "فئة " + name, () => call(principal, B + "/categories", "POST", { id: null, code, name, defaultPoints: points, status: "active" }));
+      categories = list(await act("السلوك", "المدير", "قائمة فئات السلوك", () => call(principal, B + "/categories")));
     }
     if (!finished("behavior:" + today) && categories.length) {
       for (const l of sample(todays, 12)) {
@@ -77,7 +77,7 @@ module.exports = async function teachingDay(school, h) {
     const students = ctx.sections.flatMap((x) => x.students);
     if (!finished("clinic:setup")) {
       for (const st of sample(students, 20))
-        await act("العيادة", "الآدمن", "ملف صحي " + st.username, () => call(admin, H + "/profiles", "POST", { id: null, studentId: st.studentId,
+        await act("العيادة", "الخدمات", "ملف صحي " + st.username, () => call(services, H + "/profiles", "POST", { id: null, studentId: st.studentId,
           allergies: pick(["حساسية من الفول السوداني", "حساسية من البنسلين", null]), chronicConditions: pick(["ربو خفيف", "سكري من النوع الأول", null]),
           emergencyPlan: "الاتصال بولي الأمر فوراً وإعطاء الدواء المرفق", emergencyContact: "ولي الأمر 0791234567" }));
       finish("clinic:setup");
@@ -85,7 +85,7 @@ module.exports = async function teachingDay(school, h) {
     if (!finished("clinic:" + today)) {
       const cases = [["صداع وارتفاع بسيط في الحرارة", "قياس الحرارة وإبلاغ ولي الأمر"], ["ألم في البطن", "راحة في العيادة ثم العودة للصف"], ["جرح بسيط في اليد أثناء حصة الرياضة", "تعقيم الجرح ووضع ضماد"]];
       for (const [i, st] of sample(students.filter(present), 3).entries())
-        await act("العيادة", "الآدمن", st.username, () => call(admin, H + "/encounters", "POST", { studentId: st.studentId, occurredAtUtc: new Date().toISOString(), symptoms: cases[i][0], assessment: "حالة بسيطة", actionTaken: cases[i][1], restrictedFlag: false }));
+        await act("العيادة", "الخدمات", st.username, () => call(services, H + "/encounters", "POST", { studentId: st.studentId, occurredAtUtc: new Date().toISOString(), symptoms: cases[i][0], assessment: "حالة بسيطة", actionTaken: cases[i][1], restrictedFlag: false }));
       finish("clinic:" + today);
     }
   }
@@ -137,7 +137,7 @@ module.exports = async function teachingDay(school, h) {
   if (run("staff-leave")) {
     if (!finished("leave:setup")) {
       for (const p of ctx.people.filter((x) => x.employeeId)) for (const [type, days] of [["annual", 14], ["sick", 14]])
-        await act("أرصدة الإجازات", "الآدمن", `${p.username} ${type}`, () => call(admin, `${W}/leave-balances?schoolId=${S}`, "POST",
+        await act("أرصدة الإجازات", "الموارد البشرية", `${p.username} ${type}`, () => call(hr, `${W}/leave-balances?schoolId=${S}`, "POST",
           { employeeId: p.employeeId, leaveType: type, periodStart: "2026-01-01", periodEnd: "2026-12-31", entitledDays: days, revision: null, note: "رصيد السنة" }));
       finish("leave:setup");
     }
@@ -195,9 +195,9 @@ module.exports = async function teachingDay(school, h) {
   if (run("visitors") && !finished("visitors:" + today)) {
     const host = ctx.people.find((p) => p.role === "principal").employeeId;
     for (const [name, purpose] of [["أبو محمد العمري", "مراجعة بخصوص تسجيل طالب"], ["مندوب شركة الكتب", "تسليم كتب الفصل الثاني"], ["مشرفة من مديرية التربية", "زيارة إشرافية"]])
-      await act("الزوار", "الآدمن", name, async () => {
-        const v = await call(admin, `/api/admissions/${S}/visitors`, "POST", { visitorName: name, purpose, hostEmployeeId: host, arrivedAtUtc: null });
-        return call(admin, `/api/admissions/${S}/visitors/${v.id}/departure`, "POST", { departedAtUtc: null });
+      await act("الزوار", "القبول والتهيئة", name, async () => {
+        const v = await call(admissions, `/api/admissions/${S}/visitors`, "POST", { visitorName: name, purpose, hostEmployeeId: host, arrivedAtUtc: null });
+        return call(admissions, `/api/admissions/${S}/visitors/${v.id}/departure`, "POST", { departedAtUtc: null });
       });
     finish("visitors:" + today);
   }

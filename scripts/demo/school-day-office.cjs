@@ -5,7 +5,7 @@
 const crypto = require("node:crypto");
 
 module.exports = async function officeDay(school, h) {
-  const { ctx, S, term, admin, principal, supervisors, teachers, todays, sectionById, absent, run } = school;
+  const { ctx, S, term, admin, principal, hr, finance, financeManager, services, admissions, supervisors, teachers, todays, sectionById, absent, run } = school;
   const { act, call, pick, sample, local, addDays, isoDay, today, finished, finish, done } = h;
   const list = (x) => x?.records || x?.items || (Array.isArray(x) ? x : []);
   const F = `/api/finance/${S}`, T = `/api/transport/${S}`, G = `/api/grading/${S}`, A = `/api/assessment/${S}`, W = "/api/workflows", P = `/api/payroll/${S}`;
@@ -20,21 +20,21 @@ module.exports = async function officeDay(school, h) {
     if (!finished("finance:setup")) {
       const items = {};
       for (const [code, name] of [["TUITION", "الرسوم الدراسية"], ["BOOKS", "الكتب والقرطاسية"]])
-        items[code] = await act("المالية", "الآدمن", "بند " + name, async () => (await call(admin, F + "/items", "POST", { requestId: uuid(), code, name, description: "العام الدراسي 2026/2027" }))?.id);
+        items[code] = await act("المالية", "المالية", "بند " + name, async () => (await call(finance, F + "/items", "POST", { requestId: uuid(), code, name, description: "العام الدراسي 2026/2027" }))?.id);
       const fee = (g) => g <= 4 ? 1800 : g <= 8 ? 2100 : g <= 10 ? 2400 : 2800;
       const dues = ["2026-09-01", "2026-11-15", "2027-02-01", "2027-04-15"];
       for (const st of students)
-        await act("حسابات الطلاب", "الآدمن", st.username, async () => {
-          const account = await call(admin, F + "/accounts", "POST", { requestId: uuid(), studentId: st.studentId, yearId: ctx.year, currency: "JOD" });
+        await act("حسابات الطلاب", "المالية", st.username, async () => {
+          const account = await call(finance, F + "/accounts", "POST", { requestId: uuid(), studentId: st.studentId, yearId: ctx.year, currency: "JOD" });
           const total = fee(gradeNo(st.section));
-          await call(admin, `${F}/accounts/${account.id}/charges`, "POST", { requestId: uuid(), feeItemId: items.TUITION, amount: total, description: "الرسوم الدراسية " + st.section.name, installments: dues.map((d) => ({ dueDate: d, amount: total / 4 })) });
-          await call(admin, `${F}/accounts/${account.id}/charges`, "POST", { requestId: uuid(), feeItemId: items.BOOKS, amount: 120, description: "الكتب والقرطاسية", installments: [{ dueDate: "2026-09-01", amount: 120 }] });
+          await call(finance, `${F}/accounts/${account.id}/charges`, "POST", { requestId: uuid(), feeItemId: items.TUITION, amount: total, description: "الرسوم الدراسية " + st.section.name, installments: dues.map((d) => ({ dueDate: d, amount: total / 4 })) });
+          await call(finance, `${F}/accounts/${account.id}/charges`, "POST", { requestId: uuid(), feeItemId: items.BOOKS, amount: 120, description: "الكتب والقرطاسية", installments: [{ dueDate: "2026-09-01", amount: 120 }] });
           return account.id;
         });
       finish("finance:setup");
     }
     // The cashier finds a family's account by the student, as at the counter.
-    const accounts = { get: async (studentId) => list(await call(admin, `${F}/accounts?studentId=${studentId}`))[0]?.id };
+    const accounts = { get: async (studentId) => list(await call(finance, `${F}/accounts?studentId=${studentId}`))[0]?.id };
     // Opening balance: what families paid in September and October, recorded once with the cashier's receipt numbers.
     if (!finished("finance:opening")) {
       let serial = 2026000;
@@ -42,10 +42,10 @@ module.exports = async function officeDay(school, h) {
         const id = await accounts.get(st.studentId).catch(() => null);
         if (!id) continue;
         await act("المالية", "أمين الصندوق", "دفعات سابقة " + st.username, async () => {
-          const detail = await call(admin, `${F}/accounts/${id}`);
+          const detail = await call(finance, `${F}/accounts/${id}`);
           const open = list(detail.installments).filter((i) => Number(i.balance) > 0 && i.dueDate <= "2026-11-15");
           const paying = open.filter((i) => i.dueDate === "2026-09-01" ? h.pick([1, 1, 1, 1, 1, 1, 0]) : h.pick([1, 1, 0]));
-          for (const i of paying) await call(admin, `${F}/installments/${i.id}/payments`, "POST", { requestId: uuid(), amount: Number(i.balance), method: pick(["cash", "cash", "bank_transfer"]), reference: "سند قبض " + ++serial });
+          for (const i of paying) await call(finance, `${F}/installments/${i.id}/payments`, "POST", { requestId: uuid(), amount: Number(i.balance), method: pick(["cash", "cash", "bank_transfer"]), reference: "سند قبض " + ++serial });
           return paying.length;
         });
       }
@@ -57,9 +57,9 @@ module.exports = async function officeDay(school, h) {
         const id = await accounts.get(st.studentId).catch(() => null);
         if (!id) continue;
         await act("الصندوق", "أمين الصندوق", st.username, async () => {
-          const i = list((await call(admin, `${F}/accounts/${id}`)).installments).filter((x) => Number(x.balance) > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+          const i = list((await call(finance, `${F}/accounts/${id}`)).installments).filter((x) => Number(x.balance) > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
           if (!i) return "paid up";
-          return call(admin, `${F}/installments/${i.id}/payments`, "POST", { requestId: uuid(), amount: Number(i.balance), method: "cash", reference: "سند قبض " + ++serial });
+          return call(finance, `${F}/installments/${i.id}/payments`, "POST", { requestId: uuid(), amount: Number(i.balance), method: "cash", reference: "سند قبض " + ++serial });
         });
       }
       finish("cashier:" + today);
@@ -74,46 +74,48 @@ module.exports = async function officeDay(school, h) {
       const areas = [["NORTH", "خط شمال عمّان", ["صويلح", "الجبيهة", "تلاع العلي"]], ["WEST", "خط غرب عمّان", ["عبدون", "دير غبار", "الصويفية"]], ["EAST", "خط شرق عمّان", ["ماركا", "طبربور", "أبو نصير"]]];
       // Each piece is looked up first, so an interrupted setup continues instead of duplicating.
       for (const [i, [code, name, stops]] of areas.entries()) {
-        const r = await act("النقل", "الآدمن", name, async () => {
+        const r = await act("النقل", "الخدمات", name, async () => {
           const plate = ["20-12345", "21-40871", "22-66310"][i];
-          const vehicle = list(await call(admin, T + "/vehicles")).find((v) => v.registrationNo === plate)
-            || await call(admin, T + "/vehicles", "POST", { id: null, registrationNo: plate, capacity: 40, status: "active" });
+          const vehicle = list(await call(services, T + "/vehicles")).find((v) => v.registrationNo === plate)
+            || await call(services, T + "/vehicles", "POST", { id: null, registrationNo: plate, capacity: 40, status: "active" });
           const driverName = [["خالد", "الزيود"], ["محمود", "العبادي"], ["سامي", "الحوراني"]][i], number = "D00" + (i + 1);
-          const driver = list(await call(admin, `/api/people/${S}/employees?search=${number}`)).find((e) => e.number === number)
-            || await call(admin, `/api/people/${S}/employees`, "POST", { givenName: driverName[0], familyName: driverName[1], number, status: "active", hireDate: "2024-08-15", specialization: "سائق حافلة", accountId: null, personRevision: null });
-          const route = list(await call(admin, T + "/routes")).find((x) => x.code === code)
-            || await call(admin, T + "/routes", "POST", { id: null, code, name, status: "active" });
-          let stopRows = list((await call(admin, `${T}/routes/${route.id}`)).stops);
+          const driver = list(await call(services, `/api/people/${S}/employees?search=${number}`)).find((e) => e.number === number)
+            || await call(services, `/api/people/${S}/employees`, "POST", { givenName: driverName[0], familyName: driverName[1], number, status: "active", hireDate: "2024-08-15", specialization: "سائق حافلة", accountId: null, personRevision: null });
+          const route = list(await call(services, T + "/routes")).find((x) => x.code === code)
+            || await call(services, T + "/routes", "POST", { id: null, code, name, status: "active" });
+          let stopRows = list((await call(services, `${T}/routes/${route.id}`)).stops);
           if (!stopRows.length) {
-            await call(admin, `${T}/routes/${route.id}/stops`, "POST", [...stops.map((n, k) => ({ id: null, name: n, sequenceNo: k + 1, plannedArrival: `0${6 + Math.floor((40 + k * 10) / 60)}:${String((40 + k * 10) % 60).padStart(2, "0")}:00`, latitude: null, longitude: null })),
+            await call(services, `${T}/routes/${route.id}/stops`, "POST", [...stops.map((n, k) => ({ id: null, name: n, sequenceNo: k + 1, plannedArrival: `0${6 + Math.floor((40 + k * 10) / 60)}:${String((40 + k * 10) % 60).padStart(2, "0")}:00`, latitude: null, longitude: null })),
               { id: null, name: "المدرسة", sequenceNo: stops.length + 1, plannedArrival: "07:30:00", latitude: null, longitude: null }]);
-            stopRows = list((await call(admin, `${T}/routes/${route.id}`)).stops);
+            stopRows = list((await call(services, `${T}/routes/${route.id}`)).stops);
           }
           return { id: route.id, vehicle: vehicle.id, driver: driver.id, stops: stopRows.map((s) => s.id), name };
         });
         if (r) setup.routes.push(r);
       }
+      // Riders are enrolled once; a school that already has them keeps them.
+      const enrolled = setup.routes.length ? list(await call(services, `${T}/enrollments?limit=200`).catch(() => [])).length : 0;
       if (!setup.routes.length) setup = null;
-      else for (const st of sample(students, 90)) {
+      else if (!enrolled) for (const st of sample(students, 90)) {
         const r = pick(setup.routes), stop = pick(r.stops.slice(0, -1));
-        await act("النقل", "الآدمن", "اشتراك " + st.username, () => call(admin, T + "/enrollments", "POST", { id: null, studentEnrollmentId: st.enrollmentId, routeId: r.id, pickupRouteStopId: stop, dropoffRouteStopId: stop, validFrom: "2026-09-01", validTo: null, status: "active" }));
+        await act("النقل", "الخدمات", "اشتراك " + st.username, () => call(services, T + "/enrollments", "POST", { id: null, studentEnrollmentId: st.enrollmentId, routeId: r.id, pickupRouteStopId: stop, dropoffRouteStopId: stop, validFrom: "2026-09-01", validTo: null, status: "active" }));
       }
       if (setup) finish("transport:setup", setup);
     }
     if (setup)
     for (const direction of ["morning", "afternoon"]) {
       if (finished(`bus:${today}:${direction}`)) continue;
-      const riders = list(await act("النقل", "الآدمن", "قائمة المشتركين", () => call(admin, `${T}/enrollments?limit=500`)));
+      const riders = list(await act("النقل", "الخدمات", "قائمة المشتركين", () => call(services, `${T}/enrollments?limit=500`)));
       for (const r of setup.routes)
-        await act("رحلات الحافلات", "الآدمن", `${r.name} · ${direction === "morning" ? "صباحاً" : "ظهراً"}`, async () => {
-          const runRow = await call(admin, T + "/runs", "POST", { routeId: r.id, runDate: today, direction, vehicleId: r.vehicle, driverEmployeeId: r.driver });
-          await call(admin, `${T}/runs/${runRow.id}/status`, "POST", { status: "in_progress" });
+        await act("رحلات الحافلات", "الخدمات", `${r.name} · ${direction === "morning" ? "صباحاً" : "ظهراً"}`, async () => {
+          const runRow = await call(services, T + "/runs", "POST", { routeId: r.id, runDate: today, direction, vehicleId: r.vehicle, driverEmployeeId: r.driver });
+          await call(services, `${T}/runs/${runRow.id}/status`, "POST", { status: "in_progress" });
           const mine = riders.filter((x) => x.routeId === r.id && x.status === "active" && !absent.has(x.studentEnrollmentId));
           for (const x of mine) {
-            await call(admin, `${T}/runs/${runRow.id}/rides/board`, "POST", { transportEnrollmentId: x.id });
-            await call(admin, `${T}/runs/${runRow.id}/rides/alight`, "POST", { transportEnrollmentId: x.id });
+            await call(services, `${T}/runs/${runRow.id}/rides/board`, "POST", { transportEnrollmentId: x.id });
+            await call(services, `${T}/runs/${runRow.id}/rides/alight`, "POST", { transportEnrollmentId: x.id });
           }
-          await call(admin, `${T}/runs/${runRow.id}/status`, "POST", { status: "completed" });
+          await call(services, `${T}/runs/${runRow.id}/status`, "POST", { status: "completed" });
           return mine.length;
         });
       finish(`bus:${today}:${direction}`);
@@ -127,9 +129,9 @@ module.exports = async function officeDay(school, h) {
       policies = {};
       const stages = [...new Set(ctx.sections.map((s) => s.stageId))];
       for (const stageId of stages)
-        await act("سياسة العلامات", "الآدمن", "توزيع العلامات للمرحلة", async () => {
+        await act("سياسة العلامات", "القبول والتهيئة", "توزيع العلامات للمرحلة", async () => {
           const id = uuid();
-          await call(admin, G + "/policies", "POST", { id, yearId: ctx.year, termId: term.id, stageId, gradeId: null, subjectId: null, code: "T1-" + stageId.slice(0, 4).toUpperCase(), title: "توزيع علامات الفصل الأول",
+          await call(admissions, G + "/policies", "POST", { id, yearId: ctx.year, termId: term.id, stageId, gradeId: null, subjectId: null, code: "T1-" + stageId.slice(0, 4).toUpperCase(), title: "توزيع علامات الفصل الأول",
             mode: "weighted", rounding: "nearest", totalMaximum: 100, levels: [],
             components: [{ code: "MONTH1", name: "الامتحان الشهري الأول", maximumScore: 20, weight: 20, required: true }, { code: "MONTH2", name: "الامتحان الشهري الثاني", maximumScore: 20, weight: 20, required: true },
               { code: "WORK", name: "المشاركة والواجبات", maximumScore: 20, weight: 20, required: true }, { code: "FINAL", name: "الامتحان النهائي", maximumScore: 40, weight: 40, required: true }], revision: null });
@@ -231,24 +233,29 @@ module.exports = async function officeDay(school, h) {
   if (run("payroll")) {
     if (!finished("payroll:setup")) {
       // Every school starts with the standard components (basic, transport, social_security, …).
-      const standard = list(await act("الرواتب", "الآدمن", "بنود الرواتب", () => call(admin, P + "/components")));
+      const standard = list(await act("الرواتب", "المالية", "بنود الرواتب", () => call(finance, P + "/components")));
       const components = { BASIC: standard.find((c) => c.code === "basic")?.id, TRANSPORT: standard.find((c) => c.code === "transport")?.id, SSC: standard.find((c) => c.code === "social_security")?.id };
       for (const [i, p] of ctx.people.filter((x) => x.employeeId).entries())
-        await act("عقود الموظفين", "الآدمن", p.username, async () => {
-          const existing = list(await call(admin, P + "/contracts?employeeId=" + p.employeeId)).find((c) => c.employeeId === p.employeeId);
-          if (!existing) await call(admin, P + "/contracts", "POST", { id: null, employeeId: p.employeeId, contractNumber: "2026-" + String(i + 1).padStart(3, "0"), contractType: "full_time", startDate: "2026-08-15", endDate: "2027-08-14", status: "active", documentFileObjectId: null });
+        await act("عقود الموظفين", "المالية", p.username, async () => {
+          const existing = list(await call(finance, P + "/contracts?employeeId=" + p.employeeId)).find((c) => c.employeeId === p.employeeId);
+          if (!existing) await call(finance, P + "/contracts", "POST", { id: null, employeeId: p.employeeId, contractNumber: "2026-" + String(i + 1).padStart(3, "0"), contractType: "full_time", startDate: "2026-08-15", endDate: "2027-08-14", status: "active", documentFileObjectId: null });
           const basic = p.role === "principal" ? 1400 : p.role === "supervisor" ? 1100 : 650 + 25 * (i % 12);
           for (const [code, amount] of [["BASIC", basic], ["TRANSPORT", 40], ["SSC", Math.round(basic * 0.075)]])
-            await call(admin, `${P}/employees/${p.employeeId}/components`, "POST", { id: null, employeeId: p.employeeId, salaryComponentId: components[code], effectiveFrom: "2026-08-15", effectiveTo: null, amount, currencyCode: "JOD" });
+            await call(finance, `${P}/employees/${p.employeeId}/components`, "POST", { id: null, employeeId: p.employeeId, salaryComponentId: components[code], effectiveFrom: "2026-08-15", effectiveTo: null, amount, currencyCode: "JOD" });
         });
       finish("payroll:setup");
     }
     const monthEnd = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).toISOString().slice(0, 10);
     if (today === monthEnd && !finished("payroll:" + monthEnd)) {
-      await act("مسير الرواتب", "الآدمن", "رواتب " + today.slice(0, 7), async () => {
-        const runRow = await call(admin, P + "/runs", "POST", { periodStart: today.slice(0, 8) + "01", periodEnd: monthEnd, runNo: 1, currencyCode: "JOD" });
-        await call(admin, `${P}/runs/${runRow.id}/calculate`, "POST", {});
-        return call(principal, `${P}/runs/${runRow.id}/decision`, "POST", { action: "approve", note: "اعتماد رواتب الشهر" });
+      await act("مسير الرواتب", "المالية", "رواتب " + today.slice(0, 7), async () => {
+        const periodStart = today.slice(0, 8) + "01";
+        const runRow = list(await call(finance, P + "/runs")).find((x) => String(x.periodStart).slice(0, 10) === periodStart && x.status !== "cancelled")
+          || await call(finance, P + "/runs", "POST", { periodStart, periodEnd: monthEnd, runNo: 1, currencyCode: "JOD" });
+        await call(finance, `${P}/runs/${runRow.id}/calculate`, "POST", {});
+        // Finance prepares the month and submits it for approval.
+        await call(finance, `${P}/runs/${runRow.id}/decision`, "POST", { action: "submit", note: "رواتب الشهر جاهزة للاعتماد" });
+        // A second person approves (maker-checker).
+        return call(financeManager, `${P}/runs/${runRow.id}/decision`, "POST", { action: "approve", note: "اعتماد رواتب الشهر" });
       });
       finish("payroll:" + monthEnd);
     }
@@ -258,10 +265,10 @@ module.exports = async function officeDay(school, h) {
   if (run("admissions") && !finished("admissions:" + today)) {
     const grade3 = ctx.sections.find((s) => s.code.startsWith("G03"));
     for (const [i, [child, parent, family]] of [["لين", "رامي", "الطراونة"], ["عمر", "ماجد", "النسور"]].entries())
-      await act("القبول", "الآدمن", `${child} ${family}`, async () => {
-        const app = await call(admin, `/api/admissions/${S}/applications`, "POST", { schoolYearId: ctx.year, desiredGradeLevelId: grade3.gradeId, applicationNumber: `ADM-${today.replace(/-/g, "")}-${i + 1}`, initialStatus: "submitted",
+      await act("القبول", "القبول والتهيئة", `${child} ${family}`, async () => {
+        const app = await call(admissions, `/api/admissions/${S}/applications`, "POST", { schoolYearId: ctx.year, desiredGradeLevelId: grade3.gradeId, applicationNumber: `ADM-${today.replace(/-/g, "")}-${i + 1}`, initialStatus: "submitted",
           newApplicant: { givenName: child, familyName: family }, guardian: { existingGuardianId: null, relationship: "father", newGuardian: { givenName: parent, familyName: family, primaryPhone: "079" + String(1000000 + i * 4321) } } });
-        if (i === 0) await call(admin, `/api/admissions/${S}/applications/${app.id}/decision`, "POST", { decision: "accepted", reason: "اجتاز المقابلة والمقعد متاح" });
+        if (i === 0) await call(admissions, `/api/admissions/${S}/applications/${app.id}/decision`, "POST", { decision: "accepted", reason: "اجتاز المقابلة والمقعد متاح" });
         return app.id;
       });
     finish("admissions:" + today);
