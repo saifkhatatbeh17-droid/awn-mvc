@@ -916,10 +916,10 @@
           </section>
 
           ${errors.has(activeTab) ? '<section class="comm-card msg-empty"><p role="alert">تعذّر تحميل هذا القسم.</p><button type="button" data-msg-retry>إعادة المحاولة</button></section>' : activeTab === "conversations" && !conversations.length ? `
-            <section class="comm-card msg-empty"><span class="msg-empty-icon">${icon("forum")}</span><h3>لا توجد محادثات بعد</h3><p class="comm-subtitle">اختر «رسالة جديدة» لبدء التواصل مع أحد أعضاء المدرسة.</p></section>` : activeTab === "conversations" ? `
+            <section class="comm-card msg-empty"><span class="msg-empty-icon">${icon("forum")}</span><h2>لا توجد محادثات بعد</h2><p class="comm-subtitle">اختر «رسالة جديدة» لبدء التواصل مع أحد أعضاء المدرسة.</p></section>` : activeTab === "conversations" ? `
             <div class="comm-chat-layout">
               <div class="comm-card">
-                <h3>قائمة المحادثات</h3>
+                <h2 class="comm-section-heading">قائمة المحادثات</h2>
                   <div class="conv-list">
                     ${conversations.map(cv => {
                       const active = String(cv.id) === String(selectedConvId);
@@ -938,7 +938,7 @@
                 ${!selectedConvId ? `
                   <p class="comm-subtitle">اختر محادثة من القائمة لعرض الرسائل والرد عليها.</p>
                 ` : `
-                  <h3 tabindex="-1" data-msg-thread-title>${esc(conversation?.subject || "المحادثة")}</h3>
+                  <h2 class="comm-section-heading" tabindex="-1" data-msg-thread-title>${esc(conversation?.subject || "المحادثة")}</h2>
                   ${messageError ? '<p role="alert" class="comm-msg" data-kind="error">تعذّر تحميل الرسائل.</p><button type="button" data-msg-retry>إعادة المحاولة</button>' : `
                   <div class="chat-messages-container">
                     ${olderCursor ? '<button type="button" class="awn-btn awn-btn--secondary chat-load-older" data-msg-older>عرض الرسائل الأقدم</button>' : ""}
@@ -960,7 +960,7 @@
             </div>
           ` : `
             <div class="comm-card">
-              <h3>الإشعارات والتنبيهات المباشرة</h3>
+              <h2 class="comm-section-heading">الإشعارات والتنبيهات المباشرة</h2>
               ${notifications.length === 0 ? `
                 <p class="comm-subtitle">لا توجد إشعارات مسجلة لحسابك حالياً.</p>
               ` : `

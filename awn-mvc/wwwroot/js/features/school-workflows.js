@@ -243,7 +243,7 @@
     }
     if (s.role === "principal") {
       const rows = [...data.records].sort((a,b) => Number(b.status === "submitted") - Number(a.status === "submitted"));
-      shell(s, `<section class="pd-approval-list"><p>راجع الخطة اليومية أو الفصلية المرسلة، ثم سجّل اعتمادك من داخلها.</p>${rows.map(r => `<article class="pd-approval-row"><div><h3>${esc(r.title)}</h3><p>${esc(r.teacherName)} · ${esc(r.subjectName)} · ${esc(r.className)} · ${r.planType === "term" ? "فصلية" : "يومية"}</p></div><span class="pd-status" data-status="${esc(r.status)}">${r.status === "submitted" ? "مرسلة للاعتماد" : text(r.status)}</span>${button("plan-open", r.status === "submitted" ? "مراجعة واعتماد" : "عرض الخطة", r.id)}</article>`).join("") || '<p class="pd-empty">لا توجد خطط متاحة.</p>'}${data.total > 20 ? page(s,data.total,data.records.length) : ""}</section>`);
+      shell(s, `<section class="pd-approval-list"><p>راجع الخطة اليومية أو الفصلية المرسلة، ثم سجّل اعتمادك من داخلها.</p>${rows.map(r => `<article class="pd-approval-row"><div><h2 class="pd-row-title">${esc(r.title)}</h2><p>${esc(r.teacherName)} · ${esc(r.subjectName)} · ${esc(r.className)} · ${r.planType === "term" ? "فصلية" : "يومية"}</p></div><span class="pd-status" data-status="${esc(r.status)}">${r.status === "submitted" ? "مرسلة للاعتماد" : text(r.status)}</span>${button("plan-open", r.status === "submitted" ? "مراجعة واعتماد" : "عرض الخطة", r.id)}</article>`).join("") || '<p class="pd-empty">لا توجد خطط متاحة.</p>'}${data.total > 20 ? page(s,data.total,data.records.length) : ""}</section>`);
       return;
     }
     shell(

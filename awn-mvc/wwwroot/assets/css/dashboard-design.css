@@ -441,3 +441,25 @@ html body.awn-dashboard :is(button, a):is(.awn-btn--primary, .tp-btn-primary, .c
 }
 /* A chosen filter chip uses the same light brand tint as an active tab. */
 .awn-dashboard .comm-workspace .vm-filters button[aria-pressed="true"] { color: var(--color-brand); background: var(--color-brand-soft); border-color: var(--color-brand-border); }
+
+/* Pre-sale UI review (2026-12-02). */
+/* Teacher home "my main tasks": the shortcut arrow sizes its svg to 100%, so it grew to the card width on mid-size screens. */
+.awn-dashboard .th-shortcuts .th-shortcut-arrow svg { width: 20px !important; height: 20px !important; }
+/* Teacher grade sheet: one grid column with no minimum let a long subject/section name widen the page on phones. */
+.gs-workspace { grid-template-columns: minmax(0, 1fr); }
+.gs-workspace :is(select, input) { min-width: 0; max-width: 100%; }
+/* Secondary text that sat on tinted backgrounds below 4.5:1 now uses the muted text token. */
+.awn-dashboard .pa-summary span:not(.material-symbols-outlined),
+.awn-dashboard .ep-salary-metrics .ep-net span,
+.awn-dashboard .lp-signatures .lp-approval-copy small,
+.awn-dashboard .comm-workspace .vm-filters button:not([aria-pressed="true"]) span,
+.awn-dashboard .hw-unread p { color: var(--color-text-muted) !important; }
+/* Section titles raised from h3 to h2 for a correct heading order keep their former size. */
+.awn-dashboard .lesson-preparation h2.lp-section-heading { font-size: 16px; line-height: 24px; margin: 0 0 10px; }
+.awn-dashboard .messages-workspace :is(.msg-empty, .comm-card) h2,
+.awn-dashboard .comm-workspace h2.comm-section-heading { font-size: 16px; font-weight: 400; line-height: 1.3; margin: 0 0 .5rem; }
+
+.awn-dashboard h2.wl-heading { font-size: .97rem; font-weight: 750; line-height: 1.6; margin: 0; }
+.awn-dashboard .pt-section-title h2.wl-heading { display: flex; align-items: center; gap: 8px; }
+.awn-dashboard .pd-approval-row h2.pd-row-title { font-size: 1rem; font-weight: 400; margin: 0; }
+.awn-dashboard h2.pr-heading { font-size: 18px; font-weight: 700; line-height: 1.4; letter-spacing: -.01em; margin: 0 0 12px; }

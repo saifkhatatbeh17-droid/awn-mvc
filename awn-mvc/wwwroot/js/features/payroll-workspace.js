@@ -117,7 +117,7 @@
 
           ${canManage ? `
             <div class="payroll-card payroll-create-section is-hidden" data-create-section>
-              <h3>بدء دورة مسير رواتب جديدة</h3>
+              <h2 class="pr-heading">بدء دورة مسير رواتب جديدة</h2>
               <form class="payroll-form" data-form-create-run>
                 <div class="payroll-form-grid">
                   <div class="payroll-field">
@@ -147,7 +147,7 @@
           ` : ""}
 
           <div class="payroll-card">
-            <h3>قائمة مسيرات الرواتب</h3>
+            <h2 class="pr-heading">قائمة مسيرات الرواتب</h2>
             ${runs.length === 0 ? `
               <p class="payroll-subtitle">لا توجد مسيرات رواتب مسجلة مطابقة للمعايير.</p>
             ` : `
@@ -441,7 +441,7 @@
           <div class="payroll-card payroll-details-card">
             <div class="payroll-header-row">
               <div>
-                <h3 class="payroll-title">تفاصيل مسير الرواتب #${run.runNo} (${dateStr(run.periodStart)} — ${dateStr(run.periodEnd)})</h3>
+                <h2 class="pr-heading payroll-title">تفاصيل مسير الرواتب #${run.runNo} (${dateStr(run.periodStart)} — ${dateStr(run.periodEnd)})</h2>
                 <p class="payroll-subtitle">الحالة: <span class="status-pill status-${esc(run.status)}">${esc(runStatusLabels[run.status] || run.status)}</span> | العملة: <span class="payroll-ltr-num">${esc(run.currencyCode)}</span></p>
               </div>
               <button type="button" class="awn-btn awn-btn--secondary" data-action-close-details>إغلاق التفاصيل</button>
@@ -560,7 +560,7 @@
       const firstOfMonth = schoolToday ? schoolToday.slice(0, 8) + "01" : "";
       container.innerHTML = `
         <div class="payroll-card">
-          <h3>رواتب الموظفين وبنودها</h3>
+          <h2 class="pr-heading">رواتب الموظفين وبنودها</h2>
           <p class="payroll-subtitle">يدخل الموظف مسير الرواتب إذا كانت له بنود راتب سارية طوال فترة المسير.</p>
           ${employees.length === 0 ? `<p class="payroll-subtitle">لا يوجد موظفون نشطون في المدرسة.</p>` : `
           <div class="payroll-table-wrap">
@@ -698,7 +698,7 @@
       if (activeTab === "contracts") {
         container.innerHTML = `
           <div class="payroll-card">
-            <h3>عقود الكادر الإداري والتعليمي</h3>
+            <h2 class="pr-heading">عقود الكادر الإداري والتعليمي</h2>
             ${contracts.length === 0 ? `
               <p class="payroll-subtitle">لا توجد عقود مسجلة حالياً في المدرسة.</p>
             ` : `
@@ -758,7 +758,7 @@
         container.innerHTML = `
           <div class="payroll-card">
             <div class="payroll-header-row">
-              <h3 class="payroll-title">دليل بنود الرواتب والبدلات والاستقطاعات المعتمدة</h3>
+              <h2 class="pr-heading payroll-title">دليل بنود الرواتب والبدلات والاستقطاعات المعتمدة</h2>
             </div>
             <div class="payroll-table-wrap">
               <table class="payroll-table">
@@ -793,7 +793,7 @@
         const endVal = ec && ec.endDate ? String(ec.endDate).slice(0, 10) : "";
         container.innerHTML = `
           <div class="payroll-card">
-            <h3>${ec ? `تعديل عقد العمل: ${esc(ec.contractNumber)}` : "توثيق عقد عمل جديد لموظف"}</h3>
+            <h2 class="pr-heading">${ec ? `تعديل عقد العمل: ${esc(ec.contractNumber)}` : "توثيق عقد عمل جديد لموظف"}</h2>
             <form class="payroll-form" data-form-contract>
               <input type="hidden" name="id" value="${esc(ec?.id || "")}">
               <input type="hidden" name="revision" value="${esc(ec?.revision || "")}">
@@ -929,7 +929,7 @@
         host.innerHTML = `
           <div class="payroll-workspace">
             <div class="payroll-card">
-              <h3>كشوفات الراتب الشخصية</h3>
+              <h2 class="pr-heading">كشوفات الراتب الشخصية</h2>
               <p class="payroll-subtitle">لا توجد كشوفات رواتب معتمدة أو مصروفة لحسابك حالياً في هذه المدرسة.</p>
             </div>
           </div>
@@ -954,7 +954,7 @@
               <div class="payslip-box">
                 <div class="payslip-header">
                   <div>
-                    <h3 class="payroll-title">كشف راتب عن الفترة: ${dateStr(p.periodStart)} — ${dateStr(p.periodEnd)}</h3>
+                    <h2 class="pr-heading payroll-title">كشف راتب عن الفترة: ${dateStr(p.periodStart)} — ${dateStr(p.periodEnd)}</h2>
                     <p class="payroll-subtitle">دورة رقم: <span class="payroll-ltr-num">#${p.runNo}</span> | الحالة: <span class="status-pill status-${esc(p.runStatus)}">${esc(runStatusLabels[p.runStatus] || p.runStatus)}</span></p>
                   </div>
                   <div class="payslip-net-box">
@@ -1022,7 +1022,7 @@
           <div class="payroll-card">
             ${isUnlinked ? `
               <div class="awn-empty">
-                <h3>كشوفات الراتب الذاتية</h3>
+                <h2 class="pr-heading">كشوفات الراتب الذاتية</h2>
                 <p class="payroll-subtitle">${esc(err.message || "حسابك غير مرتبط بملف موظف فعال في المدرسة بعد.")}</p>
                 <p class="awn-hint">تواصل مع إدارة المدرسة أو الموارد البشرية لربط حسابك بسجل وظيفي فعال.</p>
               </div>

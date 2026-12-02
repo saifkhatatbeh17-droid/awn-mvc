@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Font Awesome loaded with SRI; CDN script source only in demo mode",
+  "scope": "Pre-sale UI review fixes: shortcut arrows, grade sheet width, contrast, heading order",
   "pages": [
     {
       "source": "index.html",
@@ -445,7 +445,7 @@
     },
     {
       "path": "js/features/school-workflows.js",
-      "sha256": "701c85b28d8376233fbbf9cfec98774536e1502c7f54a7b6b84b3c47bf7b2d15"
+      "sha256": "49928a070d8ef66583ce222399daf8801f0dc0112e3f6bcd0ce2a0708933a9a7"
     },
     {
       "path": "js/features/session-contexts.js",
@@ -457,7 +457,7 @@
     },
     {
       "path": "assets/css/operations-workspace.css",
-      "sha256": "5cb4640dd4d3338115e4eab94461c37d0386d62d28b82f8e075dab1a9ab85b1d"
+      "sha256": "0bb5c425fa2d6d3c4d3f84b1a039f7c1cc4d8a10a1fc261f8a5069eee1157823"
     },
     {
       "path": "js/features/finance-workspace.js",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-02T09:05:54.557Z",
-  "previousManifestSha256": "c76460907044aa9317e37a1c53a14491f5778be4073ccefad56a61aa49ea6d39",
+  "updatedAt": "2026-12-02T12:21:48.812Z",
+  "previousManifestSha256": "fc8691d9319da1fd088282e72bb44943e1cff32ca3238308e26e7e56d6e832cf",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }

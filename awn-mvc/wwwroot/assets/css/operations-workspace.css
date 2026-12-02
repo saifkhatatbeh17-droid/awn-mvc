@@ -658,7 +658,9 @@ html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) tr
 .dept-tool__go { transition: transform 0.15s ease, color 0.15s ease; }
 .dept-tools__title { color: var(--color-brand); }
 @media (prefers-reduced-motion: reduce) { .dept-tool__go { transition: none; } }
-.ops-repeated-heading { display: none !important; }
+/* The page title already says it, so the repeated heading is hidden visually only: screen readers keep the h1 > h2 > h3 order. */
+.ops-repeated-heading { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; }
+.ops-repeated-heading :is(button, a, input, select, textarea) { display: none !important; }
 
 /* Indicator grid: each cell draws the line above it and beside it; the card clips the outer edges,
    so any number of rows keeps its dividers and an empty slot stays white. */
