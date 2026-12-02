@@ -40,7 +40,7 @@ const root=path.resolve('awn-mvc/wwwroot');
     if (role === 'teacher') assert(w.document.getElementById('teacherCalendar'), 'Teacher calendar survives assignment workspace changes');
     if(role==='parent'){
       assert.equal(w.document.querySelectorAll('[data-family-child] option').length,2,'Parent family switcher initialized');
-      for(const view of ['fees','transport','appointments']){w.document.querySelector(`[data-path="view-${view}"]`).click();assert(!w.document.getElementById('view-'+view).classList.contains('hidden'),'Parent '+view+' navigation works');assert(w.document.getElementById('parentQuickActions').classList.contains('hidden'),'Floating actions must not cover parent workflows');}
+      for(const view of ['fees','transport','appointments']){w.document.querySelector(`[data-path="view-${view}"]`).click();assert(!w.document.getElementById('view-'+view).classList.contains('hidden'),'Parent '+view+' navigation works');assert(!w.document.getElementById('parentQuickActions'),'The floating quick actions were removed (2026-12-02) and must not come back over parent workflows');}
     }
     if(role==='student')assert(!source.includes('services/family-operations-service.js'),'Student does not load financial service');
     assert(w.document.getElementById('gradebook-workspace'), role + ': gradebook workspace mounted');

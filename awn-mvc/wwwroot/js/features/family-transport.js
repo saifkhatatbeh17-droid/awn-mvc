@@ -4,10 +4,10 @@
   const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
   const directions = { morning: "رحلة الذهاب", afternoon: "رحلة العودة", both: "الذهاب والعودة" };
   const runStatus = { scheduled: "لم تنطلق بعد", in_progress: "في الطريق", completed: "انتهت", cancelled: "أُلغيت" };
-  const clock = (v) => (v ? new Date(v).toLocaleTimeString("ar-JO", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Amman" }) : "");
+  const clock = (v) => (v ? new Date(v).toLocaleTimeString("ar-JO-u-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Amman" }) : "");
   const isoDay = (v) => String(v || "").slice(0, 10);
   const dayName = (iso) =>
-    new Date(iso + "T12:00:00Z").toLocaleDateString("ar-JO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    new Date(iso + "T12:00:00Z").toLocaleDateString("ar-JO-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   // The school week in Jordan is Sunday to Thursday.
   const schoolDay = (iso) => ![5, 6].includes(new Date(iso + "T12:00:00Z").getUTCDay());
   const addDays = (iso, n) => {

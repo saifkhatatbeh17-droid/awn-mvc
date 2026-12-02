@@ -22,8 +22,8 @@
   const rows=[...(calendar?.records||[])].filter(r=>r.date===date).sort((a,b)=>a.startTime.localeCompare(b.startTime)||a.className.localeCompare(b.className));
   const current=sameDate?rows.find(r=>r.startTime<=time&&r.endTime>time):null;
   const next=sameDate?rows.find(r=>r.startTime>time):null, focus=current||next;
-  const dateLabel=new Intl.DateTimeFormat('ar-JO',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(date+'T12:00:00Z'));
-  const updated=new Intl.DateTimeFormat('ar-JO',{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(now);
+  const dateLabel=new Intl.DateTimeFormat('ar-JO-u-nu-latn',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(date+'T12:00:00Z'));
+  const updated=new Intl.DateTimeFormat('ar-JO-u-nu-latn',{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(now);
   const stat=(label,value,icon,note)=>`<article class="th-stat">${iconSvg(icon,"th-stat-icon")}<div><span>${label}</span><strong>${esc(value)}</strong><small>${note}</small></div></article>`;
   const error=label=>`<div class="th-error"><p>${label}</p>${go('view-dashboard','إعادة المحاولة','refresh')}</div>`;
   const subject=r=>r.isCover?(r.originalTeacherName?`حصة إشغال (بديل عن ${esc(r.originalTeacherName)})`:'حصة إشغال'):r.subjectName;

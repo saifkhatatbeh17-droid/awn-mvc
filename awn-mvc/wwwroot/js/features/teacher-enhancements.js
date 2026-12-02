@@ -31,7 +31,7 @@ function setTeacherLabels() {
   if (planTerm) planTerm.value = info.term.replace("الفصل الدراسي ", "");
   const teacherSignature = document.querySelector('#view-lesson-plans input[placeholder="الاسم..."]');
   if (teacherSignature) teacherSignature.value = name;  const date = document.getElementById("attendanceDateLabel");
-  if (date) date.textContent = new Intl.DateTimeFormat("ar-JO", { timeZone: "Asia/Amman", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  if (date) date.textContent = new Intl.DateTimeFormat("ar-JO-u-nu-latn", { timeZone: "Asia/Amman", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const term = document.getElementById("attendanceTermLabel");
   if (term) term.textContent = info.term + " — تقدير تقويمي";
   const home = document.getElementById("view-dashboard");

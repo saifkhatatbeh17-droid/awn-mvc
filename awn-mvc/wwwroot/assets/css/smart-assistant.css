@@ -818,3 +818,32 @@
     transition: none !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Compact launcher (2026-12-02): a small round icon on every screen size, so it never covers page content.
+   Its name stays in aria-label and shows as a tooltip; pages keep room at the bottom for it.
+   -------------------------------------------------------------------------- */
+.awn-ai-launcher {
+  left: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: 54px;
+  height: 54px;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+  border-radius: 50%;
+}
+.awn-ai-launcher::before { inset: -4px; border-radius: 50%; }
+.awn-ai-launcher-glow { width: 54px; height: 54px; right: 0; }
+.awn-ai-launcher-copy { display: none; }
+.awn-ai-launcher .awn-ai-robot { --bot-size: 46px; margin: 0; }
+.awn-ai-launcher:hover,
+.awn-ai-launcher:focus-visible { transform: translateY(-2px); }
+.awn-ai-panel { bottom: 88px; }
+/* Room for the launcher under the last row of every dashboard page. */
+body:has(.awn-ai-launcher:not([hidden])) .dashboard-shell__main { padding-bottom: 96px; }
+@media (max-width: 600px) {
+  .awn-ai-launcher { left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .awn-ai-panel { bottom: 80px; }
+}

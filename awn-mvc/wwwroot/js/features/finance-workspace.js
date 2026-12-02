@@ -21,7 +21,7 @@
   };
   const text = (v) => esc(label[v] || v),
     money = (n, c) =>
-      `<bdi dir="ltr" class="fin-ltr-num">${esc(new Intl.NumberFormat("ar-JO", { style: "currency", currency: c }).format(Number(n)))}</bdi>`;
+      `<bdi dir="ltr" class="fin-ltr-num">${esc(new Intl.NumberFormat("ar-JO-u-nu-latn", { style: "currency", currency: c }).format(Number(n)))}</bdi>`;
   const button = (attr, title, disabled = false, cls = "awn-btn awn-btn--secondary") =>
     `<button type="button" class="${cls}" ${attr} ${disabled ? "disabled" : ""}>${title}</button>`;
   const options = (rows, name = "name") =>
@@ -205,7 +205,7 @@
     return `<section class="fin-review-list" aria-labelledby="fin-review-title">
       <header class="fin-review-intro"><div><h2 id="fin-review-title" tabindex="-1">طلبات الاعتماد</h2>
       <p>راجع طلبات الخصم والإرجاع وإلغاء الرسوم. يتحدّث رصيد الطالب عند اعتماد الطلب وتنفيذه.</p></div>
-      ${total !== undefined ? `<span class="fin-review-total">${new Intl.NumberFormat("ar-JO").format(total)} طلب في السجل</span>` : ""}</header>
+      ${total !== undefined ? `<span class="fin-review-total">${new Intl.NumberFormat("ar-JO-u-nu-latn").format(total)} طلب في السجل</span>` : ""}</header>
       ${cards || '<p class="fin-review-empty">لا توجد طلبات مالية مسجلة في هذه الصفحة.</p>'}
       ${s.requestOffset || total > records.length ? page("requests", s.requestOffset, records.length, total) : ""}
     </section>`;

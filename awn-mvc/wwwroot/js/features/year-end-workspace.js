@@ -6,7 +6,7 @@
   const labels = { promote: "ترفيع", repeat: "إعادة الصف", graduate: "تخرّج", makeup: "مكمل", undecided: "بحاجة لقرار", exceptional: "ترفيع استثنائي" };
   const statusLabels = { draft: "مسودة قيد الإعداد", submitted: "مقدّمة لاعتماد المدير", approved: "معتمدة، بانتظار التنفيذ", executed: "منفّذة" };
   const statusStyle = { draft: "draft", submitted: "submitted", approved: "approved", executed: "paid" };
-  const pct = (v) => (v === null || v === undefined ? "—" : `${Number(v).toLocaleString("ar-JO", { maximumFractionDigits: 1 })}%`);
+  const pct = (v) => (v === null || v === undefined ? "—" : `${Number(v).toLocaleString("ar-JO-u-nu-latn", { maximumFractionDigits: 1 })}%`);
 
   async function mount(host, { school }) {
     if (!host) return;

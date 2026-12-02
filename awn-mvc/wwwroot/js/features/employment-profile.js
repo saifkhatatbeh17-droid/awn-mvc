@@ -4,7 +4,7 @@ window.AwnEmploymentProfile = (() => {
     {label:'تشرين الأول 2026', basic:600, allowances:50, deductions:[{name:'اشتراك الموظف',amount:45,reason:'قيمة توضيحية في مسير الرواتب؛ ليست نسبة قانونية محسوبة.'},{name:'قسط سلفة',amount:25,reason:'قسط مسجّل ضمن نموذج السلفة.'}],status:'قيد المراجعة',paid:'لم يُسجّل صرف'},
     {label:'أيلول 2026', basic:600, allowances:50, deductions:[{name:'اشتراك الموظف',amount:45,reason:'قيمة توضيحية في مسير الرواتب؛ ليست نسبة قانونية محسوبة.'}],status:'مصروف — مثال',paid:'30 / 09 / 2026'}
   ];
-  const money = value => new Intl.NumberFormat('ar-JO',{minimumFractionDigits:2,maximumFractionDigits:2}).format(value) + ' د.أ';
+  const money = value => new Intl.NumberFormat('ar-JO-u-nu-latn',{minimumFractionDigits:2,maximumFractionDigits:2}).format(value) + ' د.أ';
   const escape = value => AwnUtils.escapeHtml(String(value));
   let hidden = false;
   function payroll(index) {

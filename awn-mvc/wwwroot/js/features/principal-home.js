@@ -9,7 +9,7 @@
     arrow: '<path d="M20 12H4m6-6-6 6 6 6"/>'
   };
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
-  const fmt = new Intl.NumberFormat("ar-JO");
+  const fmt = new Intl.NumberFormat("ar-JO-u-nu-latn");
   const number = value => Number.isFinite(value) ? fmt.format(value) : "—";
   const link = (route, label, className) => `<a href="#${route}" data-sql-go="${route}" class="${className}">${label}${icon("arrow")}</a>`;
 
@@ -62,7 +62,7 @@
       countRecords(`/api/grading/${school}/books`, row => row.status === "reviewed")
     ]);
     const summary = attendance.status === "fulfilled" ? attendance.value : null;
-    const date = summary?.date ? new Intl.DateTimeFormat("ar-JO", {
+    const date = summary?.date ? new Intl.DateTimeFormat("ar-JO-u-nu-latn", {
       weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
     }).format(new Date(summary.date + "T00:00:00Z")) : "";
     const actions = [

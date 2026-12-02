@@ -30,14 +30,14 @@
     const date = day ? new Date(`${day[1]}T12:00:00Z`) : instant(value);
     if (Number.isNaN(date.valueOf())) return '—';
     const style = Object.keys(options).some((key) => fieldOptions.includes(key)) ? {} : { dateStyle:'medium' };
-    return new Intl.DateTimeFormat('ar-JO', { timeZone: day ? 'UTC' : schoolZone(), ...style, ...options }).format(date);
+    return new Intl.DateTimeFormat('ar-JO-u-nu-latn', { timeZone: day ? 'UTC' : schoolZone(), ...style, ...options }).format(date);
   }
   function dateTime(value, options = {}) {
     if (!value) return '—';
     const date = instant(value);
     if (Number.isNaN(date.valueOf())) return '—';
     const style = Object.keys(options).some((key) => fieldOptions.includes(key)) ? {} : { dateStyle:'medium', timeStyle:'short' };
-    return new Intl.DateTimeFormat('ar-JO', { timeZone:schoolZone(), ...style, ...options }).format(date);
+    return new Intl.DateTimeFormat('ar-JO-u-nu-latn', { timeZone:schoolZone(), ...style, ...options }).format(date);
   }
   function validDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00Z`).valueOf()) && new Date(`${value}T00:00:00Z`).toISOString().slice(0,10) === value; }
   function csvCell(value) { const text = String(value ?? ''); return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" + text : text).replace(/"/g, '""') + '"'; }
@@ -54,5 +54,5 @@
   });
   const response = (success, data = null, message = '') => ({ success, data, message });
   function unwrap(result) { if (!result || result.success !== true) throw new Error(result?.message || 'تعذر تنفيذ العملية'); return result.data; }
-  window.AwnUtils = Object.freeze({ escapeHtml, today, formatDate, dateTime, schoolZone, setSchoolZone, validDate, csvCell, csv, downloadCsv, storage, response, unwrap, number:(value, options={}) => new Intl.NumberFormat('ar-JO',options).format(value) });
+  window.AwnUtils = Object.freeze({ escapeHtml, today, formatDate, dateTime, schoolZone, setSchoolZone, validDate, csvCell, csv, downloadCsv, storage, response, unwrap, number:(value, options={}) => new Intl.NumberFormat('ar-JO-u-nu-latn',options).format(value) });
 })();

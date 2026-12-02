@@ -32,7 +32,7 @@ function renderTeacherLeaveRequests() {
   if (!tbody) return;
   const user = leaveUser(), items = readLeaveRequests().filter((item) => item.teacherId === user.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const count = document.getElementById("teacherLeaveRequestCount");
-  if (count) count.textContent = new Intl.NumberFormat("ar-JO").format(items.length) + " طلب";
+  if (count) count.textContent = new Intl.NumberFormat("ar-JO-u-nu-latn").format(items.length) + " طلب";
   tbody.innerHTML = items.length ? items.map((item) => '<tr><td class="p-3 font-bold text-slate-800">' + leaveTypeLabel(item) + '</td><td class="p-3">' + leavePeriodLabel(item) + '</td><td class="max-w-xs whitespace-normal p-3">' + leaveEscape(item.reason) + '</td><td class="p-3">' + leaveDateLabel(item.createdAt) + '</td><td class="p-3">' + leaveAttachmentCell(item) + '</td><td class="max-w-xs whitespace-normal p-3">' + leaveEscape(item.decisionNote || (item.status === "pending" ? "بانتظار مراجعة المدير" : "—")) + '</td><td class="p-3"><span class="rounded-full px-2.5 py-1 font-bold ' + leaveStatusClass(item.status) + '">' + leaveStatusLabel(item.status) + '</span></td></tr>').join("") : '<tr><td colspan="7" class="p-8 text-center text-slate-500">لا توجد طلبات بعد. سيظهر طلبك هنا بعد إرساله للمدير.</td></tr>';
 }
 function renderPrincipalLeaveRequests() {
@@ -41,9 +41,9 @@ function renderPrincipalLeaveRequests() {
   const all = readLeaveRequests().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const countStatus = (status) => all.filter((item) => item.status === status).length;
   const pending = countStatus("pending"), approved = countStatus("approved"), rejected = countStatus("rejected");
-  const set = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = new Intl.NumberFormat("ar-JO").format(value); };
+  const set = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = new Intl.NumberFormat("ar-JO-u-nu-latn").format(value); };
   set("principalLeavePendingCount", pending); set("principalLeaveApprovedCount", approved); set("principalLeaveRejectedCount", rejected);
-  const badge = document.getElementById("leaveRequestBadge"); if (badge) badge.textContent = new Intl.NumberFormat("ar-JO").format(pending);
+  const badge = document.getElementById("leaveRequestBadge"); if (badge) badge.textContent = new Intl.NumberFormat("ar-JO-u-nu-latn").format(pending);
   const filter = document.getElementById("principalLeaveFilter")?.value || "all", items = filter === "all" ? all : all.filter((item) => item.status === filter);
   tbody.innerHTML = items.length ? items.map((item) => '<tr><td class="p-3 font-bold text-slate-800">' + leaveEscape(item.teacherName) + '</td><td class="p-3">' + leaveTypeLabel(item) + '</td><td class="p-3">' + leavePeriodLabel(item) + '</td><td class="max-w-xs whitespace-normal p-3">' + leaveEscape(item.reason) + '</td><td class="p-3">' + leaveDateLabel(item.createdAt) + '</td><td class="p-3"><span class="rounded-full px-2.5 py-1 font-bold ' + leaveStatusClass(item.status) + '">' + leaveStatusLabel(item.status) + '</span></td><td class="p-3">' + leaveAttachmentCell(item) + '</td><td class="p-3">' + (item.status === "pending" ? '<div class="flex gap-1.5"><button type="button" data-leave-decision="approved" data-request-id="' + leaveEscape(item.id) + '" class="rounded-md bg-emerald-600 px-2.5 py-1.5 font-bold text-white hover:bg-emerald-700">موافقة</button><button type="button" data-leave-decision="rejected" data-request-id="' + leaveEscape(item.id) + '" class="rounded-md bg-red-600 px-2.5 py-1.5 font-bold text-white hover:bg-red-700">رفض</button></div>' : leaveEscape(item.decidedBy || "مدير المدرسة")) + '</td></tr>').join("") : '<tr><td colspan="8" class="p-8 text-center text-slate-500">لا توجد طلبات ضمن هذا العرض.</td></tr>';
 }

@@ -288,7 +288,7 @@
       const dateLabel = value => {
         if (!value) return "—";
         const parsed = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
-        return Number.isNaN(parsed.getTime()) ? esc(value) : new Intl.DateTimeFormat("ar-JO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(parsed);
+        return Number.isNaN(parsed.getTime()) ? esc(value) : new Intl.DateTimeFormat("ar-JO-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(parsed);
       };
       const statusLabel = submitted ? "بانتظار قرار المدير" : text(r.status);
       const dateRange = r.leaveType === "departure"
@@ -546,7 +546,7 @@
         <section class="sql-card scope-panel" aria-labelledby="scope-records-title">
           <header class="scope-panel-heading">
             <h2 id="scope-records-title">النطاقات المسندة</h2>
-            <span class="scope-count">${new Intl.NumberFormat("ar-JO").format(data.records.length)}</span>
+            <span class="scope-count">${new Intl.NumberFormat("ar-JO-u-nu-latn").format(data.records.length)}</span>
           </header>
           ${records ? `<div class="scope-records">${records}</div>` : '<p class="scope-empty">لا توجد نطاقات إشراف مسندة بعد.</p>'}
         </section>
@@ -769,7 +769,7 @@
         const printed = name => esc(value(name));
         const assignment = source.elements.namedItem("assignmentId");
         const subject = assignment?.value ? assignment.selectedOptions[0].textContent.split("/")[0].trim() : "";
-        const date = value("lessonDate"), day = date ? new Intl.DateTimeFormat("ar", {weekday:"long", timeZone:"UTC"}).format(new Date(date + "T12:00:00Z")) : "";
+        const date = value("lessonDate"), day = date ? new Intl.DateTimeFormat("ar-JO-u-nu-latn", {weekday:"long", timeZone:"UTC"}).format(new Date(date + "T12:00:00Z")) : "";
         const stages = [["التهيئة والإدماج","Engagement"],["الشرح والتفسير","Explanation"],["التوسع ودعم التميز","Elaboration"],["تأكيد التعلم (الغلق)","Closing"]];
         const execution = [["الصف/الشعبة", value("section") || (assignment?.value ? assignment.selectedOptions[0].textContent.split("/")[1]?.trim() : "")], ["عدد الطلبة الكلي",value("studentCount")], ["ترتيب الحصة/الحصص",value("periodOrder")], ["اليوم والتاريخ",[day,date].filter(Boolean).join(" · ")]];
         const approvals = [...source.querySelectorAll(".lp-approval")];

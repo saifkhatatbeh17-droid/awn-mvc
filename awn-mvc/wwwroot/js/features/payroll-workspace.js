@@ -1,7 +1,7 @@
 /* HR & Payroll Workspace - Awn MVC */
 (() => {
   const esc = (v) => AwnUtils.escapeHtml(String(v ?? ""));
-  const numFmt = (v) => Number(v ?? 0).toLocaleString("ar-JO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const numFmt = (v) => Number(v ?? 0).toLocaleString("ar-JO-u-nu-latn", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dateStr = (v) => AwnUtils.formatDate(v, { year: "numeric", month: "short", day: "numeric" });
 
   const runStatusLabels = {
