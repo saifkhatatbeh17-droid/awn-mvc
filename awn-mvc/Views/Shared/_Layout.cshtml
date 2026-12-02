@@ -13,6 +13,8 @@
 <script defer src="/js/components/smart-assistant.js" asp-append-version="true"></script>
 }
 }
+@* The five role dashboards use Tailwind, built locally (npm run build:tailwind); it comes last in <head>, where the CDN used to place it. *@
+@if (ViewData["Tailwind"] is true) { <link rel="stylesheet" href="/assets/css/tailwind.css" asp-append-version="true"> }
 </head>
 <body class="@ViewData["BodyClass"]">
 @RenderBody()

@@ -1,5 +1,6 @@
 @inject awn_mvc.Authentication.FrontendRuntime Runtime
 @{
+    ViewData["Tailwind"] = true;
     ViewData["BodyClass"] = "bg-background text-base font-cairo text-slate-800 min-h-screen dashboard-shell ui-v2";
 }
 @section Head {
@@ -26,7 +27,6 @@
     <link href="assets/css/styles.css" rel="stylesheet" />
 
     <!-- Tailwind & Config -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="assets/css/dashboard-theme.css" rel="stylesheet">
     
     @if (Runtime.DemoMode) { <script src="https://cdn.jsdelivr.net/npm/sweetalert2@@11"></script> }
@@ -147,7 +147,6 @@
 
     <!-- Config -->
     <script src="js/core/bootstrap.js"></script>
-    <script src="js/config/tailwind.js"></script>
     <!-- Services (Future Backend Integration) -->
     <script src="js/services/school-service.js"></script>
     <script src="js/services/attendance-service.js"></script>

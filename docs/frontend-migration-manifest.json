@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Parent transport page with won't-ride notices; services see them",
+  "scope": "Five role dashboards load Tailwind from a local build instead of the CDN",
   "pages": [
     {
       "source": "index.html",
@@ -29,35 +29,35 @@
       "view": "Views/Dashboard/Principal.cshtml",
       "route": "/principal-dashboard.html",
       "sha256": "55b6cf3a7d6d2eef3d0d6ee0bc874582e5c5ff9a2304adac76efccb6f7ce35cd",
-      "domSha256": "5c0ebf66352e341d644fd6da0336d890217969e21227ca9892de404eb48dae57"
+      "domSha256": "df112d46f438edd64de5cd24698b89ff4d27abaa66c780c12b3c89aa7aea58fc"
     },
     {
       "source": "supervisor-dashboard.html",
       "view": "Views/Dashboard/Supervisor.cshtml",
       "route": "/supervisor-dashboard.html",
       "sha256": "d6d5cbafadd6bb5f20b4971645c9586df7522eb4f1ad0ab40f81c43cebc9a825",
-      "domSha256": "3778ffb8c3661c277babed44d27626a2b8ff2e844410debaa351a407b8b85a44"
+      "domSha256": "24ba92f51a56b74a09e7810dd87636fcbcab101a18d6ddd4e8dbd6b7c42dab2c"
     },
     {
       "source": "teacher-dashboard.html",
       "view": "Views/Dashboard/Teacher.cshtml",
       "route": "/teacher-dashboard.html",
       "sha256": "6b7dc5f81e8ac3b8c2e1121476aa7a6f16717c8232c1689a38106da15ea4051c",
-      "domSha256": "d9af4d47c4ccd5bc7a3f7b5ec12b18c207c4b76a55231e1ea9212e3942d02933"
+      "domSha256": "4aa03c3bac43883d9dc1e4ccf8ece324c95c4e7171d86c8e58ef1ee36a477911"
     },
     {
       "source": "student-dashboard.html",
       "view": "Views/Dashboard/Student.cshtml",
       "route": "/student-dashboard.html",
       "sha256": "0f87b3c630edbe2d1a6dd4fd1560bd567f0304c27412e2082bccee17f3a8b1a3",
-      "domSha256": "4c3d4ef4ae81158d2b67ccedae08140ce32646a68b2519b9bd7e22a2920d4ca2"
+      "domSha256": "6fcdce4122fa59655a96c44b21ba7a257f23ccd9795f5efd741c44d8271d6bb0"
     },
     {
       "source": "parent-dashboard.html",
       "view": "Views/Dashboard/Parent.cshtml",
       "route": "/parent-dashboard.html",
       "sha256": "0bc94eae64e734c2bc46cad360c31d4a0d05c87a84ea28069664c7c8fa6deafe",
-      "domSha256": "fb85c6cd051be13bdf4d356572fba4e8c4e8f6fb17ee71a8985c0ace87745166"
+      "domSha256": "ade6d194511c4bfe2c68bd53c7ea7a99dd20f89e3ac1feaaa5d1f17929a14568"
     }
   ],
   "assets": [
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-02T07:41:33.833Z",
-  "previousManifestSha256": "dcf4972e6d6b67b4776c1640521385ade2262ee8a8291e38fc41048bb5e3b469",
+  "updatedAt": "2026-12-02T07:54:11.281Z",
+  "previousManifestSha256": "84a45e46307c75d2961aa18899fd0e0ebe0939fa00d247f76f76c47606f9fa1a",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
