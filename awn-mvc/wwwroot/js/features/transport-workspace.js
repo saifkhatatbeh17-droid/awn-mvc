@@ -140,19 +140,20 @@
         async function loadRunsView(container) {
             const [res, noticeRes] = await Promise.all([
                 AwnHttp.data(`/api/transport/${school}/runs`),
-                AwnHttp.data(`/api/transport/${school}/notices?days=15`).catch(() => ({ records: [] })),
+                // Only the services department may read who will not ride; anyone else gets no card at all.
+                AwnHttp.data(`/api/transport/${school}/notices?days=15`).catch(() => null),
             ]);
             runs = res.records || [];
             // Today's notices are the list the drivers need now; later days are kept below so trips can be planned ahead.
-            const today = String(noticeRes.date || "").slice(0, 10);
-            const all = noticeRes.records || [];
+            const today = String(noticeRes?.date || "").slice(0, 10);
+            const all = noticeRes?.records || [];
             const notices = all.filter((n) => String(n.noticeDate).slice(0, 10) === today);
             const upcoming = all.filter((n) => String(n.noticeDate).slice(0, 10) !== today);
             const dayLabel = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("ar-JO-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
             const byDay = upcoming.reduce((groups, n) => { const d = String(n.noticeDate).slice(0, 10); (groups[d] = groups[d] || []).push(n); return groups; }, {});
             const noticeDirection = { morning: "الذهاب", afternoon: "العودة", both: "الذهاب والعودة" };
 
-            container.innerHTML = `
+            container.innerHTML = `${noticeRes ? `
                 <div class="tp-card tp-notices">
                     <div class="tp-header-actions">
                         <h3>لن يركبوا اليوم <span class="tp-badge tp-badge-neutral">${notices.length}</span></h3>
@@ -187,7 +188,7 @@
                             `).join("")}
                         </details>
                     ` : ""}
-                </div>
+                </div>` : ""}
                 <div class="tp-card">
                     <div class="tp-header-actions">
                         <h3>رحلات اليوم والتشغيل</h3>

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json.Serialization;
+using awn_mvc.AccountManagement;
 using awn_mvc.Authentication;
 using awn_mvc.SchoolOperations;
 using Microsoft.Data.SqlClient;
@@ -843,6 +844,12 @@ public sealed class TransportService(SqlAccountStore accounts)
             "ORDER BY p.FamilyName, p.GivenName;";
 
         var rows = await QueryRows(c, null, sql, ct, ps.ToArray());
+        if (!await RunsServicesAsync(c, a, ct))
+            foreach (var row in rows)
+            {
+                row["rideNotice"] = null;
+                row["rideNoticeReason"] = null;
+            }
 
         return new { records = rows };
     }
@@ -1151,6 +1158,16 @@ public sealed class TransportService(SqlAccountStore accounts)
     // 6. Ride notices ("won't ride today")
     // =========================================================================
 
+    // Who will not ride (names and reasons) is for the services department that runs the buses, not for every
+    // account that may read transport: an admin working in 'services' (or the unrestricted 'all').
+    private static async Task<bool> RunsServicesAsync(SqlConnection c, AccountSession a, CancellationToken ct)
+    {
+        if (a.Role != "admin")
+            return false;
+        var departments = await SqlPermissionGate.DepartmentsAsync(c, null, a, ct);
+        return departments.Contains("services") || departments.Contains("all");
+    }
+
     // How far ahead a guardian may tell the school; a notice beyond that is a change of subscription.
     private const int RideNoticeDaysAhead = 14;
 
@@ -1355,6 +1372,8 @@ public sealed class TransportService(SqlAccountStore accounts)
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         var scope = await ReadScope(c, a, schoolId, ct);
+        if (!await RunsServicesAsync(c, a, ct))
+            throw new OperationProblem(403, "قائمة إشعارات عدم الركوب لقسم الخدمات المدرسية فقط.");
         var day = date ?? scope.Today;
         var span = Math.Clamp(days ?? 1, 1, RideNoticeDaysAhead + 1);
         var records = await QueryRows(c, null,

@@ -1,7 +1,7 @@
 {
   "createdAt": "2026-11-01T15:02:17.982Z",
   "source": "C:/Users/user/Desktop/awn-lms",
-  "scope": "Transport notices: cancel rule, upcoming list, subscription window, school time zone",
+  "scope": "Ride notices visible to the services department only",
   "pages": [
     {
       "source": "index.html",
@@ -484,7 +484,7 @@
       "sha256": "f048f9cf28a2616794f6d2d39b01db45adea4d2719fa1e1980ca938de77e7666"
     }
   ],
-  "updatedAt": "2026-12-02T16:37:50.628Z",
-  "previousManifestSha256": "21e6d5fb2086800e227377fc1bfa68ef730863b29a014de92cf12771c773bc6d",
+  "updatedAt": "2026-12-02T16:49:15.281Z",
+  "previousManifestSha256": "adb8e8e8b13868ff3fdb5fda6ed975517d029bcd3bcc476646c657b0f92f973c",
   "hashRule": "Hashes switched to scripts/content-hash.cjs (text files hashed with CRLF folded to LF) so the check gives the same result on CRLF and LF checkouts. Every file matched its previous raw-byte hash before the switch."
 }
