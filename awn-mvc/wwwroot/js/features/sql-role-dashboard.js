@@ -14,6 +14,7 @@ import "./grading-workspace.js";
 import "./learning-workspace.js";
 import "./assessment-workspace.js";
 import "./finance-workspace.js?v=principal-finance-review";
+import "./family-transport.js?v=1";
 import "./behavior-workspace.js?v=operations-20261102";
 import "./principal-video-meetings.js?v=1";
 import "./communication-workspace.js?v=video-meetings";
@@ -123,7 +124,6 @@ if (role === "supervisor") {
   descriptors.set("view-feedback", { id: "view-feedback", label: "المراسلات والملاحظات", icon: "forum" });
 }
 if (role === "parent") {
-  descriptors.delete("view-transport");
   descriptors.delete("view-feedback");
   descriptors.delete("view-about");
   descriptors.set("view-children", { id: "view-children", label: "الأبناء المسجلون", icon: "family_restroom" });
@@ -218,7 +218,7 @@ const parentDescriptions = {
   "view-communication": "التراسل المباشر مع إدارة المدرسة والمعلمين بخصوص الأبناء.",
   "view-circulars": "الاطلاع على التعاميم والنشرات والفعاليات المدرسية وتأكيد استلامها.",
   "view-feedback": "التراسل المباشر مع إدارة المدرسة والمعلمين بخصوص الأبناء.",
-  "view-transport": "خدمات النقل المدرسي.",
+  "view-transport": "حافلة الابن ونقاط صعوده ونزوله، ورحلات اليوم، وإشعار المدرسة بأنه لن يركب.",
   "view-about": "معلومات عن مساحة المدرسة وخدماتها.",
   "view-schedule": "استعراض الجدول الدراسي الأسبوعي والحصص اليومية للابن المختار.",
   "view-incidents": "متابعة السلوك والوقائع المسجلة.",
@@ -333,7 +333,7 @@ const navigationGroups = role === "teacher" ? [
 ] : role === "parent" ? [
   ["الرئيسية", ["view-dashboard"]],
   ["متابعة الأبناء دراسياً", ["view-children", "view-calendar", "view-attendance", "view-grades", "view-homework-notices"]],
-  ["المالية والتواصل المدرسي", ["view-fees", "view-appointments", "view-communication", "view-circulars"]],
+  ["الخدمات والتواصل المدرسي", ["view-fees", "view-transport", "view-appointments", "view-communication", "view-circulars"]],
 ] : role === "student" ? [
   ["الرئيسية", ["view-dashboard"]],
   ["دراستي اليومية", ["view-schedule", "view-resources"]],
@@ -1246,6 +1246,7 @@ async function renderContent(id) {
   }
   if(role==="parent"&&id==="view-grades")return '<div data-gr-host></div>';
   if((role==="parent"&&id==="view-fees")||(role==="principal"&&id==="view-finance"))return '<div data-fin-host></div>';
+  if(role==="parent"&&id==="view-transport")return '<div data-ft-host></div>';
   if (id === "view-circulars") return '<div data-circulars-host></div>';
   if (id === "view-appointments") return '<div data-appointments-host></div>';
   if ((role === "teacher" && id === "view-students") || (role === "principal" && id === "view-homeroom")) return '<div data-homeroom-host></div>';
@@ -1305,7 +1306,6 @@ async function renderContent(id) {
 }
 async function navigate(id, updateHash = true, nextChild = selectedChild) {
   if (["principal", "supervisor", "parent", "student"].includes(role) && id === "view-about") { id = "view-dashboard"; updateHash = true; }
-  if (role === "parent" && id === "view-transport") { id = "view-dashboard"; updateHash = true; }
   if (role === "parent" && id === "view-feedback") { id = "view-communication"; updateHash = true; }
   if (role === "supervisor" && id === "view-evaluations") { id = "view-visits"; updateHash = true; }
   if (role === "principal" && id === "view-finance") { id = "view-dashboard"; updateHash = true; }
@@ -1413,6 +1413,8 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     if(assessmentHost)await AwnAssessment.mount(assessmentHost,{school:user.schoolId,role});
     const financeHost=target.querySelector("[data-fin-host]");
     if(financeHost)await AwnFinance.mount(financeHost,{school:user.schoolId,student:role==="parent"?selectedChild:null,parent:role==="parent",approvals:role==="principal"});
+    const transportHost=target.querySelector("[data-ft-host]");
+    if(transportHost)await AwnFamilyTransport.mount(transportHost,{school:user.schoolId,student:selectedChild});
     const summaryHost=target.querySelector("[data-tc-summary]");
     if(summaryHost)await AwnTeacherCommunication.mountSummary(summaryHost,{school:user.schoolId});
     const supervisionHost=target.querySelector("[data-tc-supervision]");

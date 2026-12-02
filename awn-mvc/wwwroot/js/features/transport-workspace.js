@@ -138,10 +138,33 @@
         // 1. Runs View (الرحلات اليومية وتتبع الركوب)
         // =========================================================================
         async function loadRunsView(container) {
-            const res = await AwnHttp.data(`/api/transport/${school}/runs`);
+            const [res, noticeRes] = await Promise.all([
+                AwnHttp.data(`/api/transport/${school}/runs`),
+                AwnHttp.data(`/api/transport/${school}/notices`).catch(() => ({ records: [] })),
+            ]);
             runs = res.records || [];
+            const notices = noticeRes.records || [];
+            const noticeDirection = { morning: "الذهاب", afternoon: "العودة", both: "الذهاب والعودة" };
 
             container.innerHTML = `
+                <div class="tp-card tp-notices">
+                    <div class="tp-header-actions">
+                        <h3>لن يركبوا اليوم <span class="tp-badge tp-badge-neutral">${notices.length}</span></h3>
+                    </div>
+                    ${notices.length === 0 ? `
+                        <p class="tp-muted">لا توجد إشعارات من أولياء الأمور لهذا اليوم.</p>
+                    ` : `
+                        <ul class="tp-notice-list">
+                            ${notices.map((n) => `
+                                <li>
+                                    <div><strong>${esc(n.studentName)}</strong> <span class="tp-ltr-code">${esc(n.studentNumber || "")}</span>
+                                    <p>${esc(n.routeName)}${n.pickupStop ? " · " + esc(n.pickupStop) : ""}${n.reason ? " · " + esc(n.reason) : ""}</p></div>
+                                    <span class="tp-badge tp-badge-warning">${esc(noticeDirection[n.direction] || n.direction)}</span>
+                                </li>
+                            `).join("")}
+                        </ul>
+                    `}
+                </div>
                 <div class="tp-card">
                     <div class="tp-header-actions">
                         <h3>رحلات اليوم والتشغيل</h3>
@@ -304,13 +327,13 @@
                                         ${rides.map((r) => `
                                             <tr>
                                                 <td><span class="tp-ltr-code">${esc(r.studentNumber || "—")}</span></td>
-                                                <td><strong>${esc(r.studentName)}</strong></td>
+                                                <td><strong>${esc(r.studentName)}</strong>${r.rideNotice ? `<p class="tp-ride-notice">لن يركب — إشعار ولي الأمر${r.rideNoticeReason ? ": " + esc(r.rideNoticeReason) : ""}</p>` : ""}</td>
                                                 <td>${esc(r.pickupStop || "—")}</td>
                                                 <td>${esc(r.dropoffStop || "—")}</td>
                                                 <td>
                                                     ${r.boardedAt
                                                         ? `<span class="tp-badge tp-badge-success">${esc(AwnUtils.dateTime(r.boardedAt, { hour: "2-digit", minute: "2-digit" }))}</span>`
-                                                        : '<span class="tp-badge tp-badge-neutral">لم يصعد بعد</span>'
+                                                        : (r.rideNotice ? '<span class="tp-badge tp-badge-warning">لن يركب</span>' : '<span class="tp-badge tp-badge-neutral">لم يصعد بعد</span>')
                                                     }
                                                 </td>
                                                 <td>

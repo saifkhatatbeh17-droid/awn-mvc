@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-12-01T11:50:03.393Z",
-  "scope": "Re-baselined 2026-12-01 after migration 073 (password help requests: a forgotten password is asked for from the sign-in page and answered by IT with the existing temporary-password reset) was applied to localhost/Awn with migrate.ps1 and verified with verify-live-release.ps1.",
+  "verifiedAt": "2026-12-02T07:43:47.724Z",
+  "scope": "Re-baselined 2026-12-02 after migration 074 (transport ride notices: a guardian tells the school a child will not ride on a day; the services department sees it on the day list and in the trip).",
   "database": "Awn",
   "counts": {
-    "tables": 144,
-    "columns": 1188,
-    "foreignKeys": 331,
-    "migrations": 73
+    "tables": 145,
+    "columns": 1194,
+    "foreignKeys": 333,
+    "migrations": 74
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -22,7 +22,7 @@
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
-      "sha256": "4f385f3d0b4af09970d1a36cbe5f041664a43db61899ecb41132d5ec4d9024f5"
+      "sha256": "a210ae5c4da97cf3f8c4b59bf3938cae1b3811ce137890a309719dc1861dfd59"
     },
     {
       "path": "database/docs/DATABASE-DDL-IMPLEMENTATION-INVENTORY-AR.md",
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "03ff6a972c6f510ea287c25dd7e1eb6d662e9ad2c0805d85b71fda158c70d6cf"
+      "sha256": "30869448c15d3aa72d3a41236588050356ca9f3d8897219d2fc76cd49a94429f"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -310,7 +310,7 @@
     },
     {
       "path": "database/catalog/schema-baseline.json",
-      "sha256": "c4cee9862cdd3402533798ea4074504c33b2091298842a5a964ef147f7f4daca"
+      "sha256": "f4f55c1e3dc47f9175eb86837b239432dc4ea15cbc30caeb447777078ff86d83"
     },
     {
       "path": "database/migrations/028_grading_workflows.sql",
@@ -503,6 +503,10 @@
     {
       "path": "database/migrations/073_password_help_requests.sql",
       "sha256": "dc20f4801a4d83c1e864a7b5429a231e3b52a3dc8b67ee06875ec9b1b9754a77"
+    },
+    {
+      "path": "database/migrations/074_transport_ride_notice.sql",
+      "sha256": "531ade4d64eb86014171a50e212b0d5a598b35448844be9b99852949b017193e"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",

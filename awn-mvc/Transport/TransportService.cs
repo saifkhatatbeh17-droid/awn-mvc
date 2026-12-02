@@ -68,6 +68,15 @@ public sealed record TransportEnrollmentInput(
     string? Revision = null
 );
 
+// "Won't ride today": sent by a guardian for one child and one day (morning, afternoon or both).
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RideNoticeInput(
+    [Required] Guid TransportEnrollmentId,
+    [Required] DateOnly NoticeDate,
+    [Required, StringLength(20)] string Direction, // morning, afternoon, both
+    [StringLength(300)] string? Reason
+);
+
 public sealed class TransportService(SqlAccountStore accounts)
 {
     private static Guid School(AccountSession a, Guid? requested) => OperationalSchool(a, requested);
@@ -817,8 +826,13 @@ public sealed class TransportService(SqlAccountStore accounts)
             "se.StudentId AS studentId, sp.StudentNumber AS studentNumber, " +
             "CONCAT(p.GivenName, N' ', p.FamilyName) AS studentName, " +
             "stopPick.Name AS pickupStop, stopDrop.Name AS dropoffStop, " +
-            "sr.BoardedAtUtc AS boardedAt, sr.AlightedAtUtc AS alightedAt " +
+            "sr.BoardedAtUtc AS boardedAt, sr.AlightedAtUtc AS alightedAt, " +
+            "notice.Direction AS rideNotice, notice.Reason AS rideNoticeReason " +
             "FROM transport.StudentRide sr " +
+            "JOIN transport.RouteRun rr ON rr.SchoolId = sr.SchoolId AND rr.RouteRunId = sr.RouteRunId " +
+            "OUTER APPLY (SELECT TOP(1) n.Direction, n.Reason FROM transport.RideNotice n WHERE n.SchoolId = sr.SchoolId " +
+            "AND n.TransportEnrollmentId = sr.TransportEnrollmentId AND n.NoticeDate = rr.RunDate AND n.Status = 'active' " +
+            "AND n.Direction IN ('both', rr.Direction)) notice " +
             "JOIN transport.TransportEnrollment te ON te.SchoolId = sr.SchoolId AND te.TransportEnrollmentId = sr.TransportEnrollmentId " +
             "JOIN people.StudentEnrollment se ON se.SchoolId = te.SchoolId AND se.EnrollmentId = te.StudentEnrollmentId " +
             "JOIN people.StudentProfile sp ON sp.SchoolId = se.SchoolId AND sp.StudentId = se.StudentId " +
@@ -1132,5 +1146,219 @@ public sealed class TransportService(SqlAccountStore accounts)
         await t.CommitAsync(ct);
 
         return new { id, revision = revRows.FirstOrDefault()?["revision"] };
+    }
+    // =========================================================================
+    // 6. Ride notices ("won't ride today")
+    // =========================================================================
+
+    // How far ahead a guardian may tell the school; a notice beyond that is a change of subscription.
+    private const int RideNoticeDaysAhead = 14;
+
+    // The signed-in guardian of the student on this enrollment (alias se), on the school's today.
+    private const string GuardianOfEnrollmentSql =
+        "EXISTS (SELECT 1 FROM people.StudentGuardian sg " +
+        "JOIN people.GuardianProfile gp ON gp.GuardianId = sg.GuardianId " +
+        "JOIN security.UserAccount u ON u.PersonId = gp.PersonId " +
+        "WHERE sg.SchoolId = se.SchoolId AND sg.StudentId = se.StudentId AND u.UserId = @u " +
+        "AND sg.Status = 'active' AND sg.ValidFrom <= @today AND (sg.ValidTo IS NULL OR sg.ValidTo >= @today))";
+
+    private static readonly Dictionary<string, string> NoticeDirections = new()
+    {
+        ["morning"] = "رحلة الذهاب",
+        ["afternoon"] = "رحلة العودة",
+        ["both"] = "الذهاب والعودة"
+    };
+
+    // The guardian's transport page: each child's subscription, today's trips and the notices ahead.
+    public async Task<object> GetFamilyTransport(AccountSession a, Guid school, CancellationToken ct)
+    {
+        if (a.Role != "parent")
+            throw new OperationProblem(403, "هذه الصفحة لولي الأمر عن أبنائه.");
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        var scope = await ReadScope(c, a, schoolId, ct);
+        var today = scope.Today.ToDateTime(TimeOnly.MinValue);
+        (string, SqlDbType, object?)[] ps =
+        [
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id),
+            ("@today", SqlDbType.Date, today),
+            ("@until", SqlDbType.Date, today.AddDays(RideNoticeDaysAhead))
+        ];
+        const string mine =
+            "FROM transport.TransportEnrollment te " +
+            "JOIN people.StudentEnrollment se ON se.SchoolId = te.SchoolId AND se.EnrollmentId = te.StudentEnrollmentId ";
+        const string current =
+            "te.SchoolId = @s AND te.Status = 'active' AND te.ValidFrom <= @today AND (te.ValidTo IS NULL OR te.ValidTo >= @today) AND " + GuardianOfEnrollmentSql;
+
+        var subscriptions = await QueryRows(c, null,
+            "SELECT te.TransportEnrollmentId AS id, se.StudentId AS studentId, CONCAT(p.GivenName, N' ', p.FamilyName) AS studentName, " +
+            "r.RouteId AS routeId, r.Code AS routeCode, r.Name AS routeName, " +
+            "stopPick.Name AS pickupStop, CONVERT(varchar(5), stopPick.PlannedArrival, 108) AS pickupTime, " +
+            "stopDrop.Name AS dropoffStop, CONVERT(varchar(5), stopDrop.PlannedArrival, 108) AS dropoffTime, " +
+            "te.ValidFrom AS validFrom, te.ValidTo AS validTo " +
+            mine +
+            "JOIN people.StudentProfile sp ON sp.SchoolId = se.SchoolId AND sp.StudentId = se.StudentId " +
+            "JOIN people.Person p ON p.PersonId = sp.PersonId " +
+            "JOIN transport.Route r ON r.SchoolId = te.SchoolId AND r.RouteId = te.RouteId " +
+            "LEFT JOIN transport.RouteStop stopPick ON stopPick.SchoolId = te.SchoolId AND stopPick.RouteStopId = te.PickupRouteStopId " +
+            "LEFT JOIN transport.RouteStop stopDrop ON stopDrop.SchoolId = te.SchoolId AND stopDrop.RouteStopId = te.DropoffRouteStopId " +
+            "WHERE " + current + " ORDER BY p.GivenName, p.FamilyName;", ct, ps);
+
+        var trips = await QueryRows(c, null,
+            "SELECT sr.TransportEnrollmentId AS transportEnrollmentId, rr.RouteRunId AS runId, rr.Direction AS direction, rr.Status AS status, " +
+            "rr.StartedAtUtc AS startedAt, rr.CompletedAtUtc AS completedAt, v.RegistrationNo AS vehicle, " +
+            "CONCAT(dp.GivenName, N' ', dp.FamilyName) AS driver, sr.BoardedAtUtc AS boardedAt, sr.AlightedAtUtc AS alightedAt " +
+            mine +
+            "JOIN transport.StudentRide sr ON sr.SchoolId = te.SchoolId AND sr.TransportEnrollmentId = te.TransportEnrollmentId " +
+            "JOIN transport.RouteRun rr ON rr.SchoolId = sr.SchoolId AND rr.RouteRunId = sr.RouteRunId AND rr.RunDate = @today " +
+            "LEFT JOIN transport.Vehicle v ON v.SchoolId = rr.SchoolId AND v.VehicleId = rr.VehicleId " +
+            "LEFT JOIN people.EmployeeProfile ep ON ep.SchoolId = rr.SchoolId AND ep.EmployeeId = rr.DriverEmployeeId " +
+            "LEFT JOIN people.Person dp ON dp.PersonId = ep.PersonId " +
+            "WHERE " + current + " ORDER BY CASE rr.Direction WHEN 'morning' THEN 0 ELSE 1 END;", ct, ps);
+
+        var notices = await QueryRows(c, null,
+            "SELECT n.RideNoticeId AS id, n.TransportEnrollmentId AS transportEnrollmentId, n.NoticeDate AS noticeDate, " +
+            "n.Direction AS direction, n.Reason AS reason, n.CreatedAtUtc AS createdAt " +
+            "FROM transport.RideNotice n " +
+            "JOIN transport.TransportEnrollment te ON te.SchoolId = n.SchoolId AND te.TransportEnrollmentId = n.TransportEnrollmentId " +
+            "JOIN people.StudentEnrollment se ON se.SchoolId = te.SchoolId AND se.EnrollmentId = te.StudentEnrollmentId " +
+            "WHERE n.SchoolId = @s AND n.Status = 'active' AND n.NoticeDate BETWEEN @today AND @until AND " + GuardianOfEnrollmentSql + " " +
+            "ORDER BY n.NoticeDate;", ct, ps);
+
+        return new { today = scope.Today, daysAhead = RideNoticeDaysAhead, subscriptions, trips, notices };
+    }
+
+    public async Task<object> SaveRideNotice(AccountSession a, Guid school, RideNoticeInput x, CancellationToken ct)
+    {
+        if (a.Role != "parent")
+            throw new OperationProblem(403, "يرسل ولي الأمر إشعار عدم الركوب عن أبنائه فقط.");
+        if (!NoticeDirections.ContainsKey(x.Direction))
+            throw new OperationProblem(400, "اختر رحلة الذهاب أو العودة أو كليهما.");
+        var reason = string.IsNullOrWhiteSpace(x.Reason) ? null : x.Reason.Trim();
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "transport.ride_notice", ct);
+        if (x.NoticeDate < scope.Today || x.NoticeDate > scope.Today.AddDays(RideNoticeDaysAhead))
+            throw new OperationProblem(400, $"اختر اليوم أو يوماً خلال {RideNoticeDaysAhead} يوماً قادمة.");
+        var day = x.NoticeDate.ToDateTime(TimeOnly.MinValue);
+        var today = scope.Today.ToDateTime(TimeOnly.MinValue);
+
+        var enrollment = await QueryRows(c, t,
+            "SELECT te.RouteId AS routeId FROM transport.TransportEnrollment te WITH (UPDLOCK, HOLDLOCK) " +
+            "JOIN people.StudentEnrollment se ON se.SchoolId = te.SchoolId AND se.EnrollmentId = te.StudentEnrollmentId " +
+            "WHERE te.SchoolId = @s AND te.TransportEnrollmentId = @en AND te.Status = 'active' " +
+            "AND te.ValidFrom <= @day AND (te.ValidTo IS NULL OR te.ValidTo >= @day) AND " + GuardianOfEnrollmentSql + ";",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@en", SqlDbType.UniqueIdentifier, x.TransportEnrollmentId),
+            ("@day", SqlDbType.Date, day),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id),
+            ("@today", SqlDbType.Date, today));
+        if (enrollment.Count == 0)
+            throw new OperationProblem(404, "لا يوجد اشتراك نقل فعال لهذا الابن في اليوم المختار.");
+
+        // A trip that has already left cannot be told about it any more.
+        if (x.NoticeDate == scope.Today)
+        {
+            var left = await QueryRows(c, t,
+                "SELECT TOP(1) Direction AS direction FROM transport.RouteRun " +
+                "WHERE SchoolId = @s AND RouteId = @r AND RunDate = @day AND Status IN ('in_progress', 'completed') " +
+                "AND (@dir = 'both' OR Direction = @dir) ORDER BY CASE Direction WHEN 'morning' THEN 0 ELSE 1 END;",
+                ct,
+                ("@s", SqlDbType.UniqueIdentifier, schoolId),
+                ("@r", SqlDbType.UniqueIdentifier, enrollment[0]["routeId"]),
+                ("@day", SqlDbType.Date, day),
+                ("@dir", SqlDbType.VarChar, x.Direction));
+            if (left.Count > 0)
+                throw new OperationProblem(409, Convert.ToString(left[0]["direction"]) == "morning"
+                    ? "انطلقت رحلة الذهاب اليوم. يمكنك إرسال إشعار لرحلة العودة فقط."
+                    : "انطلقت رحلة العودة اليوم، فلا يمكن إرسال إشعار عنها.");
+        }
+
+        var existing = await QueryRows(c, t,
+            "SELECT TOP(1) RideNoticeId FROM transport.RideNotice WITH (UPDLOCK, HOLDLOCK) " +
+            "WHERE SchoolId = @s AND TransportEnrollmentId = @en AND NoticeDate = @day AND Status = 'active';",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@en", SqlDbType.UniqueIdentifier, x.TransportEnrollmentId),
+            ("@day", SqlDbType.Date, day));
+        if (existing.Count > 0)
+            throw new OperationProblem(409, "يوجد إشعار لهذا اليوم. ألغِه أولاً إن أردت تغييره.");
+
+        var id = Guid.NewGuid();
+        await ExecCommand(c, t,
+            "INSERT transport.RideNotice (RideNoticeId, SchoolId, TransportEnrollmentId, NoticeDate, Direction, Reason, Status, CreatedByUserId) " +
+            "VALUES (@id, @s, @en, @day, @dir, @reason, 'active', @u);",
+            ct,
+            ("@id", SqlDbType.UniqueIdentifier, id),
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@en", SqlDbType.UniqueIdentifier, x.TransportEnrollmentId),
+            ("@day", SqlDbType.Date, day),
+            ("@dir", SqlDbType.VarChar, x.Direction),
+            ("@reason", SqlDbType.NVarChar, (object?)reason ?? DBNull.Value),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id));
+        await Audit(c, t, a, schoolId, scope.Org, "transport.ride_notice.created", "transport.RideNotice", id,
+            new { x.TransportEnrollmentId, noticeDate = x.NoticeDate, x.Direction }, ct);
+        await t.CommitAsync(ct);
+        return new { id, transportEnrollmentId = x.TransportEnrollmentId, noticeDate = x.NoticeDate, direction = x.Direction, reason };
+    }
+
+    public async Task<object> CancelRideNotice(AccountSession a, Guid school, Guid id, CancellationToken ct)
+    {
+        if (a.Role != "parent")
+            throw new OperationProblem(403, "يلغي ولي الأمر إشعاراته عن أبنائه فقط.");
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var scope = await Scope(c, t, a, schoolId, "transport.ride_notice", ct);
+        var rows = await ExecCommand(c, t,
+            "UPDATE n SET Status = 'cancelled', CancelledAtUtc = SYSUTCDATETIME() FROM transport.RideNotice n " +
+            "JOIN transport.TransportEnrollment te ON te.SchoolId = n.SchoolId AND te.TransportEnrollmentId = n.TransportEnrollmentId " +
+            "JOIN people.StudentEnrollment se ON se.SchoolId = te.SchoolId AND se.EnrollmentId = te.StudentEnrollmentId " +
+            "WHERE n.SchoolId = @s AND n.RideNoticeId = @id AND n.Status = 'active' AND n.NoticeDate >= @today AND " + GuardianOfEnrollmentSql + ";",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@id", SqlDbType.UniqueIdentifier, id),
+            ("@u", SqlDbType.UniqueIdentifier, a.Id),
+            ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)));
+        if (rows == 0)
+            throw new OperationProblem(404, "الإشعار غير موجود أو انتهى يومه.");
+        await Audit(c, t, a, schoolId, scope.Org, "transport.ride_notice.cancelled", "transport.RideNotice", id, new { }, ct);
+        await t.CommitAsync(ct);
+        return new { id, status = "cancelled" };
+    }
+
+    // The services department: who will not ride on a day, on every route.
+    public async Task<object> GetRideNotices(AccountSession a, Guid school, DateOnly? date, CancellationToken ct)
+    {
+        if (a.Role == "parent")
+            throw new OperationProblem(403, "يرى ولي الأمر إشعاراته من صفحة النقل الخاصة بأبنائه.");
+        var schoolId = School(a, school);
+        await using var c = accounts.Connect();
+        await c.OpenAsync(ct);
+        var scope = await ReadScope(c, a, schoolId, ct);
+        var day = date ?? scope.Today;
+        var records = await QueryRows(c, null,
+            "SELECT n.RideNoticeId AS id, n.NoticeDate AS noticeDate, n.Direction AS direction, n.Reason AS reason, n.CreatedAtUtc AS createdAt, " +
+            "te.TransportEnrollmentId AS transportEnrollmentId, sp.StudentNumber AS studentNumber, CONCAT(p.GivenName, N' ', p.FamilyName) AS studentName, " +
+            "r.RouteId AS routeId, r.Code AS routeCode, r.Name AS routeName, stopPick.Name AS pickupStop " +
+            "FROM transport.RideNotice n " +
+            "JOIN transport.TransportEnrollment te ON te.SchoolId = n.SchoolId AND te.TransportEnrollmentId = n.TransportEnrollmentId " +
+            "JOIN people.StudentEnrollment se ON se.SchoolId = te.SchoolId AND se.EnrollmentId = te.StudentEnrollmentId " +
+            "JOIN people.StudentProfile sp ON sp.SchoolId = se.SchoolId AND sp.StudentId = se.StudentId " +
+            "JOIN people.Person p ON p.PersonId = sp.PersonId " +
+            "JOIN transport.Route r ON r.SchoolId = te.SchoolId AND r.RouteId = te.RouteId " +
+            "LEFT JOIN transport.RouteStop stopPick ON stopPick.SchoolId = te.SchoolId AND stopPick.RouteStopId = te.PickupRouteStopId " +
+            "WHERE n.SchoolId = @s AND n.NoticeDate = @day AND n.Status = 'active' " +
+            "ORDER BY r.Code, p.FamilyName, p.GivenName;",
+            ct,
+            ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@day", SqlDbType.Date, day.ToDateTime(TimeOnly.MinValue)));
+        return new { date = day, records };
     }
 }

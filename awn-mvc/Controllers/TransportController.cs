@@ -142,4 +142,20 @@ public sealed class TransportController(TransportService service, ILogger<Transp
     [HttpPost("enrollments")]
     public Task<IActionResult> SaveEnrollment(Guid school, TransportEnrollmentInput input, CancellationToken cancellation) =>
         Execute(a => service.SaveEnrollment(a, school, input, cancellation));
+    // 6. Ride notices ("won't ride today")
+    [HttpGet("family")]
+    public Task<IActionResult> FamilyTransport(Guid school, CancellationToken cancellation) =>
+        Execute(a => service.GetFamilyTransport(a, school, cancellation));
+
+    [HttpPost("family/notices")]
+    public Task<IActionResult> SaveRideNotice(Guid school, RideNoticeInput input, CancellationToken cancellation) =>
+        Execute(a => service.SaveRideNotice(a, school, input, cancellation), 201);
+
+    [HttpPost("family/notices/{id:guid}/cancel")]
+    public Task<IActionResult> CancelRideNotice(Guid school, Guid id, CancellationToken cancellation) =>
+        Execute(a => service.CancelRideNotice(a, school, id, cancellation));
+
+    [HttpGet("notices")]
+    public Task<IActionResult> RideNotices(Guid school, [FromQuery] DateOnly? date, CancellationToken cancellation) =>
+        Execute(a => service.GetRideNotices(a, school, date, cancellation));
 }

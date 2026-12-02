@@ -1,0 +1,32 @@
+/* The guardian's transport page: the route card, today's two trips and the "won't ride" notices. */
+.ft-route__head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.ft-route__head h2 { margin:2px 0 0; font-size:1.25rem; }
+.ft-code { padding:3px 10px; border-radius:999px; color:var(--color-brand); background:var(--color-brand-subtle); font-size:.75rem; font-weight:600; }
+.ft-stops { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:16px 0 0; }
+.ft-stops div { padding:12px 14px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface-muted, #faf8f9); }
+.ft-stops dt { color:var(--color-text-muted); font-size:.75rem; }
+.ft-stops dd { margin:4px 0 0; font-weight:600; }
+.ft-stops bdi { margin-inline-start:6px; color:var(--color-brand); }
+.ft-trips, .ft-notices { display:grid; gap:10px; margin:12px 0 0; padding:0; list-style:none; }
+.ft-trip, .ft-notices li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid var(--color-border); border-radius:12px; }
+.ft-trip p, .ft-notices p { margin:4px 0 0; color:var(--color-text-muted); font-size:.8125rem; }
+.ft-trip .ft-skip { color:var(--color-brand); font-weight:600; }
+.ft-chip { flex:none; padding:4px 10px; border-radius:999px; color:var(--color-text-muted); background:var(--color-surface-muted, #f3f0f1); font-size:.75rem; font-weight:600; white-space:nowrap; }
+.ft-chip[data-state="in_progress"] { color:#8a5300; background:#fff4dc; }
+.ft-chip[data-state="completed"] { color:#2f7d55; background:#e9f4ee; }
+.ft-chip[data-state="cancelled"] { color:#9d344c; background:#fff1f3; }
+/* The dashboard's general form, fieldset and input rules lay controls in a row; this form reads top to bottom. */
+.sql-role-dashboard form.ft-form { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:stretch; margin:12px 0 0; max-width:34rem; }
+.sql-role-dashboard .ft-form > label { display:grid; gap:6px; font-weight:500; }
+.sql-role-dashboard .ft-form > label :is(select,input) { width:100%; }
+.sql-role-dashboard fieldset.ft-directions { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; border:0; border-radius:0; }
+.sql-role-dashboard .ft-directions legend { margin-bottom:6px; padding:0; font-weight:500; }
+.sql-role-dashboard .ft-directions label { flex:0 1 auto; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--color-border); border-radius:10px; font-weight:400; cursor:pointer; }
+.sql-role-dashboard .ft-directions input[type="radio"] { width:18px; height:18px; min-height:0; margin:0; padding:0; border:0; accent-color:var(--color-brand); appearance:auto; }
+.sql-role-dashboard .ft-directions label:has(input:checked) { border-color:var(--color-brand); color:var(--color-brand); background:var(--color-brand-subtle); }
+.sql-role-dashboard .ft-form .sql-actions { margin:0; }
+.ft-message:empty { display:none; }
+.ft-message { margin:10px 0 0; padding:10px 12px; border-radius:10px; color:#2f7d55; background:#e9f4ee; font-size:.875rem; }
+.ft-message[data-error="true"] { color:#8a1f3d; background:#fff1f3; }
+.ft-subhead { margin:20px 0 0; font-size:.9375rem; }
+@media (max-width:560px) { .ft-trip, .ft-notices li { flex-direction:column; align-items:stretch; } .ft-chip { align-self:flex-start; } }
