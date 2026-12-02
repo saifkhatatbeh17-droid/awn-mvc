@@ -1,6 +1,6 @@
-# قاموس البيانات الفعلي — إصدار 059
+# قاموس البيانات الفعلي — إصدار 073
 
-136 جدولًا، 1129 عمودًا، 312 علاقة FK. مستخرج من localhost/Awn بعد التحقق من النسخة المستعادة. SQL والترحيلات مرجع القيود والإجراءات؛ الأعداد لا تعني اكتمال ربط جميع الوحدات.
+145 جدولًا، 1194 عمودًا، 333 علاقة FK. مستخرج من localhost/Awn بعد التحقق من النسخة المستعادة. SQL والترحيلات مرجع القيود والإجراءات؛ الأعداد لا تعني اكتمال ربط جميع الوحدات.
 
 ## academic.Building
 
@@ -105,6 +105,45 @@
 - FK_ProgramGrade_Grade → `academic.GradeLevel`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"GradeLevelId","parentColumn":"GradeLevelId","nullable":false}]
 - FK_ProgramGrade_Program → `academic.CurriculumProgram`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"CurriculumProgramId","parentColumn":"CurriculumProgramId","nullable":false}]
 - FK_ProgramGrade_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+
+## academic.PromotionExcludedSubject
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `SubjectId` | `uniqueidentifier` | لا | نعم |
+
+- FK_PromotionExcluded_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+- FK_PromotionExcluded_Subject → `academic.Subject`: [{"childColumn":"SubjectId","parentColumn":"SubjectId","nullable":false}]
+
+## academic.PromotionGradeRule
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `GradeLevelId` | `uniqueidentifier` | لا | نعم |
+| `AutoPromote` | `bit` | لا | — |
+| `IsFinal` | `bit` | لا | — |
+| `NextGradeLevelId` | `uniqueidentifier` | نعم | — |
+
+- FK_PromotionGradeRule_Grade → `academic.GradeLevel`: [{"childColumn":"GradeLevelId","parentColumn":"GradeLevelId","nullable":false}]
+- FK_PromotionGradeRule_Next → `academic.GradeLevel`: [{"childColumn":"NextGradeLevelId","parentColumn":"GradeLevelId","nullable":true}]
+- FK_PromotionGradeRule_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+
+## academic.PromotionPolicy
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `SchoolId` | `uniqueidentifier` | لا | نعم |
+| `PassPercent` | `decimal(5,2)` | لا | — |
+| `MakeupMaxSubjects` | `tinyint` | لا | — |
+| `AbsenceLimitPercent` | `decimal(5,2)` | لا | — |
+| `FailCapPercent` | `decimal(5,2)` | لا | — |
+| `UpdatedByUserId` | `uniqueidentifier` | نعم | — |
+| `UpdatedAtUtc` | `datetime2(7)` | لا | — |
+| `RowVersion` | `timestamp` | لا | — |
+
+- FK_PromotionPolicy_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 
 ## academic.Room
 
@@ -246,6 +285,58 @@
 - FK_TimetableLesson_Period → `academic.PeriodDefinition`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"PeriodId","parentColumn":"PeriodId","nullable":false}]
 - FK_TimetableLesson_Room → `academic.Room`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"RoomId","parentColumn":"RoomId","nullable":true}]
 
+## academic.YearEndDecision
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `YearEndRunId` | `uniqueidentifier` | لا | نعم |
+| `StudentId` | `uniqueidentifier` | لا | نعم |
+| `SchoolId` | `uniqueidentifier` | لا | — |
+| `EnrollmentId` | `uniqueidentifier` | لا | — |
+| `FromClassSectionId` | `uniqueidentifier` | لا | — |
+| `FromGradeLevelId` | `uniqueidentifier` | لا | — |
+| `Suggestion` | `varchar(20)` | لا | — |
+| `Decision` | `varchar(20)` | نعم | — |
+| `TargetClassSectionId` | `uniqueidentifier` | نعم | — |
+| `Reason` | `nvarchar(500)` | نعم | — |
+| `AveragePercent` | `decimal(5,2)` | نعم | — |
+| `FailedSubjects` | `int` | نعم | — |
+| `AbsencePercent` | `decimal(5,2)` | نعم | — |
+| `DetailsJson` | `nvarchar(max)` | لا | — |
+| `MakeupJson` | `nvarchar(max)` | نعم | — |
+| `UpdatedByUserId` | `uniqueidentifier` | نعم | — |
+| `UpdatedAtUtc` | `datetime2(7)` | نعم | — |
+
+- FK_YearEndDecision_Enrollment → `people.StudentEnrollment`: [{"childColumn":"EnrollmentId","parentColumn":"EnrollmentId","nullable":false}]
+- FK_YearEndDecision_Run → `academic.YearEndRun`: [{"childColumn":"YearEndRunId","parentColumn":"YearEndRunId","nullable":false}]
+- FK_YearEndDecision_Student → `people.StudentProfile`: [{"childColumn":"StudentId","parentColumn":"StudentId","nullable":false}]
+- FK_YearEndDecision_Target → `academic.ClassSection`: [{"childColumn":"TargetClassSectionId","parentColumn":"ClassSectionId","nullable":true}]
+
+## academic.YearEndRun
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `YearEndRunId` | `uniqueidentifier` | لا | نعم |
+| `SchoolId` | `uniqueidentifier` | لا | — |
+| `FromSchoolYearId` | `uniqueidentifier` | لا | — |
+| `ToSchoolYearId` | `uniqueidentifier` | لا | — |
+| `Status` | `varchar(20)` | لا | — |
+| `PolicyJson` | `nvarchar(max)` | لا | — |
+| `PreparedByUserId` | `uniqueidentifier` | لا | — |
+| `PreparedAtUtc` | `datetime2(7)` | لا | — |
+| `SubmittedByUserId` | `uniqueidentifier` | نعم | — |
+| `SubmittedAtUtc` | `datetime2(7)` | نعم | — |
+| `DecidedByUserId` | `uniqueidentifier` | نعم | — |
+| `DecidedAtUtc` | `datetime2(7)` | نعم | — |
+| `DecisionNote` | `nvarchar(1000)` | نعم | — |
+| `ExecutedByUserId` | `uniqueidentifier` | نعم | — |
+| `ExecutedAtUtc` | `datetime2(7)` | نعم | — |
+| `RowVersion` | `timestamp` | لا | — |
+
+- FK_YearEndRun_From → `core.SchoolYear`: [{"childColumn":"FromSchoolYearId","parentColumn":"SchoolYearId","nullable":false}]
+- FK_YearEndRun_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
+- FK_YearEndRun_To → `core.SchoolYear`: [{"childColumn":"ToSchoolYearId","parentColumn":"SchoolYearId","nullable":false}]
+
 ## admissions.Application
 
 | العمود | النوع | NULL | PK |
@@ -259,8 +350,11 @@
 | `Status` | `varchar(25)` | لا | — |
 | `SubmittedAtUtc` | `datetime2(3)` | لا | — |
 | `RowVersion` | `timestamp` | لا | — |
+| `GuardianPersonId` | `uniqueidentifier` | نعم | — |
+| `GuardianRelationship` | `varchar(20)` | نعم | — |
 
 - FK_Application_Grade → `academic.GradeLevel`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"DesiredGradeLevelId","parentColumn":"GradeLevelId","nullable":false}]
+- FK_Application_GuardianPerson → `people.Person`: [{"childColumn":"GuardianPersonId","parentColumn":"PersonId","nullable":true}]
 - FK_Application_Person → `people.Person`: [{"childColumn":"ApplicantPersonId","parentColumn":"PersonId","nullable":false}]
 - FK_Application_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 - FK_Application_Year → `core.SchoolYear`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false},{"childColumn":"SchoolYearId","parentColumn":"SchoolYearId","nullable":false}]
@@ -2000,6 +2094,39 @@
 - FK_Student_Person → `people.Person`: [{"childColumn":"PersonId","parentColumn":"PersonId","nullable":false}]
 - FK_Student_School → `core.School`: [{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":false}]
 
+## security.Department
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `Code` | `varchar(30)` | لا | نعم |
+| `Name` | `nvarchar(120)` | لا | — |
+| `SortOrder` | `tinyint` | لا | — |
+
+
+## security.DepartmentPermission
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `DepartmentCode` | `varchar(30)` | لا | نعم |
+| `PermissionId` | `int` | لا | نعم |
+
+- FK_DepartmentPermission_Department → `security.Department`: [{"childColumn":"DepartmentCode","parentColumn":"Code","nullable":false}]
+- FK_DepartmentPermission_Permission → `security.Permission`: [{"childColumn":"PermissionId","parentColumn":"PermissionId","nullable":false}]
+
+## security.PasswordHelpRequest
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `PasswordHelpRequestId` | `uniqueidentifier` | لا | نعم |
+| `UserId` | `uniqueidentifier` | لا | — |
+| `RequestedAtUtc` | `datetime2(3)` | لا | — |
+| `Status` | `varchar(12)` | لا | — |
+| `ClosedByUserId` | `uniqueidentifier` | نعم | — |
+| `ClosedAtUtc` | `datetime2(3)` | نعم | — |
+
+- FK_PasswordHelpRequest_ClosedBy → `security.UserAccount`: [{"childColumn":"ClosedByUserId","parentColumn":"UserId","nullable":true}]
+- FK_PasswordHelpRequest_User → `security.UserAccount`: [{"childColumn":"UserId","parentColumn":"UserId","nullable":false}]
+
 ## security.Permission
 
 | العمود | النوع | NULL | PK |
@@ -2102,6 +2229,19 @@
 - FK_UserRole_Role → `security.Role`: [{"childColumn":"RoleId","parentColumn":"RoleId","nullable":false}]
 - FK_UserRole_School → `core.School`: [{"childColumn":"OrganizationId","parentColumn":"OrganizationId","nullable":true},{"childColumn":"SchoolId","parentColumn":"SchoolId","nullable":true}]
 - FK_UserRole_User → `security.UserAccount`: [{"childColumn":"UserId","parentColumn":"UserId","nullable":false}]
+
+## security.UserRoleDepartment
+
+| العمود | النوع | NULL | PK |
+|---|---|---|---|
+| `UserRoleId` | `uniqueidentifier` | لا | نعم |
+| `DepartmentCode` | `varchar(30)` | لا | نعم |
+| `GrantedByUserId` | `uniqueidentifier` | نعم | — |
+| `GrantedAtUtc` | `datetime2(3)` | لا | — |
+
+- FK_UserRoleDepartment_Department → `security.Department`: [{"childColumn":"DepartmentCode","parentColumn":"Code","nullable":false}]
+- FK_UserRoleDepartment_Grantor → `security.UserAccount`: [{"childColumn":"GrantedByUserId","parentColumn":"UserId","nullable":true}]
+- FK_UserRoleDepartment_UserRole → `security.UserRole`: [{"childColumn":"UserRoleId","parentColumn":"UserRoleId","nullable":false}]
 
 ## transport.RideNotice
 

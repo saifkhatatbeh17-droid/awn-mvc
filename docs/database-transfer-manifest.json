@@ -22,7 +22,7 @@
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
-      "sha256": "cb8950d706c68d1a6c74f57e1661c3053c98b9daa535dd5c2820080ee911a3ed"
+      "sha256": "4f385f3d0b4af09970d1a36cbe5f041664a43db61899ecb41132d5ec4d9024f5"
     },
     {
       "path": "database/docs/DATABASE-DDL-IMPLEMENTATION-INVENTORY-AR.md",
@@ -310,7 +310,7 @@
     },
     {
       "path": "database/catalog/schema-baseline.json",
-      "sha256": "c5cd95ff8592ff1c00a84051e0112ed94a38d477cac409132ab790a1f436bed0"
+      "sha256": "c4cee9862cdd3402533798ea4074504c33b2091298842a5a964ef147f7f4daca"
     },
     {
       "path": "database/migrations/028_grading_workflows.sql",
