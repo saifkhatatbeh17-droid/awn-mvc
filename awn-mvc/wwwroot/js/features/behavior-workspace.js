@@ -20,7 +20,7 @@
 
   const confidentialityLabels = {
     school: "مستوى المدرسة",
-    restricted: "سري ومقيد",
+    restricted: "سري ومقيد (الإدارة ومن أبلغ)",
     highly_restricted: "سري للغاية (الإدارة فقط)"
   };
 

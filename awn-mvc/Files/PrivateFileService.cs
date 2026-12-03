@@ -91,9 +91,17 @@ public sealed class PrivateFileService(SqlAccountStore accounts, IConfiguration 
         if (bytes.Length == 0)
             throw new OperationProblem(400, "الملف فارغ.");
         var mime = Content(bytes, name);
-        await using (var quota = Command(c, t, "SELECT COALESCE(SUM(SizeBytes),0) FROM core.FileObject WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s;", ("@s", SqlDbType.UniqueIdentifier, school)))
-        if (Convert.ToInt64(await quota.ExecuteScalarAsync(cancellation)) + bytes.Length > configuration.GetValue<long?>("Storage:SchoolQuotaBytes").GetValueOrDefault(1024L * 1024 * 1024))
-            throw new OperationProblem(409, "وصلت المدرسة إلى مساحة المرفقات المسموحة.");
+        // Only active files count, so a deletion frees its space. A student or parent also has a personal share,
+        // so one such account cannot fill the whole school's storage.
+        await using (var quota = Command(c, t, "SELECT COALESCE(SUM(SizeBytes),0),COALESCE(SUM(CASE WHEN UploadedByUserId=@u THEN SizeBytes END),0) FROM core.FileObject WITH(UPDLOCK,HOLDLOCK) WHERE SchoolId=@s AND Status='active';", ("@s", SqlDbType.UniqueIdentifier, school), ("@u", SqlDbType.UniqueIdentifier, actor.Id)))
+        await using (var used = await quota.ExecuteReaderAsync(cancellation))
+        {
+            await used.ReadAsync(cancellation);
+            if (used.GetInt64(0) + bytes.Length > configuration.GetValue<long?>("Storage:SchoolQuotaBytes").GetValueOrDefault(1024L * 1024 * 1024))
+                throw new OperationProblem(409, "وصلت المدرسة إلى مساحة المرفقات المسموحة.");
+            if (actor.Role is "student" or "parent" && used.GetInt64(1) + bytes.Length > configuration.GetValue<long?>("Storage:LearnerQuotaBytes").GetValueOrDefault(100L * 1024 * 1024))
+                throw new OperationProblem(409, "وصلت إلى المساحة المسموحة لمرفقاتك؛ احذف ملفات لم تعد تحتاجها.");
+        }
         var id = Guid.NewGuid();
         var key = school.ToString("N") + "/" + id.ToString("N");
         var target = Physical(c, key);

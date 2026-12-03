@@ -51,7 +51,7 @@ const password = () => "Madrasa" + crypto.randomBytes(8).toString("hex") + "7k";
       ["parent", "parent", "guardians"], ["parent2", "parent", "guardians"], ["foreign", "teacher", "employees"],
     ]) {
       const target = key === "foreign" ? otherSchool : school, username = "qa." + key;
-      const account = (await must(admin, "account " + key, "/api/admin/users", "POST", { name: "فحص " + key, username, role, scope: role === "admin" ? "global" : "school:" + target })).data;
+      const account = (await must(admin, "account " + key, "/api/admin/users", "POST", { name: "فحص " + key, username, role, scope: role === "admin" ? "global" : "school:" + target, ...(role === "admin" ? { departments: ["all"] } : {}) })).data;
       const person = { user: account.user.id, client: app.client(key) };
       if ((await person.client.login(username, account.temporaryPassword)).status !== 200) throw new Error("login " + key);
       await must(person.client, "password " + key, "/api/auth/password", "POST", { currentPassword: account.temporaryPassword, newPassword: password() });

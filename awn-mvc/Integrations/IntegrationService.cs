@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -203,6 +204,10 @@ public sealed class IntegrationService(SqlAccountStore accounts, PrivateFileServ
             DateTime dt => dt.ToString("yyyy-MM-ddTHH:mm:ssZ"),
             _ => value.ToString() ?? ""
         };
+        // Text that starts like a formula would run when the file is opened in Excel; a leading apostrophe keeps it
+        // text. Numbers (a negative amount) are left as they are.
+        if (s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && value is string && !decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+            s = "'" + s;
         if (s.Contains('"') || s.Contains(',') || s.Contains('\n') || s.Contains('\r'))
             return "\"" + s.Replace("\"", "\"\"") + "\"";
         return s;

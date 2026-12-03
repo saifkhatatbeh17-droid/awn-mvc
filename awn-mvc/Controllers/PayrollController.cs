@@ -66,7 +66,9 @@ public sealed class PayrollController(PayrollService service, ILogger<PayrollCon
         }
         catch (SqlException e) when (e.Number is >= 53100 and <= 53199)
         {
-            return Conflict(new { success = false, message = e.Message });
+            // The database's own text is English and internal; the person gets a plain refusal.
+            logger.LogWarning(e, "Payroll rule refused");
+            return Conflict(new { success = false, message = "رُفضت العملية لأنها تخالف قواعد مسير الرواتب في حالته الحالية. حدّث البيانات وأعد المحاولة." });
         }
         catch (SqlException e) when (e.Number is 1205 or 2601 or 2627 or 547 || e.Number is >= 51000 and <= 52999)
         {

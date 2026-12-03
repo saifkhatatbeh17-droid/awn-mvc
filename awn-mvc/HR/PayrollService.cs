@@ -441,6 +441,13 @@ public sealed class PayrollService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         await using var t = (SqlTransaction)await c.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var scope = await Scope(c, t, a, schoolId, "contracts.manage", ct);
+        // Nobody sets their own pay (a second account of the same person included); otherwise a payroll approver
+        // who also manages contracts could raise their own salary and then approve the run that pays it.
+        var own = await QueryRows(c, t,
+            "SELECT 1 AS own FROM people.EmployeeProfile e JOIN security.UserAccount u ON u.PersonId=e.PersonId WHERE e.SchoolId=@s AND e.EmployeeId=@emp AND u.UserId=@u;",
+            ct, ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@emp", SqlDbType.UniqueIdentifier, x.EmployeeId), ("@u", SqlDbType.UniqueIdentifier, a.Id));
+        if (own.Count > 0)
+            throw new OperationProblem(403, "لا يجوز لك تعديل بنود راتبك؛ يعدّلها مسؤول آخر.");
 
         // Calculation refuses two values of one component in a period, so the overlap is refused here, when it
         // is entered, instead of at the month's end.
@@ -466,10 +473,11 @@ public sealed class PayrollService(SqlAccountStore accounts)
                 c, t,
                 "UPDATE hr.EmployeeSalaryComponent SET " +
                 "SalaryComponentId = @comp, EffectiveFrom = @from, EffectiveTo = @to, Amount = @amt, CurrencyCode = @curr " +
-                "WHERE SchoolId = @s AND EmployeeSalaryComponentId = @id;",
+                "WHERE SchoolId = @s AND EmployeeSalaryComponentId = @id AND EmployeeId = @emp;",
                 ct,
                 ("@s", SqlDbType.UniqueIdentifier, schoolId),
                 ("@id", SqlDbType.UniqueIdentifier, escId),
+                ("@emp", SqlDbType.UniqueIdentifier, x.EmployeeId),
                 ("@comp", SqlDbType.UniqueIdentifier, x.SalaryComponentId),
                 ("@from", SqlDbType.Date, x.EffectiveFrom.ToDateTime(TimeOnly.MinValue)),
                 ("@to", SqlDbType.Date, x.EffectiveTo.HasValue ? x.EffectiveTo.Value.ToDateTime(TimeOnly.MinValue) : DBNull.Value),

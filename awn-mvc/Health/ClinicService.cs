@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json.Serialization;
+using awn_mvc.AccountManagement;
 using awn_mvc.Authentication;
 using awn_mvc.SchoolOperations;
 using Microsoft.Data.SqlClient;
@@ -309,15 +310,21 @@ public sealed class ClinicService(SqlAccountStore accounts)
             ps.Add(("@dt", SqlDbType.Date, date.Value.ToDateTime(TimeOnly.MinValue)));
         }
 
-        // Medical Confidentiality Filter: Restricted medical encounter details require the configured clinical permission
-        var isClinician = a.Role is "principal" or "admin";
+        // A restricted visit shows its symptoms, assessment and action only to the clinician who recorded it, the
+        // principal and the full admin. Everyone else with clinic.read (the services department, for buses and
+        // emergencies) sees that a restricted visit happened, not what it was.
+        var seesRestricted = a.Role is "principal"
+            || (a.Role is "admin" && (await SqlPermissionGate.DepartmentsAsync(c, null, a, ct)).Contains("all"));
+        ps.Add(("@seeAll", SqlDbType.Bit, seesRestricted));
+        ps.Add(("@me", SqlDbType.UniqueIdentifier, a.Id));
+        const string hidden = "CASE WHEN ce.RestrictedFlag = 1 AND @seeAll = 0 AND ce.ClinicianUserId <> @me THEN N'[سجل طبي محمي بالسرية]' ELSE ";
 
         var sql =
             "SELECT ce.ClinicEncounterId AS id, ce.StudentId AS studentId, " +
             "sp.StudentNumber AS studentNumber, CONCAT(p.GivenName, N' ', p.FamilyName) AS studentName, " +
             "ce.OccurredAtUtc AS occurredAt, " +
-            (isClinician ? "ce.Symptoms AS symptoms, ce.Assessment AS assessment, " : "CASE WHEN ce.RestrictedFlag = 1 THEN N'[سجل طبي محمي بالسرية]' ELSE ce.Symptoms END AS symptoms, CASE WHEN ce.RestrictedFlag = 1 THEN N'[سجل طبي محمي بالسرية]' ELSE ce.Assessment END AS assessment, ") +
-            "ce.ActionTaken AS actionTaken, ce.RestrictedFlag AS restrictedFlag, " +
+            hidden + "ce.Symptoms END AS symptoms, " + hidden + "ce.Assessment END AS assessment, " +
+            hidden + "ce.ActionTaken END AS actionTaken, ce.RestrictedFlag AS restrictedFlag, " +
             "COALESCE(NULLIF(LTRIM(RTRIM(CONCAT(cp.GivenName, N' ', cp.FamilyName))), N''), u.Username) AS clinicianName" + page.Select + " " +
             "FROM health.ClinicEncounter ce " +
             "JOIN people.StudentProfile sp ON sp.SchoolId = ce.SchoolId AND sp.StudentId = ce.StudentId " +

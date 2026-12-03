@@ -312,8 +312,11 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         decimal? netPoints = null;
         if (studentId.HasValue)
         {
-            var sumSql = "SELECT COALESCE(SUM(Points), 0) AS net FROM operations.BehaviorEntry WHERE SchoolId = @s AND StudentId = @stId;";
-            var sumRes = await QueryRows(c, null, sumSql, ct, ("@s", SqlDbType.UniqueIdentifier, schoolId), ("@stId", SqlDbType.UniqueIdentifier, studentId.Value));
+            // The same role filter as the list: a parent or student never learns another child's score this way.
+            if (!ps.Any(p => p.Item1 == "@stId"))
+                ps.Add(("@stId", SqlDbType.UniqueIdentifier, studentId.Value));
+            var sumSql = "SELECT COALESCE(SUM(e.Points), 0) AS net FROM operations.BehaviorEntry e JOIN people.StudentProfile s ON s.StudentId = e.StudentId WHERE e.SchoolId = @s AND e.StudentId = @stId " + roleFilter + ";";
+            var sumRes = await QueryRows(c, null, sumSql, ct, ps.ToArray());
             if (sumRes.Count > 0)
             {
                 netPoints = Convert.ToDecimal(sumRes[0]["net"]);
@@ -494,15 +497,17 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         await c.OpenAsync(ct);
         await Scope(c, null, a, schoolId, "incidents.read", ct);
 
-        // Security role filters: only admin and principal can view highly_restricted
+        // Confidentiality: 'school' is open to incidents.read, 'restricted' to the management and the person who
+        // reported it, 'highly_restricted' to the management only.
         string confidentialityFilter = a.Role is "admin" or "principal"
             ? ""
-            : " AND i.Confidentiality <> 'highly_restricted' ";
+            : " AND (i.Confidentiality = 'school' OR (i.Confidentiality = 'restricted' AND i.ReportedByUserId = @me)) ";
 
         var filter = "WHERE i.SchoolId = @s " + confidentialityFilter;
         var ps = new List<(string, SqlDbType, object?)>
         {
             ("@s", SqlDbType.UniqueIdentifier, schoolId),
+            ("@me", SqlDbType.UniqueIdentifier, a.Id),
             ("@off", SqlDbType.Int, offset),
             ("@lim", SqlDbType.Int, page.Fetch)
         };
@@ -555,7 +560,7 @@ public sealed class BehaviorService(SqlAccountStore accounts)
             c, null,
             "SELECT i.IncidentId AS id, i.OccurredAtUtc AS occurredAt, i.CategoryCode AS categoryCode, " +
             "i.Severity AS severity, i.Summary AS summary, i.FollowUp AS followUp, i.Confidentiality AS confidentiality, " +
-            "i.Status AS status, i.CreatedAtUtc AS createdAt, i.RowVersion AS revision, u.Username AS reportedBy " +
+            "i.Status AS status, i.CreatedAtUtc AS createdAt, i.RowVersion AS revision, u.Username AS reportedBy, i.ReportedByUserId AS reporterId " +
             "FROM operations.Incident i " +
             "LEFT JOIN security.UserAccount u ON u.UserId = i.ReportedByUserId " +
             "WHERE i.SchoolId = @s AND i.IncidentId = @id;",
@@ -569,9 +574,14 @@ public sealed class BehaviorService(SqlAccountStore accounts)
         }
 
         var item = incList[0];
-        if ((string)item["confidentiality"]! == "highly_restricted" && a.Role is not ("admin" or "principal"))
+        var level = (string)item["confidentiality"]!;
+        var reporter = item["reporterId"] as Guid?;
+        item.Remove("reporterId");
+        if (a.Role is not ("admin" or "principal") && (level == "highly_restricted" || (level == "restricted" && reporter != a.Id)))
         {
-            throw new OperationProblem(403, "هذا السجل ذو سرية فائقة ومقيد لمدير المدرسة.");
+            throw new OperationProblem(403, level == "restricted"
+                ? "هذا السجل سري ومقيد؛ يراه مدير المدرسة ومن أبلغ عنه فقط."
+                : "هذا السجل ذو سرية فائقة ومقيد لمدير المدرسة.");
         }
 
         var parties = await QueryRows(
