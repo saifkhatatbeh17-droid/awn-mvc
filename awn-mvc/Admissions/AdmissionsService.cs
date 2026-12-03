@@ -342,14 +342,17 @@ public sealed class AdmissionsService(SqlAccountStore accounts, awn_mvc.AccountM
         if (x.ExistingPersonId.HasValue)
         {
             personId = x.ExistingPersonId.Value;
+            // People are shared across tenants, so an existing applicant must already belong to this school
+            // (a student profile here or an earlier application here); otherwise another school's child could be read or enrolled.
             var pExists = await QueryRows(
                 c, t,
-                "SELECT 1 FROM people.Person WHERE PersonId = @p;",
+                "SELECT 1 WHERE EXISTS (SELECT 1 FROM people.StudentProfile sp WHERE sp.SchoolId = @s AND sp.PersonId = @p) " +
+                "OR EXISTS (SELECT 1 FROM admissions.Application app WHERE app.SchoolId = @s AND app.ApplicantPersonId = @p);",
                 ct,
-                ("@p", SqlDbType.UniqueIdentifier, personId));
+                ("@p", SqlDbType.UniqueIdentifier, personId), ("@s", SqlDbType.UniqueIdentifier, schoolId));
 
             if (pExists.Count == 0)
-                throw new OperationProblem(404, "ملف الشخص المحدد غير موجود.");
+                throw new OperationProblem(404, "ملف الشخص المحدد غير معروف في هذه المدرسة.");
         }
         else if (x.NewApplicant != null)
         {

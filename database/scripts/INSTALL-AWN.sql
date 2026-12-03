@@ -6158,6 +6158,15 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = ''IX_RideNotice_Day'' AND 
     CREATE INDEX IX_RideNotice_Day ON transport.RideNotice(SchoolId, NoticeDate) INCLUDE(TransportEnrollmentId, Direction) WHERE Status = ''active'';
 ';
  EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(74,N''074_transport_ride_notice.sql'',0x531ade4d64eb86014171a50e212b0d5a598b35448844be9b99852949b017193e,''executed'');';
+ -- BEGIN 075_password_help_backend_grant.sql
+ EXEC sys.sp_executesql N'SET XACT_ABORT ON;
+SET NOCOUNT ON;
+-- Migration 073 added security.PasswordHelpRequest without granting it to the least-privilege backend role, so on an
+-- install that connects as awn_backend both asking for password help and an IT password reset (which closes the
+-- open request) failed with a database error. Found by the security audit of 2026-12-03.
+GRANT INSERT,SELECT,UPDATE ON security.PasswordHelpRequest TO awn_backend;
+';
+ EXEC sys.sp_executesql N'INSERT core.SchemaMigration(Version,FileName,FileHash,ApplicationMode) VALUES(75,N''075_password_help_backend_grant.sql'',0x4a76e105139cf38b9b41d119d23d62b60d4a83297b7461a5e4498f4f1171c5d7,''executed'');';
  IF @@TRANCOUNT<>1 THROW 52570,'Unexpected installation transaction depth.',1;
  COMMIT;
 END TRY

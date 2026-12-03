@@ -1,12 +1,12 @@
 {
-  "verifiedAt": "2026-12-02T07:43:47.724Z",
-  "scope": "Re-baselined 2026-12-02 after migration 074 (transport ride notices: a guardian tells the school a child will not ride on a day; the services department sees it on the day list and in the trip).",
+  "verifiedAt": "2026-12-03T07:00:04.174Z",
+  "scope": "Re-baselined 2026-12-03 after migration 075 (grants the least-privilege backend role the password-help table from 073, so password help and IT password resets work on an awn_backend install; found by the security audit).",
   "database": "Awn",
   "counts": {
     "tables": 145,
     "columns": 1194,
     "foreignKeys": 333,
-    "migrations": 74
+    "migrations": 75
   },
   "checkDb": "PASS",
   "invalidForeignKeys": 0,
@@ -22,7 +22,7 @@
     },
     {
       "path": "database/docs/AS-BUILT-DICTIONARY-AR.md",
-      "sha256": "a210ae5c4da97cf3f8c4b59bf3938cae1b3811ce137890a309719dc1861dfd59"
+      "sha256": "ca1750eaf137743ffc9e1074cabbcddfa4ad411af3e02d05e3c4fe256a8e05cf"
     },
     {
       "path": "database/docs/DATABASE-DDL-IMPLEMENTATION-INVENTORY-AR.md",
@@ -150,7 +150,7 @@
     },
     {
       "path": "database/scripts/INSTALL-AWN.sql",
-      "sha256": "30869448c15d3aa72d3a41236588050356ca9f3d8897219d2fc76cd49a94429f"
+      "sha256": "44bbe5c89118e00f70733cb42b2fdbbb7ff5089bcce52eb709bde65f686591d2"
     },
     {
       "path": "database/scripts/validation/BACKUP-RESTORE-VALIDATION.sql",
@@ -310,7 +310,7 @@
     },
     {
       "path": "database/catalog/schema-baseline.json",
-      "sha256": "f4f55c1e3dc47f9175eb86837b239432dc4ea15cbc30caeb447777078ff86d83"
+      "sha256": "a1cd62d326ad0b2d14bc11ab9bf2d1db35e66dd2a2d50cae096c59b21351b223"
     },
     {
       "path": "database/migrations/028_grading_workflows.sql",
@@ -507,6 +507,10 @@
     {
       "path": "database/migrations/074_transport_ride_notice.sql",
       "sha256": "531ade4d64eb86014171a50e212b0d5a598b35448844be9b99852949b017193e"
+    },
+    {
+      "path": "database/migrations/075_password_help_backend_grant.sql",
+      "sha256": "4a76e105139cf38b9b41d119d23d62b60d4a83297b7461a5e4498f4f1171c5d7"
     }
   ],
   "evidence": "../تقارير عون/artifacts/live-workflows-release.json",

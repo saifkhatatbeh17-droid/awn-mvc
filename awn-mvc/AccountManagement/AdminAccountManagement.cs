@@ -36,19 +36,29 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
     private static readonly string[] SystemDepartments = AccountRules.SystemDepartments;
     public static bool CanManage(AccountSession actor) => actor.OrganizationId is null && actor.SchoolId is null && actor.SqlRole is "admin";
 
-    /// <summary>A full admin ('all') is managed only by a full admin. Without this, the IT department
-    /// (users.manage) could reset the full admin's password or rewrite its account and take it over.</summary>
+    /// <summary>The system departments ('all', 'it', 'platform') the actor does not hold itself. An admin may not grant
+    /// these nor manage an account that holds one; otherwise the IT department (users.manage) could create a platform
+    /// admin, or reset the full admin's password, and take over every tenant. A full admin ('all') holds them all.</summary>
+    public static async Task<string[]> ForbiddenSystemDepartmentsAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, CancellationToken cancellation)
+    {
+        var own = await SqlPermissionGate.DepartmentsAsync(connection, transaction, actor, cancellation);
+        return own.Contains("all") ? [] : SystemDepartments.Where(d => !own.Contains(d)).ToArray();
+    }
+
     public static async Task<bool> MayManageAsync(SqlConnection connection, SqlTransaction? transaction, AccountSession actor, Guid target, CancellationToken cancellation)
     {
-        await using var command = new SqlCommand("SELECT COUNT(*) FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId AND r.Code='admin' JOIN security.UserRoleDepartment d ON d.UserRoleId=ur.UserRoleId AND d.DepartmentCode='all' WHERE ur.UserId=@u AND ur.Status='active';", connection, transaction);
+        var forbidden = await ForbiddenSystemDepartmentsAsync(connection, transaction, actor, cancellation);
+        if (forbidden.Length == 0)
+            return true;
+        await using var command = new SqlCommand("SELECT COUNT(*) FROM security.UserRole ur JOIN security.Role r ON r.RoleId=ur.RoleId AND r.Code='admin' JOIN security.UserRoleDepartment d ON d.UserRoleId=ur.UserRoleId WHERE ur.UserId=@u AND ur.Status='active' AND d.DepartmentCode IN(SELECT value FROM OPENJSON(@codes));", connection, transaction);
         command.Parameters.Add("@u", SqlDbType.UniqueIdentifier).Value = target;
-        return Convert.ToInt32(await command.ExecuteScalarAsync(cancellation)) == 0
-            || (await SqlPermissionGate.DepartmentsAsync(connection, transaction, actor, cancellation)).Contains("all");
+        command.Parameters.Add("@codes", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(forbidden);
+        return Convert.ToInt32(await command.ExecuteScalarAsync(cancellation)) == 0;
     }
     private static async Task RequireMayManageAsync(SqlConnection connection, SqlTransaction transaction, AccountSession actor, Guid target, CancellationToken cancellation)
     {
         if (!await MayManageAsync(connection, transaction, actor, target, cancellation))
-            throw new AccountProblem(403, "حساب المدير العام يُدار من مدير عام فقط.");
+            throw new AccountProblem(403, "هذا الحساب يحمل قسمًا على مستوى المنظومة لا تملكه؛ يديره من يملك ذلك القسم أو المدير العام.");
     }
 
     // Checks the requested departments of an admin account: known codes, 'all' alone, and 'all' granted only by a full admin.
@@ -64,8 +74,11 @@ public sealed class AdminAccountManagement(SqlAccountStore accounts, IPasswordHa
         await using (var known = Command(connection, transaction, "SELECT COUNT(*) FROM security.Department WHERE Code IN(SELECT value FROM OPENJSON(@codes));", ("@codes", SqlDbType.NVarChar, JsonSerializer.Serialize(departments))))
             if (Convert.ToInt32(await known.ExecuteScalarAsync(cancellation)) != departments.Length)
                 throw new AccountProblem(400, "أحد الأقسام المختارة غير معروف.");
-        if (departments.Contains("all") && !(await SqlPermissionGate.DepartmentsAsync(connection, transaction, actor, cancellation)).Contains("all"))
+        var forbidden = await ForbiddenSystemDepartmentsAsync(connection, transaction, actor, cancellation);
+        if (departments.Contains("all") && forbidden.Contains("all"))
             throw new AccountProblem(403, "منح «كل الأقسام» من صلاحية المدير العام فقط.");
+        if (departments.Any(forbidden.Contains))
+            throw new AccountProblem(403, "لا يمكنك منح قسم على مستوى المنظومة لا تملكه.");
         return departments;
     }
     private static async Task<string[]> GrantDepartmentsAsync(SqlConnection connection, SqlTransaction transaction, Guid grant, CancellationToken cancellation)

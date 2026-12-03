@@ -1,9 +1,9 @@
 {
-  "migrationVersion": 74,
+  "migrationVersion": 75,
   "catalogSha256": "a4497ca1c1c8a6c13fde7d7ac312dcaffb22275791f374478a9f81914b9c023d",
   "tables": 145,
   "columns": 1194,
   "foreignKeys": 333,
-  "verifiedAt": "2026-12-02T10:43:47.7242925+03:00",
-  "evidence": "verify-live-release.ps1 on localhost/Awn at migration 074: migration hashes, CHECKDB, trusted constraints, checksum backup and restore, all table data hashes and the restored catalog match."
+  "verifiedAt": "2026-12-03T07:00:04.174+00:00",
+  "evidence": "verify-live-release.ps1 on localhost/Awn at migration 075: migration hashes, CHECKDB, trusted constraints, checksum backup and restore, all table data hashes and the restored catalog match."
 }

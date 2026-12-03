@@ -126,13 +126,13 @@ public sealed class AdminAccountWriteController(AdminAccountManagement managemen
                     value = reader.GetString(0).ToLowerInvariant(),
                     label = reader.GetString(1)
                 });
-        // Admin departments (migration 070). Only a full admin may grant 'all'.
-        var canGrantAll = (await SqlPermissionGate.DepartmentsAsync(connection, null, actor, cancellation)).Contains("all");
+        // Admin departments (migration 070). A system department ('all', 'it', 'platform') is offered only to an admin who holds it.
+        var forbidden = await AdminAccountManagement.ForbiddenSystemDepartmentsAsync(connection, null, actor, cancellation);
         var departments = new List<object>();
         await using (var list = new SqlCommand("SELECT Code,Name FROM security.Department ORDER BY SortOrder,Code;", connection))
         await using (var reader = await list.ExecuteReaderAsync(cancellation))
             while (await reader.ReadAsync(cancellation))
-                if (canGrantAll || reader.GetString(0) != "all")
+                if (!forbidden.Contains(reader.GetString(0)))
                     departments.Add(new
                     {
                         value = reader.GetString(0),
@@ -146,7 +146,7 @@ public sealed class AdminAccountWriteController(AdminAccountManagement managemen
                 canManage,
                 scopes,
                 departments,
-                canGrantAll
+                canGrantAll = !forbidden.Contains("all")
             }
         });
     });
