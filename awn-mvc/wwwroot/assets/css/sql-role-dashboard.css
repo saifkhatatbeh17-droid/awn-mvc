@@ -3,6 +3,7 @@
 @import url("teacher-home.css");
 @import url("teacher-preparation.css");
 @import url("teacher-schedule.css");
+@import url("student-schedule.css");
 @import url("teacher-attendance.css");
 .sql-role-dashboard {
   color: var(--color-text, #17304d);

@@ -25,7 +25,8 @@ import "./term-plan.js";
 import "./school-workflows.js?v=supervision-layout";
 import "./teacher-week.js";
 import "./teacher-home.js";
-import "./schedule-view.js?v=teacher-week-20261104";
+import "./student-week.js";
+import "./schedule-view.js?v=student-week-20261229";
 
 // SQL dashboards keep the original role shell and routes. Demo features never run here.
 const user = await AwnSession.ready;

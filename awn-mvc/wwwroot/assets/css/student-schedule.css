@@ -1,0 +1,61 @@
+/* Student week: one table; below 700px it shows the selected day only. */
+.student-week .sw-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:20px;}
+.student-week .sw-heading h2 {margin:0;font-size:20px;}
+.student-week .sw-heading h2:focus {outline:none;}
+.student-week .sw-facts {display:flex;flex-wrap:wrap;margin:4px 0 0;color:var(--color-text-muted);font-size:14px;}
+.student-week .sw-facts span:not(:last-child)::after {content:"·";margin-inline:8px;}
+.student-week .sw-controls {display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;flex:1 1 100%;}
+.student-week .sw-nav {display:flex;gap:8px;}
+.student-week .sw-controls form {margin:0;gap:8px;flex-wrap:nowrap;}
+.student-week .sw-controls label {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-text-muted);white-space:nowrap;}
+.student-week .sw-controls input {min-width:0;color-scheme:inherit;}
+.student-week .sw-controls button {min-height:44px;}
+.student-week button:hover:not(:disabled) {background:var(--color-brand-soft);}
+.student-week[aria-busy="true"] .sw-grid-wrap {opacity:.55;}
+.student-week [data-student-feedback]:empty {display:none;}
+.student-week [data-student-feedback] {margin-bottom:16px;padding:10px 16px;border-radius:10px;background:var(--color-info-soft);color:var(--color-text);font-size:14px;}
+.student-week [data-student-feedback][role="alert"] {background:var(--color-danger-soft);color:var(--color-danger);}
+.student-week .sw-days {display:none;}
+.student-week .sw-grid-wrap {overflow-x:auto;border:1px solid var(--color-border);border-radius:12px;}
+.student-week .sw-grid-wrap:focus-visible {outline:3px solid var(--color-focus-ring);outline-offset:3px;}
+.student-week table.sw-grid {table-layout:fixed;min-width:620px;border-collapse:separate;border-spacing:0;margin:0;}
+.student-week .sw-grid caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+.student-week .sw-grid :is(th,td) {padding:10px;border:0;border-bottom:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);text-align:start;vertical-align:top;line-height:1.6;}
+.student-week .sw-grid tbody tr:last-child>* {border-bottom:0;}
+.student-week .sw-grid thead th {background:var(--color-background);}
+.student-week .sw-grid thead strong {display:block;font-size:14px;}
+.student-week .sw-grid small {display:block;color:var(--color-text-muted);font-size:12px;font-weight:400;}
+.student-week .sw-grid .sw-time {width:72px;background:var(--color-background);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
+.student-week .sw-grid .is-today {background:var(--color-brand-subtle);}
+.student-week .sw-grid thead .is-today {background:var(--color-brand);color:var(--color-on-brand);}
+.student-week .sw-grid thead .is-today small {color:inherit;}
+.student-week .sw-lesson strong {display:block;font-size:14px;font-weight:700;overflow-wrap:break-word;}
+.student-week .sw-lesson span {display:block;color:var(--color-text-muted);font-size:12px;}
+.student-week .sw-lesson+.sw-lesson {margin-top:8px;padding-top:8px;border-top:1px solid var(--color-border);}
+.student-week .sw-lesson em {display:inline-block;margin-top:4px;padding:1px 8px;border-radius:6px;background:var(--color-warning-soft);color:var(--color-warning);font-size:12px;font-style:normal;font-weight:600;}
+.student-week .sw-vacant {color:var(--color-text-muted);}
+.student-week .sw-note {margin:12px 0 0;color:var(--color-text-muted);font-size:12px;}
+.student-week .sw-empty {padding:40px 20px;text-align:center;}
+.student-week .sw-empty p {color:var(--color-text-muted);}
+@media screen and (max-width:700px) {
+ .student-week .sw-nav {flex:1 1 100%;}
+ .student-week .sw-nav button {flex:1;padding-inline:8px;}
+ .student-week .sw-controls form {flex:1 1 100%;}
+ .student-week .sw-controls label {flex:1;width:auto;}
+ .student-week .sw-controls input {flex:1;}
+ .student-week .sw-days {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:12px;}
+ .student-week .sw-days button {flex-direction:column;gap:0;min-height:56px;padding:6px 2px;color:var(--color-text);font-size:13px;}
+ .student-week .sw-days small {font-size:12px;font-weight:400;}
+ .student-week .sw-days [aria-current="date"] {border-color:var(--color-brand);color:var(--color-brand);}
+ .student-week .sw-days [aria-pressed="true"],.student-week .sw-days [aria-pressed="true"]:hover {background:var(--color-brand);border-color:var(--color-brand);color:var(--color-on-brand);}
+ .student-week table.sw-grid {min-width:0;table-layout:auto;}
+ .student-week .sw-grid :is(thead,[data-day]:not(.is-selected)) {display:none;}
+ .student-week .sw-grid td.is-today {background:var(--color-surface);}
+ .student-week .sw-lesson strong {font-size:16px;}
+ .student-week .sw-lesson span {font-size:13px;}
+}
+@media print {
+ .student-week :is(.sw-controls,.sw-days) {display:none!important;}
+ .student-week .sw-grid-wrap {overflow:visible;}
+ .student-week table.sw-grid {min-width:0;}
+}

@@ -1,0 +1,47 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {JSDOM}=require('jsdom');
+const web=path.resolve(__dirname,'../../awn-mvc/wwwroot/js/features');
+const settle=async()=>{for(let i=0;i<8;i++)await new Promise(setImmediate);};
+(async()=>{
+ const dom=new JSDOM('<div data-own-timetable="student"></div>',{url:'http://localhost',runScripts:'outside-only'});
+ try{
+  const w=dom.window,calls=[];let fail=false,today='2026-12-29';
+  const lesson=(date,start,end,extra={})=>({date,startTime:start,endTime:end,subjectName:'الرياضيات',className:'الخامس أ',teacherName:'لين',roomName:'غرفة 13',termName:'الفصل الأول',isCover:false,...extra});
+  let rows=[lesson('2026-12-29','08:45:00','09:30:00'),lesson('2026-12-27','08:00:00','08:45:00',{subjectName:'<img src=x>'}),lesson('2026-12-29','08:00:00','08:45:00',{isCover:true,teacherName:'سمر'})];
+  w.AwnSession={ready:Promise.resolve()};
+  w.AwnHttp={async data(url){calls.push(url);if(fail)throw Error('Network unavailable');return {records:rows,total:rows.length,from:new URL(url,'http://localhost').searchParams.get('from'),today};}};
+  for(const file of ['student-week.js','schedule-view.js'])w.eval(fs.readFileSync(path.join(web,file),'utf8'));
+  await settle();
+  const host=w.document.querySelector('[data-own-timetable]'),all=s=>[...host.querySelectorAll(s)];
+  assert(calls.at(-1).includes('from=2026-12-27'),'The week starts on Sunday of the school date');
+  assert.deepEqual(all('thead strong').map(n=>n.textContent),['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس']);
+  assert.deepEqual(all('tbody .sw-time').map(n=>n.textContent),['08:0008:45','08:4509:30'],'Times are ordered and have no seconds');
+  assert.equal(all('img').length,0,'Lesson fields are escaped');
+  assert.equal(all('.sw-lesson').length,3);
+  assert(host.querySelector('tbody tr:first-child [data-day="2026-12-29"] .sw-lesson--cover em'),'Cover is marked in its cell');
+  assert(host.querySelector('.sw-facts').textContent.includes('غرفة 13'));
+  assert(!host.querySelector('table').textContent.includes('غرفة 13'),'A shared room is stated once');
+  assert.equal(host.querySelector('thead .is-today').dataset.day,today);
+  assert.equal(host.querySelector('[data-student-day][aria-pressed="true"]').dataset.studentDay,today);
+  assert(!/[٠-٩]/.test(host.textContent),'Western digits');
+  host.querySelector('[data-student-day="2026-12-27"]').click();
+  assert.deepEqual([...new Set(all('.is-selected').map(n=>n.dataset.day))],['2026-12-27']);
+  assert(!host.querySelector('[data-student-nav="current"]'));
+  host.querySelector('[data-student-nav="next"]').focus();host.querySelector('[data-student-nav="next"]').click();await settle();
+  assert(calls.at(-1).includes('from=2027-01-03'));
+  assert.equal(w.document.activeElement.dataset.studentNav,'next','Focus stays on the used control');
+  fail=true;host.querySelector('[data-student-nav="current"]').click();await settle();
+  assert(host.querySelector('[role="alert"]')&&host.querySelector('table'),'A failed week keeps the shown one');
+  fail=false;host.querySelector('[data-schedule-retry]').click();await settle();
+  assert(calls.at(-1).includes('from=2026-12-27')&&!host.querySelector('[role="alert"]'));
+  const form=host.querySelector('[data-schedule-filter]');form.elements.from.value='2026-12-30';form.requestSubmit();await settle();
+  assert(calls.at(-1).includes('from=2026-12-27'),'Any date opens its own week');
+  rows=[lesson('2026-12-29','08:00:00','08:45:00'),lesson('2027-01-02','08:00:00','08:45:00',{roomName:'المختبر'})];
+  await w.AwnScheduleView.refresh();await settle();
+  assert.equal(all('thead [data-day]').length,6,'A weekend lesson adds its day');
+  assert(host.querySelector('table').textContent.includes('المختبر'),'Different rooms show in the cells');
+  rows=[];await w.AwnScheduleView.refresh();await settle();
+  assert(host.querySelector('.sw-empty')&&host.querySelector('[data-student-nav="next"]'));
+  console.log('PASS student week: school-date week, day columns, escaping, cover, shared room, day picker, navigation, failure/retry and empty week');
+ }finally{dom.window.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
