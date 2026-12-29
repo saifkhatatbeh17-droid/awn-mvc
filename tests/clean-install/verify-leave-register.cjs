@@ -64,6 +64,17 @@ const password = () => "Madrasa" + crypto.randomBytes(8).toString("hex") + "7k",
     const next = await ask(principal, 30, 31);
     check("the next request shows what is left", (await list()).records.find((r) => r.id === next).balanceDays === 8);
     check("cancelling gives the days back", (await decide(admin, oldest, "cancelled")).status === 200 && (await list()).records.find((r) => r.id === next).balanceDays === 10);
+
+    const B = "/api/workflows/leave-balances", balances = async (who, more) => (await must(who, "balances", B + (who === admin ? q : "?x=1") + more)).data;
+    await must(admin, "past balance", B + q, "POST", { employeeId: people.teacher.id, leaveType: "sick", periodStart: day(-400), periodEnd: day(-101), entitledDays: 5, note: "فحص", revision: null });
+    const current = await balances(admin, "&current=true"), old = await balances(admin, "&current=false");
+    check("current balances leave out finished periods", current.total === 1 && current.records[0].employeeId === people.principal.id && current.canManage && current.today === today, current);
+    check("finished periods are listed apart", old.total === 1 && old.records[0].employeeId === people.teacher.id, old);
+    check("without the filter both are listed", (await balances(admin, "")).total === 2);
+    check("a teacher still sees only their own", (await balances(teacher, "")).total === 1 && (await balances(teacher, "&current=true")).total === 0);
+    const row = current.records[0], edit = { employeeId: row.employeeId, leaveType: row.leaveType, periodStart: row.periodStart, periodEnd: row.periodEnd, entitledDays: 12, note: "فحص", revision: row.revision };
+    check("the filtered row can be edited", (await admin.request(`${B}/${row.id}${q}`, "PUT", edit)).status === 200 && (await balances(admin, "&current=true")).records[0].entitledDays === 12);
+    check("a stale edit is refused", (await admin.request(`${B}/${row.id}${q}`, "PUT", edit)).status === 409);
   } catch (error) {
     failed.push("crash");
     console.error(error);

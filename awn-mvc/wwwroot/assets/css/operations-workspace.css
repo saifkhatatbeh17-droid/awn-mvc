@@ -718,3 +718,30 @@ html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) tr
 .lv-buttons { display:flex; flex-wrap:wrap; gap:8px; }
 .sql-role-dashboard .lv-workspace .lv-danger { border-color:var(--color-danger); color:var(--color-danger); }
 @media(max-width:700px) { .lv-decision[open]>summary { width:auto; } .lv-buttons button { flex:1; } }
+
+/* Leave balances: one row per person, sharing the register's form and message styles. */
+.lb-workspace [hidden] { display:none !important; }
+.lb-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; }
+.lb-bar label { display:grid; gap:6px; flex:0 1 340px; font-size:14px; font-weight:600; }
+.lb-bar>button { margin-inline-start:auto; }
+.lb-workspace .sa-group>.sa-muted { margin:0 0 8px; }
+.lb-workspace .lb-row { grid-template-columns:minmax(130px,1fr) minmax(0,3fr) auto; padding:10px 0; }
+.lb-balances { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+.sql-role-dashboard .lb-workspace .lb-balance { display:inline-flex; flex-wrap:wrap; align-items:baseline; align-content:center; gap:2px 8px; padding:6px 14px; border:1px solid var(--color-control-border); border-radius:10px; background:transparent; color:var(--color-text); font-size:14px; font-weight:400; text-align:start; }
+.sql-role-dashboard .lb-workspace .lb-balance:hover { border-color:var(--color-brand); }
+.sql-role-dashboard .lb-workspace button[aria-expanded="true"] { border-color:var(--color-brand); background:var(--color-brand-soft); }
+.lb-balance :is(span,small) { color:var(--color-text-muted); }
+.lb-balance small { flex-basis:100%; font-size:13px; }
+.lb-balance .lb-empty { color:var(--color-danger); }
+.sql-role-dashboard .lb-workspace .lb-add { border-color:transparent; background:transparent; font-size:14px; }
+.sql-role-dashboard .lb-workspace .lb-add--first { border-color:var(--color-brand); }
+.sql-role-dashboard .lb-workspace :is(button,input,select):focus-visible { outline:3px solid var(--color-focus-ring); outline-offset:2px; }
+.lb-bar small { min-height:20px; font-size:13px; font-weight:400; color:var(--color-text-muted); }
+.lb-editor { grid-column:1/-1; }
+.lb-editor h4 { margin:0; font-size:16px; }
+.lb-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+.lb-fields--new { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.lb-fields--new div:has([name="note"]) { grid-column:span 2; }
+.lv-decision form .lb-fields .lv-error { margin-top:6px; }
+.sql-role-dashboard .lv-decision select[aria-invalid="true"] { border-color:var(--color-danger); }
+@media(max-width:700px) { .lb-workspace .lb-row,.lb-fields,.lb-fields--new { grid-template-columns:minmax(0,1fr); } .lb-fields--new div:has([name="note"]) { grid-column:auto; } .lb-bar label { flex-basis:100%; } .lb-bar>button { width:100%; } .lb-balances li,.sql-role-dashboard .lb-workspace .lb-balance { width:100%; justify-content:flex-start; } }

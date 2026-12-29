@@ -267,7 +267,7 @@ if (require.main === module)
         await open("own-leaves", () => ui.form("leave-create") && !ui.host().hasAttribute("aria-busy"));
         assert(!ui.host().querySelector('button[value="approved"]'));
         checks++;
-        await open("balances", () => ui.form("balance-save") && !ui.host().hasAttribute("aria-busy"));
+        await open("balances", () => ui.host().querySelector(".lb-workspace") && !ui.host().hasAttribute("aria-busy"));
         await open("staff", () => ui.form("staff-date") && !ui.host().hasAttribute("aria-busy"));
         await open("employees", () => w.document.querySelector("[data-people-form]"));
         const draft = w.document.querySelector('[data-people-form] [name="givenName"]');

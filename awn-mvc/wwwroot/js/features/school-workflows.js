@@ -310,7 +310,6 @@
     else if (r.status === "approved" && !r.isOwn) action = `<details class="lv-decision lv-cancel"><summary aria-label="إلغاء إجازة ${name}">إلغاء</summary>${form(`<p class="sa-muted">يُلغى الإذن وتُلغى معه حصص التغطية الفعالة، وتعود الأيام المحتسبة إلى الرصيد.</p>${field("note", "سبب الإلغاء", "text", "", true, 1000)}<div class="lv-buttons"><button name="action" value="cancelled" class="lv-danger">إلغاء الإجازة</button></div>`)}</details>`;
     return `<li class="sa-row lv-row"><div><h3>${name}</h3><p>${r.leaveType === "departure" ? "مغادرة" : `إجازة ${text(r.leaveType)}`}</p></div><div class="sa-row-due">${leavePeriod(r, today)}</div><div class="lv-reason">${waiting ? "" : `<span class="sa-state sa-state--${state[0]}">${state[1]}</span>`}<p>${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">عرض المرفق</a>` : ""}${r.decisionNote ? `<p class="lv-note"><b>${r.reviewerName ? esc(r.reviewerName) : "ملاحظة القرار"}:</b> ${esc(r.decisionNote)}</p>` : ""}</div>${action}</li>`;
   }
-  // Shows each problem under its own field, in Arabic, and moves to the first one.
   function leaveFormValid(form, action) {
     const { note, daysUsed: days } = form.elements,
       problems = [];
@@ -322,6 +321,10 @@
       else if (!(value > 0) || days.validity.stepMismatch) problems.push([days, "أدخل عددًا أكبر من صفر، بمنزلتين عشريتين على الأكثر."]);
       else if (value > most) problems.push([days, most > 0 ? `الحد الأعلى ${most}، وفق مدة الطلب والرصيد المتبقي.` : "لا يوجد رصيد متبقٍ لاحتساب هذه الإجازة."]);
     }
+    return showProblems(form, problems);
+  }
+  // Shows each problem under its own field, in Arabic, and moves to the first one.
+  function showProblems(form, problems) {
     form.querySelectorAll(".lv-error").forEach((n) => n.remove());
     form.querySelectorAll("[aria-invalid]").forEach((n) => { n.removeAttribute("aria-invalid"); n.removeAttribute("aria-describedby"); });
     for (const [input, problem] of problems) {
@@ -517,29 +520,114 @@
       ),
     );
   }
+  const LEAVE_TYPES = ["annual", "sick", "personal", "unpaid"];
+  function periodLabel(r) {
+    const sameYear = String(r.periodStart).slice(0, 4) === String(r.periodEnd).slice(0, 4);
+    return `${dateLabel(r.periodStart, { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) })} – ${dateLabel(r.periodEnd)}`;
+  }
+  async function loadBalances(s) {
+    const load = (offset, limit) => AwnHttp.data(`${api(s, "leave-balances")}&current=${!s.balancePast}&offset=${offset}&limit=${limit}`),
+      data = s.balancePast ? await load(s.offset, 20) : await load(0, 200);
+    if (!data.canManage) return null;
+    while (!s.balancePast && data.records.length < data.total) {
+      const next = await load(data.records.length, 200);
+      if (!next.records.length) break;
+      data.records.push(...next.records);
+    }
+    data.employees = s.balancePast ? [] : await all(api(s, "options/employees"));
+    return data;
+  }
+  function balanceEditor(s, person, records, usual, today) {
+    const r = records.find((x) => x.id === s.balanceId),
+      name = esc(person.name),
+      cell = (html) => `<div>${html}</div>`,
+      days = (hint) => cell(`<label>عدد الأيام<input name="entitledDays" type="number" inputmode="decimal" min="0" max="99999" step="0.01" value="${esc(r?.entitledDays ?? "")}" data-used="${esc(r?.usedDays ?? 0)}"><small>${hint}</small></label>`),
+      note = cell(field("note", r ? "سبب التعديل" : "سبب ضبط الرصيد", "text", "", true, 500));
+    let fields;
+    if (r) fields = `<p class="sa-muted">${periodLabel(r)} · استُهلك ${esc(r.usedDays)}. لا يتغير نوع الإجازة ولا الفترة بعد الحفظ. الحقلان مطلوبان.</p><div class="lb-fields">${days("حسب سياسة المدرسة، ولا يقل عن المستهلك.")}${note}</div>`;
+    else {
+      const covered = records.filter((x) => x.periodStart <= usual.periodEnd && x.periodEnd >= usual.periodStart).map((x) => x.leaveType),
+        type = LEAVE_TYPES.find((k) => !covered.includes(k)) || "annual";
+      fields = `<p class="sa-muted">جميع الحقول مطلوبة.</p><div class="lb-fields lb-fields--new">${cell(`<label>نوع الإجازة<select name="leaveType">${LEAVE_TYPES.map((k) => option(k, labels[k], type)).join("")}</select></label>`)}${cell(field("periodStart", "من تاريخ", "date", usual.periodStart))}${cell(field("periodEnd", "إلى تاريخ", "date", usual.periodEnd))}${days("حسب سياسة المدرسة.")}${note}</div>`;
+    }
+    return `<div class="lv-decision lb-editor"><form data-wf-form="balance-save" data-wf-id="${esc(r?.id || person.id)}" novalidate><h4>${r ? `تعديل رصيد ${name} · ${text(r.leaveType)}` : `رصيد جديد لـ ${name}`}</h4>${fields}<div class="lv-buttons"><button class="sa-primary">حفظ الرصيد</button>${button("balance-close", "إلغاء")}</div></form></div>`;
+  }
+  function balanceRegister(s, data) {
+    const today = data.today,
+      people = new Map(data.employees.map((e) => [e.id, { id: e.id, name: e.name, records: [] }]));
+    for (const r of data.records) {
+      if (!people.has(r.employeeId)) people.set(r.employeeId, { id: r.employeeId, name: r.employeeName, records: [] });
+      people.get(r.employeeId).records.push(r);
+    }
+    const covers = (r) => r.periodStart <= today && r.periodEnd >= today,
+      periods = new Map();
+    for (const r of data.records.filter(covers)) {
+      const key = r.periodStart + r.periodEnd;
+      periods.set(key, { periodStart: r.periodStart, periodEnd: r.periodEnd, n: (periods.get(key)?.n || 0) + 1 });
+    }
+    // Most of the school shares one period: say it once, and offer it for a new balance.
+    const usual = [...periods.values()].sort((a, b) => b.n - a.n)[0] || { periodStart: today.slice(0, 4) + "-01-01", periodEnd: today.slice(0, 4) + "-12-31" },
+      isUsual = (r) => r.periodStart === usual.periodStart && r.periodEnd === usual.periodEnd;
+    s.balance = data.records.find((r) => r.id === s.balanceId) || null;
+    s.balancePerson = people.get(s.balance?.employeeId || s.balanceFor) || null;
+    const chip = (r) => `<li><button type="button" class="lb-balance" data-wf-action="balance-open" data-wf-id="${esc(r.id)}" aria-expanded="${r.id === s.balanceId}" aria-label="تعديل رصيد ${esc(r.employeeName)}، ${text(r.leaveType)}: المتبقي ${esc(r.remainingDays)} من ${esc(r.entitledDays)}"><span>${text(r.leaveType)}</span><strong class="${Number(r.remainingDays) > 0 ? "" : "lb-empty"}">المتبقي ${esc(r.remainingDays)}</strong><span>من ${esc(r.entitledDays)}</span>${!s.balancePast && isUsual(r) ? "" : `<small>${periodLabel(r)}</small>`}</button></li>`;
+    const row = (p) => `<li class="sa-row lb-row" data-lb-name="${esc(p.name)}"><h3>${esc(p.name)}</h3><ul class="lb-balances">${p.records.sort((a, b) => a.periodStart.localeCompare(b.periodStart) || LEAVE_TYPES.indexOf(a.leaveType) - LEAVE_TYPES.indexOf(b.leaveType)).map(chip).join("")}</ul>${s.balancePast ? "" : `<button type="button" class="lb-add${p.records.some(covers) ? "" : " lb-add--first"}" data-wf-action="balance-add" data-wf-id="${esc(p.id)}" aria-expanded="${p.id === s.balanceFor}" aria-label="إضافة رصيد لـ ${esc(p.name)}">إضافة رصيد</button>`}${p === s.balancePerson ? balanceEditor(s, p, p.records, usual, today) : ""}</li>`;
+    const group = (title, note, rows) => rows.length ? `<section class="sa-group" data-lb-group><h2>${title}</h2>${note ? `<p class="sa-muted">${note}</p>` : ""}<ul class="sa-list">${rows.map(row).join("")}</ul></section>` : "";
+    const list = [...people.values()],
+      missing = list.filter((p) => !p.records.some(covers)),
+      ready = list.filter((p) => p.records.some(covers));
+    const body = s.balancePast
+      ? group("الفترات السابقة", "", list) || '<div class="sa-empty"><h2>لا توجد فترات سابقة</h2><p>تنتقل الأرصدة إلى هنا بعد انتهاء فترتها.</p></div>'
+      : group(`بلا رصيد لليوم (${missing.length})`, "لا يُفترض رصيد تلقائي. أضف رصيدًا قبل اعتماد إجازات تُخصم منه.", missing) + group(`الأرصدة الحالية (${ready.length})`, `${periodLabel(usual)}، ما لم تُذكر فترة أخرى. الأرقام بالأيام، واضغط الرصيد لتعديله.`, ready) || '<div class="sa-empty"><h2>لا يوجد موظفون على رأس عملهم</h2><p>أضف الموظفين أولًا، ثم اضبط أرصدتهم هنا.</p></div>';
+    shell(s, `<section class="sql-card sa-workspace lv-workspace lb-workspace"><h2 class="wf-sr">أرصدة الإجازات</h2><div class="lb-bar">${s.balancePast ? "" : `<label>ابحث باسم الموظف<input type="search" data-lb-search value="${esc(s.balanceSearch || "")}" autocomplete="off"><small role="status" data-lb-count></small></label>`}${s.balancePast ? button("balance-current", "الأرصدة الحالية") : button("balance-past", "الفترات السابقة")}</div>${body}<p class="sa-empty" data-lb-none hidden>لا يوجد موظف بهذا الاسم. جرّب جزءًا أقصر من الاسم.</p>${s.balancePast && data.total > 20 ? page(s, data.total, data.records.length) : ""}</section>`);
+    filterBalances(s.host);
+  }
+  function filterBalances(host) {
+    // Spelling of alef, yaa and taa marbuta should not hide a name.
+    const plain = (v) => v.trim().toLowerCase().replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه"),
+      wanted = plain(host.querySelector("[data-lb-search]")?.value || ""),
+      rows = [...host.querySelectorAll("[data-lb-name]")];
+    // An open form stays, so nothing being typed disappears.
+    rows.forEach((n) => (n.hidden = !plain(n.dataset.lbName).includes(wanted) && !n.querySelector("form")));
+    host.querySelectorAll("[data-lb-group]").forEach((g) => (g.hidden = !g.querySelector("[data-lb-name]:not([hidden])")));
+    const shown = rows.filter((n) => !n.hidden).length,
+      count = host.querySelector("[data-lb-count]");
+    if (count) count.textContent = wanted ? `النتائج: ${shown} من ${rows.length}` : "";
+    host.querySelector("[data-lb-none]").hidden = !rows.length || rows.some((n) => !n.hidden);
+  }
+  function balanceFormValid(s, form) {
+    const { note, entitledDays: days, periodStart: from, periodEnd: to, leaveType: type } = form.elements,
+      used = Number(days.dataset.used),
+      problems = [];
+    if (from && !from.value) problems.push([from, "حدد بداية الفترة."]);
+    if (to && !to.value) problems.push([to, "حدد نهاية الفترة."]);
+    else if (to && from.value && to.value < from.value) problems.push([to, "النهاية قبل البداية."]);
+    else if (to && from.value && s.balancePerson.records.some((r) => r.leaveType === type.value && r.periodStart <= to.value && r.periodEnd >= from.value)) problems.push([type, "لديه رصيد من هذا النوع في الفترة نفسها. عدّله بدل إضافة آخر."]);
+    if (!days.value) problems.push([days, "أدخل عدد الأيام."]);
+    else if (days.validity.stepMismatch || Number(days.value) < 0 || Number(days.value) > 99999) problems.push([days, "أدخل عددًا من 0 إلى 99999، بمنزلتين عشريتين على الأكثر."]);
+    else if (Number(days.value) < used) problems.push([days, `استُهلك ${used}، فلا يقل الرصيد عنه.`]);
+    if (!note.value.trim()) problems.push([note, "اكتب السبب."]);
+    return showProblems(form, problems);
+  }
   async function balances(s) {
+    if (!s.ownOnly && ["admin", "principal"].includes(s.role)) {
+      s.balanceData = s.balanceData || (await loadBalances(s));
+      if (s.balanceData) {
+        s.total = s.balancePast ? s.balanceData.total : 0;
+        balanceRegister(s, s.balanceData);
+        return;
+      }
+    }
     const data = await AwnHttp.data(api(s, "leave-balances") + "&offset=" + s.offset + "&limit=20");
     s.rows = data.records;
     s.total = data.total;
-    let form = "";
-    if (data.canManage) {
-      const employees = await all(api(s, "options/employees")),
-        r = s.rows.find((r) => r.id === s.balanceId);
-      s.balance = r;
-      form = `${r ? button("balance-new", "رصيد جديد") : ""}<form data-wf-form="balance-save"><label>الموظف<select name="employeeId" required ${r ? "disabled" : ""}><option value="">اختر الموظف</option>${employees.map((e) => option(e.id, e.name, r?.employeeId)).join("")}</select></label><label>نوع الإجازة<select name="leaveType" ${r ? "disabled" : ""}>${["annual", "sick", "personal", "unpaid"].map((k) => option(k, labels[k], r?.leaveType || "annual")).join("")}</select></label>${field("periodStart", "بداية فترة الرصيد", "date", r?.periodStart || "")}${field("periodEnd", "نهاية فترة الرصيد", "date", r?.periodEnd || "")}${field("entitledDays", "الرصيد بالأيام — حسب سياسة المدرسة", "number", r?.entitledDays ?? 0)}${field("note", "سبب ضبط الرصيد")}<button>حفظ الرصيد</button></form>`;
-    }
     shell(
       s,
       box(
         "أرصدة الإجازات",
-        `<p>${esc(data.policy)}</p>${form}${data.records.length ? `<div class="wf-table-wrap"><table class="wf-table"><caption>أرصدة الإجازات المضبوطة</caption><thead><tr><th scope="col">الموظف</th><th scope="col">نوع الإجازة</th><th scope="col">الفترة</th><th scope="col">الرصيد</th><th scope="col">المستهلك</th><th scope="col">المتبقي</th>${data.canManage ? '<th scope="col"><span class="wf-sr">إجراء</span></th>' : ""}</tr></thead><tbody>${data.records.map((r) => `<tr><th scope="row">${esc(r.employeeName)}</th><td>${text(r.leaveType)}</td><td><bdi>${esc(r.periodStart)}</bdi> — <bdi>${esc(r.periodEnd)}</bdi></td><td>${esc(r.entitledDays)}</td><td>${esc(r.usedDays)}</td><td><strong>${esc(r.remainingDays)}</strong></td>${data.canManage ? `<td>${button("balance-open", "تعديل عدد الأيام", r.id)}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : "<p>لم تُضبط أرصدة إجازات ضمن هذا النطاق بعد؛ لا يُفترض رصيد تلقائي.</p>"}${page(s, data.total, data.records.length)}`,
+        `<p>${esc(data.policy)}</p>${data.records.length ? `<div class="wf-table-wrap"><table class="wf-table"><caption>أرصدة الإجازات المضبوطة</caption><thead><tr><th scope="col">الموظف</th><th scope="col">نوع الإجازة</th><th scope="col">الفترة</th><th scope="col">الرصيد</th><th scope="col">المستهلك</th><th scope="col">المتبقي</th></tr></thead><tbody>${data.records.map((r) => `<tr><th scope="row">${esc(r.employeeName)}</th><td>${text(r.leaveType)}</td><td><bdi>${esc(r.periodStart)}</bdi> — <bdi>${esc(r.periodEnd)}</bdi></td><td>${esc(r.entitledDays)}</td><td>${esc(r.usedDays)}</td><td><strong>${esc(r.remainingDays)}</strong></td></tr>`).join("")}</tbody></table></div>` : "<p>لم تُضبط أرصدة إجازات ضمن هذا النطاق بعد؛ لا يُفترض رصيد تلقائي.</p>"}${data.total > 20 ? page(s, data.total, data.records.length) : ""}`,
       ),
     );
-    const days = s.host.querySelector("[name=entitledDays]");
-    if (days) {
-      days.min = "0";
-      days.step = "0.01";
-    }
   }
   async function scopes(s) {
     const data = await AwnHttp.data(api(s, "supervision-scopes"));
@@ -724,6 +812,7 @@
       active.add(s);
     }
     s.dirty = false;
+    s.balanceData = null;
     await render(s);
   }
   function discard(s) {
@@ -736,6 +825,12 @@
     if(s&&!s.busy){s.dirty=true;if(e.target.matches('[name="requestMode"],[name="startDate"]'))AwnTeacherLeave.sync(form);}
   });
   document.addEventListener("input", (e) => {
+    if (e.target.matches("[data-lb-search]")) {
+      const host = e.target.closest("[data-wf-host]"), s = states.get(host);
+      if (s) s.balanceSearch = e.target.value;
+      filterBalances(host);
+      return;
+    }
     const host = e.target.closest("[data-wf-host]"),
       s = host && states.get(host);
     if (
@@ -855,14 +950,29 @@
           s.userId = b.dataset.wfId;
           s.accessUser = s.rows.find((r) => r.id === s.userId);
         }
-        if (action === "balance-open") s.balanceId = b.dataset.wfId;
-        if (action === "balance-new") s.balanceId = "";
+        const id = b.dataset.wfId;
+        if (action.startsWith("balance-")) {
+          const opener = s.balanceId ? ["balance-open", s.balanceId] : ["balance-add", s.balanceFor];
+          s.balanceId = action === "balance-open" ? id : "";
+          s.balanceFor = action === "balance-add" ? id : "";
+          if (action === "balance-past" || action === "balance-current") {
+            s.balancePast = action === "balance-past";
+            s.balanceData = null;
+            s.offset = 0;
+          }
+          s.dirty = false;
+          await render(s);
+          const back = action === "balance-close" && [...host.querySelectorAll(`[data-wf-action="${opener[0]}"]`)].find((n) => n.dataset.wfId === opener[1]);
+          (back || host.querySelector('[data-wf-form="balance-save"] :is(select,input)') || host.querySelector(".lb-bar button"))?.focus();
+          return;
+        }
         if (action === "staff-open") s.staffId = b.dataset.wfId;
         if (action === "plan-open" || action === "visit-open") s.editing = b.dataset.wfId;
         if (action === "back") {
           s.editing = null;
           s.files = [];
         }
+        if (action === "prev" || action === "next") s.balanceData = null;
         if (action === "prev") s.offset = Math.max(0, s.offset - 20);
         if (action === "next") s.offset += 20;
         s.dirty = false;
@@ -882,7 +992,7 @@
     if (!s) return;
     e.preventDefault();
     const inRegister = Boolean(form.closest(".lv-workspace"));
-    if (s.busy || !(inRegister ? leaveFormValid(form, e.submitter?.value) : form.reportValidity())) return;
+    if (s.busy || !(form.dataset.wfForm === "balance-save" ? balanceFormValid(s, form) : inRegister ? leaveFormValid(form, e.submitter?.value) : form.reportValidity())) return;
     const f = Object.fromEntries(new FormData(form)),
       kind = form.dataset.wfForm,
       action = e.submitter?.value;
@@ -1003,10 +1113,10 @@
         endpoint = api(s, "leave-balances", r?.id);
         method = r ? "PUT" : "POST";
         body = {
-          employeeId: r?.employeeId || f.employeeId,
+          employeeId: s.balancePerson.id,
           leaveType: r?.leaveType || f.leaveType,
-          periodStart: f.periodStart,
-          periodEnd: f.periodEnd,
+          periodStart: r?.periodStart || f.periodStart,
+          periodEnd: r?.periodEnd || f.periodEnd,
           entitledDays: Number(f.entitledDays),
           revision: r?.revision || null,
           note: f.note,
@@ -1203,13 +1313,17 @@
       }
       if (kind === "visit-decision" && action === "correct") s.editing = data.id;
       if (kind === "leave-create") s.files = [];
+      const saved = kind === "balance-save" && `تم حفظ رصيد ${s.balancePerson.name}.`;
+      if (saved) s.balanceId = s.balanceFor = "";
+      if (saved) s.balanceData = null;
       await render(s);
-      message(s, kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى إدارة النظام للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):inRegister?`${{ approved: "تم اعتماد طلب", rejected: "تم رفض طلب", cancelled: "تم إلغاء إجازة", withdrawn: "تم سحب طلب" }[action]} ${decided.employeeName}.`:"تم حفظ الإجراء وتحديث البيانات.");
-      if (kind === "leave-decision" && ["principal", "admin"].includes(s.role) && !s.ownOnly) {
+      message(s, saved || (kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى إدارة النظام للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):inRegister?`${{ approved: "تم اعتماد طلب", rejected: "تم رفض طلب", cancelled: "تم إلغاء إجازة", withdrawn: "تم سحب طلب" }[action]} ${decided.employeeName}.`:"تم حفظ الإجراء وتحديث البيانات."));
+      if ((saved || kind === "leave-decision") && ["principal", "admin"].includes(s.role) && !s.ownOnly) {
         s.host.querySelector("[data-wf-message]")?.focus();
       }
       if (kind === "cover-cancel") s.onCoverCancelled?.();
     } catch (error) {
+      if (kind === "balance-save") s.balanceData = null;
       message(
         s,
         error.message + (error.status === 409 ? " احتُفظ بالقيم المدخلة؛ حدّث السجل لمراجعة أحدث نسخة." : ""),

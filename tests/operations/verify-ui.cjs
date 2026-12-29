@@ -305,12 +305,13 @@ async function load(role, username) {
     const select = ui.w.document.querySelector("[data-workflow-kind]");
     select.value = kind;
     select.dispatchEvent(new ui.w.Event("change", { bubbles: true }));
-    await until(() => ui.form(formKind) && !ui.host().hasAttribute("aria-busy"), "Admin " + kind);
+    await until(() => (formKind ? ui.form(formKind) : ui.host().querySelector("[data-wf-action]")) && !ui.host().hasAttribute("aria-busy"), "Admin " + kind);
   }
-  await section("balances", "balance-save");
+  await section("balances", null);
+  [...ui.host().querySelectorAll('[data-wf-action="balance-add"]')].find((b) => b.dataset.wfId === fixture.teacher.id).click();
+  await until(() => ui.form("balance-save") && !ui.host().hasAttribute("aria-busy"), "Balance form");
   const nextYear = String(Number(fixture.date.slice(0, 4)) + 1);
   ui.fill("balance-save", {
-    employeeId: fixture.teacher.id,
     leaveType: "personal",
     periodStart: nextYear + "-01-01",
     periodEnd: nextYear + "-12-31",

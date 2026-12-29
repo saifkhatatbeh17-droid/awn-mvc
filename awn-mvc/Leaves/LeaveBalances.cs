@@ -16,7 +16,7 @@ public sealed record LeaveBalanceInput(Guid EmployeeId, [Required] string LeaveT
 public sealed partial class LeaveService
 {
     private static string BalanceRevision(Dictionary<string, object?> row) => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(row))));
-    public async Task<object> BalancesAsync(AccountSession a, Guid? requested, int offset, int limit, CancellationToken ct, bool ownOnly = false)
+    public async Task<object> BalancesAsync(AccountSession a, Guid? requested, int offset, int limit, CancellationToken ct, bool ownOnly = false, bool? current = null)
     {
         Paging(offset, limit);
         var school = School(a, requested);
@@ -25,12 +25,12 @@ public sealed partial class LeaveService
         var manage = !ownOnly && await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, null, a, "leave.decide", ct);
         var scope=await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
         Guid? employee = manage ? null : await Employee(c, null, a, school, ct);
-        var sql = "FROM attendance.LeaveEntitlement e JOIN people.EmployeeProfile em ON em.EmployeeId=e.EmployeeId JOIN people.Person p ON p.PersonId=em.PersonId OUTER APPLY(SELECT COALESCE(SUM(u.DaysUsed),0) used FROM attendance.LeaveUsage u WHERE u.LeaveEntitlementId=e.LeaveEntitlementId) u WHERE e.SchoolId=@s AND(@employee IS NULL OR e.EmployeeId=@employee)";
-        var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@employee", SqlDbType.UniqueIdentifier, employee), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
+        var sql = "FROM attendance.LeaveEntitlement e JOIN people.EmployeeProfile em ON em.EmployeeId=e.EmployeeId JOIN people.Person p ON p.PersonId=em.PersonId OUTER APPLY(SELECT COALESCE(SUM(u.DaysUsed),0) used FROM attendance.LeaveUsage u WHERE u.LeaveEntitlementId=e.LeaveEntitlementId) u WHERE e.SchoolId=@s AND(@employee IS NULL OR e.EmployeeId=@employee) AND(@current IS NULL OR (@current=1 AND e.PeriodEnd>=@today) OR (@current=0 AND e.PeriodEnd<@today))";
+        var ps = new (string, SqlDbType, object?)[] { ("@s", SqlDbType.UniqueIdentifier, school), ("@employee", SqlDbType.UniqueIdentifier, employee), ("@current", SqlDbType.Bit, current), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
         await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
         var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
         var records = new List<object>();
-        await using (var cmd = Command(c, null, "SELECT e.LeaveEntitlementId AS id,e.EmployeeId AS employeeId,CONCAT(p.GivenName,N' ',p.FamilyName) AS employeeName,e.LeaveTypeCode AS leaveType,e.PeriodStart AS periodStart,e.PeriodEnd AS periodEnd,e.EntitledDays AS entitledDays,u.used AS usedDays,e.EntitledDays-u.used AS remainingDays " + sql + " ORDER BY e.PeriodStart DESC,e.LeaveEntitlementId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
+        await using (var cmd = Command(c, null, "SELECT e.LeaveEntitlementId AS id,e.EmployeeId AS employeeId,CONCAT(p.GivenName,N' ',p.FamilyName) AS employeeName,e.LeaveTypeCode AS leaveType,e.PeriodStart AS periodStart,e.PeriodEnd AS periodEnd,e.EntitledDays AS entitledDays,u.used AS usedDays,e.EntitledDays-u.used AS remainingDays " + sql + " ORDER BY e.PeriodStart DESC,p.GivenName,p.FamilyName,e.EmployeeId,e.LeaveTypeCode,e.LeaveEntitlementId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
             {
