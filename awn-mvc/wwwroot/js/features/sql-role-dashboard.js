@@ -84,7 +84,7 @@ if(role==="parent")descriptors.set("view-homework-notices",{id:"view-homework-no
 if(role==="principal")descriptors.set("view-homeroom",{id:"view-homeroom",label:"إسناد مربي الصف",icon:"school"});
 if(role==="principal")descriptors.set("view-year-end",{id:"view-year-end",label:"اعتماد نهاية السنة",icon:"event_repeat"});
 if(["teacher","supervisor","student"].includes(role))descriptors.set("view-assessment",{id:"view-assessment",label:role==="student"?"الاختبارات": "بنك الأسئلة والاختبارات",icon:"quiz"});
-if(["teacher","student"].includes(role)){descriptors.set("view-assignments",{id:"view-assignments",label:role==="teacher"?"الواجبات والتصحيح":"الواجبات والتسليم",icon:"assignment"});if(role==="student")descriptors.set("view-resources",{id:"view-resources",label:"المصادر التعليمية",icon:"library_books"});}
+if(["teacher","student"].includes(role)){descriptors.set("view-assignments",{id:"view-assignments",label:role==="teacher"?"الواجبات والتصحيح":"الواجبات والتسليم",icon:"assignment"});}
 if(["principal","teacher","supervisor","student","parent"].includes(role))descriptors.set("view-grades",{id:"view-grades",label:role==="principal"?"اعتماد العلامات ونشرها":role==="supervisor"?"تدقيق سجلات العلامات":"العلامات والنتائج",icon:"grade"});
 if(role==="principal")descriptors.delete("view-finance");
 if (!descriptors.has(scheduleId))
@@ -141,7 +141,7 @@ if (role === "student") {
   descriptors.delete("view-about");
   descriptors.set("view-dashboard", { id: "view-dashboard", label: "الرئيسية", icon: "dashboard" });
   descriptors.set("view-schedule", { id: "view-schedule", label: "جدولي الدراسي", icon: "calendar_month" });
-  descriptors.set("view-resources", { id: "view-resources", label: "المصادر والمكتبة الرقمية", icon: "library_books" });
+  descriptors.delete("view-resources");
   descriptors.set("view-assignments", { id: "view-assignments", label: "الواجبات والتسليم", icon: "assignment" });
   descriptors.set("view-assessment", { id: "view-assessment", label: "الاختبارات الإلكترونية", icon: "quiz" });
   descriptors.set("view-grades", { id: "view-grades", label: "علاماتي ونتائجي", icon: "grade" });
@@ -227,7 +227,6 @@ const parentDescriptions = {
   "view-reports": "تقارير المتابعة الأكاديمية.",
   "view-visits": "زيارات المتابعة.",
   "view-plans": "الخطط الدراسية.",
-  "view-resources": "المصادر التعليمية.",
   "view-assignments": "الواجبات المدرسية.",
   "view-assessment": "الاختبارات والتقييمات.",
   "view-schools": "المدارس المرتبطة.",
@@ -255,7 +254,6 @@ const relationshipLabel = (code) =>
 const studentDescriptions = {
   "view-dashboard": "ملخص يومك الدراسي، الحصص المجدولة، الواجبات المطلوب تسليمها، الاختبارات، ونتائجك الأكاديمية.",
   "view-schedule": "استعراض جدول الحصص الأسبوعي والمواد الدراسية لشعبتك.",
-  "view-resources": "تصفح المواد الإثرائية والملفات والمصادر التعليمية المرفوعة من معلميك.",
   "view-assignments": "متابعة الواجبات المنزلية المطلوبة ورفع إجاباتك وتسليماتك في الموعد المحدد.",
   "view-assessment": "تقديم الاختبارات الإلكترونية القصيرة ومراجعة محاولاتك ونتائجها.",
   "view-grades": "الاطلاع على علاماتك المعتمدة والمنشورة في جميع المباحث الدراسية.",
@@ -337,13 +335,13 @@ const navigationGroups = role === "teacher" ? [
   ["الخدمات والتواصل المدرسي", ["view-fees", "view-transport", "view-appointments", "view-communication", "view-circulars"]],
 ] : role === "student" ? [
   ["الرئيسية", ["view-dashboard"]],
-  ["دراستي اليومية", ["view-schedule", "view-resources"]],
+  ["دراستي اليومية", ["view-schedule"]],
   ["الواجبات والاختبارات والنتائج", ["view-assignments", "view-assessment", "view-grades"]],
   ["التعاميم والتواصل", ["view-circulars", "view-feedback"]],
 ] : [
   ["الرئيسية", ["view-dashboard"]],
   [role === "parent" ? "متابعة الأبناء" : "اليوم الدراسي", ["view-children", "view-homework-notices", "view-schedule", "view-calendar", "view-attendance", "view-school-attendance", "view-staff-attendance", "view-attendance-history", "view-homeroom", "view-cover-classes", "view-cover-assignments"]],
-  ["التعليم والتقييم", ["view-teachers", "view-term-plans", "view-daily-plans", "view-plans", "view-assignments", "view-resources", "view-assessment", "view-grade-approvals", "view-grades", "view-visits"]],
+  ["التعليم والتقييم", ["view-teachers", "view-term-plans", "view-daily-plans", "view-plans", "view-assignments", "view-assessment", "view-grade-approvals", "view-grades", "view-visits"]],
   ["الإدارة والمتابعة", ["view-approvals", "view-finance", "view-fees", "view-transport", "view-incidents", "view-supervision-access", "view-reports"]],
   ["التواصل والمواعيد", ["view-circulars", "view-communication", "view-appointments"]],
   ["خدماتي", ["view-my-leaves", "view-my-balances", "view-leave-requests", "view-leave-balances"]],
@@ -911,7 +909,7 @@ async function renderStudentOverview() {
       <div class="reh-hero__content">
         <span class="reh-hero__tag">بوابة الطالب · مساحتك التعليمية الرقمية</span>
         <h2>مرحبًا، ${esc(user.name)}</h2>
-        <p>تابع جدول حصصك الأسبوعي، سلّم واجباتك المنزلية في موعدها، قدّم اختباراتك الإلكترونية، واطّلع على علاماتك ومصادرك التعليمية في مكان واحد.</p>
+        <p>تابع جدول حصصك الأسبوعي، سلّم واجباتك المنزلية في موعدها، قدّم اختباراتك الإلكترونية، واطّلع على علاماتك في مكان واحد.</p>
         <div class="reh-hero__actions">
           <button type="button" class="reh-btn reh-btn--primary" data-sql-go="view-assignments">
             <span class="material-symbols-outlined" aria-hidden="true">assignment</span>
@@ -962,24 +960,16 @@ async function renderStudentOverview() {
           <span class="reh-dept-icon material-symbols-outlined" aria-hidden="true">menu_book</span>
           <div>
             <span class="reh-dept-badge">المسار الأول · اليوم الدراسي</span>
-            <h3>دراستي اليومية والمصادر</h3>
+            <h3>دراستي اليومية</h3>
           </div>
         </header>
-        <p>تعرّف على حصصك اليومية والأسبوعية، وتصفح المواد الإثرائية والملفات التعليمية المرفوعة من معلميك.</p>
+        <p>تعرّف على حصصك اليومية والأسبوعية.</p>
         <div class="reh-service-list">
           <button type="button" class="reh-service-row" data-sql-go="view-schedule">
             <span class="reh-service-row__icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
             <span class="reh-service-row__copy">
               <strong>جدولي الدراسي</strong>
               <small>أوقات الحصص والمباحث الدراسية الأسبوعية</small>
-            </span>
-            <span class="reh-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
-          </button>
-          <button type="button" class="reh-service-row" data-sql-go="view-resources">
-            <span class="reh-service-row__icon material-symbols-outlined" aria-hidden="true">library_books</span>
-            <span class="reh-service-row__copy">
-              <strong>المصادر والمكتبة الرقمية</strong>
-              <small>الملخصات وأوراق العمل والمواد المساندة</small>
             </span>
             <span class="reh-service-row__arrow material-symbols-outlined" aria-hidden="true">arrow_back</span>
           </button>
@@ -1215,7 +1205,7 @@ async function renderContent(id) {
   if(role==="parent"&&id==="view-homework-notices")return '<div data-homework-notices></div>';
   if(id==="view-grades"&&role==="teacher")return '<div data-gs-host></div>';
   if((id==="view-grades"||id==="view-grade-approvals")&&role!=="parent")return '<div data-gr-host></div>';
-  if((["teacher","student"].includes(role)&&id==="view-assignments")||(role==="student"&&id==="view-resources"))return `<div data-lw-host data-lw-kind="${id==="view-resources"?"resources":"assignments"}"></div>`;
+  if(["teacher","student"].includes(role)&&id==="view-assignments")return `<div data-lw-host data-lw-kind="assignments"></div>`;
   if(id==="view-assessment")return '<div data-as-host></div>';
   if(id==="view-my-leaves"||id==="view-my-balances")return `<div data-wf-host data-wf-kind="${id==="view-my-leaves"?"leaves":"balances"}" data-wf-own="true"></div>`;
   if (id === "view-dashboard") return overview();
@@ -1325,7 +1315,7 @@ async function navigate(id, updateHash = true, nextChild = selectedChild) {
     updateHash = true;
   }
   if (role === "teacher" && id === "view-leave-balances") { id = "view-leave-requests"; updateHash = true; }
-  if (role === "teacher" && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
+  if (["teacher", "student"].includes(role) && id === "view-resources") { id = "view-dashboard"; updateHash = true; }
   if (role === "teacher" && ["view-cover-assignments", "view-teaching"].includes(id)) { id = scheduleId; updateHash = true; }
   const guards = [window.AwnTeacherCommunication, window.AwnGradeSheet, window.AwnGrading, window.AwnLearning, window.AwnAssessment,
     window.AwnWorkloadConfiguration, window.AwnPrincipalTeaching, window.AwnSchoolWorkflows, window.AwnFinance, window.AwnUnsavedDrafts].filter(Boolean);

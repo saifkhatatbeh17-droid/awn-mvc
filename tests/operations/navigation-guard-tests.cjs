@@ -152,8 +152,8 @@ async function operationsSidebarWaitsForRouterCommit(){
  try{await teaching.w.__navigate('view-teaching',false);assert.equal(teaching.w.__state().view,'view-schedule');assert.equal(teaching.w.location.hash,'#view-schedule');console.log('PASS retired teaching section opens the timetable');}finally{teaching.close();}
  const balances=fixture({role:'teacher'});
  try{await balances.w.__navigate('view-leave-balances',false);assert.equal(balances.w.__state().view,'view-leave-requests');assert.equal(balances.w.location.hash,'#view-leave-requests');console.log('PASS retired teacher balance route opens leave requests');}finally{balances.close();}
- const resources=fixture({role:'teacher'});
- try{await resources.w.__navigate('view-resources',false);assert.equal(resources.w.__state().view,'view-dashboard');assert.equal(resources.w.location.hash,'#view-dashboard');console.log('PASS removed teacher resources route opens home');}finally{resources.close();}
+ for(const role of ['teacher','student']){const resources=fixture({role});
+ try{await resources.w.__navigate('view-resources',false);assert.equal(resources.w.__state().view,'view-dashboard');assert.equal(resources.w.location.hash,'#view-dashboard');console.log('PASS removed '+role+' resources route opens home');}finally{resources.close();}}
  await hashCancellation('AwnAssessment');console.log('PASS assessment hash cancel preserves draft/hash');
  await hashCancellation('AwnSchoolWorkflows');console.log('PASS workflow hash cancel preserves draft/hash');
  await childCancellation();console.log('PASS child cancel rolls back context and selector');
