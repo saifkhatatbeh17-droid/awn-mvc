@@ -116,7 +116,6 @@ async function target(w, id) {
   ui = await open("student", fixture.student.username);
   w = ui.w;
   await target(w, row.id);
-  await click(w, "own-submission");
   f = w.document.querySelector('[data-lw-form="submission"]');
   assert(f);
   checks++;
@@ -152,7 +151,6 @@ async function target(w, id) {
   ui = await open("student", fixture.student.username);
   w = ui.w;
   await target(w, row.id);
-  await click(w, "own-submission");
   assert(!w.document.querySelector("[data-lw-body]").textContent.includes("ملاحظة خاصة حتى الإعلان"));
   checks++;
   assert(!w.document.querySelector("[data-lw-body]").textContent.includes("العلامة:"));
@@ -169,7 +167,6 @@ async function target(w, id) {
   ui = await open("student", fixture.student.username);
   w = ui.w;
   await target(w, row.id);
-  await click(w, "own-submission");
   assert(w.document.querySelector("[data-lw-body]").textContent.includes("ملاحظة خاصة حتى الإعلان"));
   checks++;
   assert(w.document.querySelector("[data-lw-body]").textContent.includes("العلامة: 9 / 10"));

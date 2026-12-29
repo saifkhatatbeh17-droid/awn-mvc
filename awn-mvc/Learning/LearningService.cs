@@ -29,6 +29,15 @@ public sealed partial class LearningService(SqlAccountStore accounts)
     private const string AssignmentJoin = " FROM learning.Assignment a JOIN academic.TeachingAssignment ta ON ta.SchoolId=a.SchoolId AND ta.TeachingAssignmentId=a.TeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId ";
     private const string ResourceJoin = " FROM learning.Resource r JOIN academic.TeachingAssignment ta ON ta.SchoolId=r.SchoolId AND ta.TeachingAssignmentId=r.TargetTeachingAssignmentId JOIN academic.Subject su ON su.SubjectId=ta.SubjectId JOIN academic.ClassSection cl ON cl.ClassSectionId=ta.ClassSectionId ";
     private const string AssignmentColumns = "a.AssignmentId AS id,a.TeachingAssignmentId AS teachingAssignmentId,a.Title AS title,a.Instructions AS instructions,a.DueAtUtc AS dueAt,a.DueAtLocal AS dueAtLocal,(SELECT COUNT(*) FROM learning.AssignmentFile af WHERE af.SchoolId=a.SchoolId AND af.AssignmentId=a.AssignmentId) AS fileCount,a.MaximumScore AS maximumScore,a.AllowLate AS allowLate,a.Status AS status,a.RowVersion AS revision,su.Name AS subjectName,cl.Name AS className";
+    // The signed-in student's own submission of each assignment; the score stays hidden until the teacher releases it.
+    private const string OwnSubmission = """
+         OUTER APPLY(SELECT TOP(1) s.Status AS SubmissionStatus,CASE WHEN v.ReleasedAtUtc IS NOT NULL THEN v.Score END AS Score
+          FROM learning.Submission s JOIN people.StudentEnrollment oe ON oe.EnrollmentId=s.EnrollmentId JOIN people.StudentProfile op ON op.StudentId=oe.StudentId JOIN security.UserAccount ou ON ou.PersonId=op.PersonId AND ou.UserId=@u
+          LEFT JOIN learning.SubmissionRevision rv ON rv.SchoolId=s.SchoolId AND rv.SubmissionId=s.SubmissionId AND rv.RevisionNo=s.CurrentRevisionNo
+          LEFT JOIN learning.SubmissionReview v ON v.SchoolId=rv.SchoolId AND v.SubmissionRevisionId=rv.SubmissionRevisionId
+          WHERE s.SchoolId=a.SchoolId AND s.AssignmentId=a.AssignmentId ORDER BY s.CurrentRevisionNo DESC,s.SubmissionId) own
+         CROSS APPLY(SELECT CAST(CASE WHEN a.Status='published' AND(own.SubmissionStatus IS NULL OR own.SubmissionStatus IN('draft','returned')) AND(a.AllowLate=1 OR a.DueAtUtc>=SYSUTCDATETIME()) THEN 1 ELSE 0 END AS bit) AS Actionable) todo
+        """;
     private const string ResourceColumns = "r.ResourceId AS id,r.TargetTeachingAssignmentId AS teachingAssignmentId,r.Title AS title,r.Description AS description,r.ResourceType AS type,r.ExternalUrl AS url,r.Status AS status,r.Revision AS revision,su.Name AS subjectName,cl.Name AS className";
     private static (string, SqlDbType, object?)[] Ps(AccountSession a, Guid s, DateOnly today, Guid? id = null) => [("@s", SqlDbType.UniqueIdentifier, s), ("@u", SqlDbType.UniqueIdentifier, a.Id), ("@today", SqlDbType.Date, today.ToDateTime(TimeOnly.MinValue)), ("@id", SqlDbType.UniqueIdentifier, id)];
     private static async Task<List<Dictionary<string, object?>>> Rows(SqlConnection c, SqlTransaction? t, string sql, CancellationToken ct, params (string, SqlDbType, object?)[] ps)
@@ -92,13 +101,14 @@ public sealed partial class LearningService(SqlAccountStore accounts)
         await using var c = accounts.Connect();
         await c.OpenAsync(ct);
         var scope = await Scope(c, null, a, school, Permission(a, resource), ct);
-        var join = (resource ? ResourceJoin : AssignmentJoin) + " WHERE " + (resource ? "r.SchoolId=@s AND " + ResourceAccess(a.Role) : "a.SchoolId=@s AND " + AssignmentAccess(a.Role));
+        var own = !resource && a.Role == "student";
+        var join = (resource ? ResourceJoin : AssignmentJoin) + (own ? OwnSubmission : "") + " WHERE " + (resource ? "r.SchoolId=@s AND " + ResourceAccess(a.Role) : "a.SchoolId=@s AND " + AssignmentAccess(a.Role));
         if(status is not (null or "" or "draft" or "published" or "closed" or "archived")||query?.Length>200)throw new OperationProblem(400,"تحقق من تصفية الواجبات ونص البحث.");
         if(!resource)join+=" AND(@status IS NULL OR a.Status=@status) AND(@q IS NULL OR a.Title LIKE @q ESCAPE '~')";
         var search=string.IsNullOrWhiteSpace(query)?null:"%"+query.Trim().Replace("~","~~").Replace("%","~%").Replace("_","~_").Replace("[","~[")+"%";
         var ps = Ps(a, school, scope.Today).Concat(new (string, SqlDbType, object?)[] { ("@off", SqlDbType.Int, offset), ("@lim", SqlDbType.Int, limit),("@status",SqlDbType.VarChar,string.IsNullOrEmpty(status)?null:status),("@q",SqlDbType.NVarChar,search) }).ToArray();
         var total = await Rows(c, null, "SELECT COUNT(*) AS total" + join, ct, ps);
-        var rows = await Rows(c, null, "SELECT " + (resource ? ResourceColumns : AssignmentColumns) + join + " ORDER BY " + (resource ? "r.CreatedAtUtc DESC,r.ResourceId" : "a.DueAtUtc DESC,a.AssignmentId") + " OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;", ct, ps);
+        var rows = await Rows(c, null, "SELECT " + (resource ? ResourceColumns : AssignmentColumns) + (own ? ",own.SubmissionStatus AS submissionStatus,own.Score AS score,todo.Actionable AS actionable" : "") + join + " ORDER BY " + (resource ? "r.CreatedAtUtc DESC,r.ResourceId" : (own ? "todo.Actionable DESC,CASE WHEN todo.Actionable=1 THEN a.DueAtUtc END," : "") + "a.DueAtUtc DESC,a.AssignmentId") + " OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;", ct, ps);
         return new
         {
             records = rows,

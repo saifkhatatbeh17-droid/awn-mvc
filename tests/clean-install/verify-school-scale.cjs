@@ -161,9 +161,24 @@ const uuid = () => crypto.randomUUID();
     const studentName = app.sql(`SELECT TOP 1 u.Username FROM people.StudentEnrollment e JOIN people.StudentProfile sp ON sp.StudentId=e.StudentId JOIN security.UserAccount u ON u.PersonId=sp.PersonId WHERE e.ClassSectionId='${assignment.section.id}' ORDER BY u.Username;`);
     const student = client(app.base, "student");
     await student.login(studentName, password, { retry: false });
+    const listed = async () => (await student.request(L + "/assignments")).data.records.find((x) => x.id === homework);
+    let own = await listed();
+    check("the student's list asks for homework that is not handed in", own?.actionable === true && own.submissionStatus === null && own.score === null, JSON.stringify(own));
     const sub = (await student.request(`${L}/assignments/${homework}/submission`)).data;
     r = await student.request(`${L}/assignments/${homework}/submission`, "PUT", { revision: sub?.revision ?? null, text: "الحل", fileIds: [], submit: true });
     check("a student hands in the homework", r.status === 200, `${r.status} ${r.text.slice(0, 200)}`);
+    own = await listed();
+    check("handed-in homework no longer asks for work", own?.actionable === false && own.submissionStatus === "submitted", JSON.stringify(own));
+    const review = async (body) => {
+      const mine = (await teacher.request(`${L}/assignments/${homework}`)).data.submissions[0];
+      return teacher.request(`${L}/assignments/${homework}/submissions/${mine.id}/review`, "POST", { revision: mine.revision, score: null, feedback: null, ...body });
+    };
+    r = await review({ action: "grade", score: 9, feedback: "أحسنت" });
+    own = await listed();
+    check("the list hides a grade the teacher has not released", r.status === 200 && own?.submissionStatus === "graded" && own.score === null, `${r.status} ${JSON.stringify(own)}`);
+    r = await review({ action: "release" });
+    own = await listed();
+    check("the list shows a released grade", r.status === 200 && own?.score === 9 && own.actionable === false, `${r.status} ${JSON.stringify(own)}`);
     error = sqlError(`SET QUOTED_IDENTIFIER ON;UPDATE x SET Score=50 FROM learning.SubmissionRevision x JOIN learning.Submission s ON s.SubmissionId=x.SubmissionId WHERE s.AssignmentId='${homework}';`);
     check("the database refuses a homework mark above its maximum", error.includes("SubmissionScore"), error.slice(0, 300));
   } catch (e) {
