@@ -18,6 +18,11 @@ public sealed record CoverInput(Guid? LeaveId, Guid LessonId, Guid SubstituteId,
 public sealed record CoverDecisionInput([Required, StringLength(1000)] string Note);
 public sealed partial class LeaveService(SqlAccountStore accounts)
 {
+    // Requests that need a decision come first, wherever they fall in the history.
+    private const string Phase = "CASE WHEN l.Status='submitted' AND l.ReviewRoleCode='admin' THEN 'waiting' WHEN l.Status='submitted' THEN 'principal' WHEN l.Status='approved' AND l.EndDate>=@today THEN 'current' ELSE 'past' END";
+    private const string ReviewOrder = "CASE ph.Phase WHEN 'waiting' THEN 0 WHEN 'principal' THEN 1 WHEN 'current' THEN 2 ELSE 3 END,CASE WHEN ph.Phase<>'past' THEN l.StartDate END,l.StartDate DESC,l.LeaveRequestId";
+    // The same balance ApplyUsage draws from when the request is approved.
+    private const string Balance = "CASE WHEN l.Status='submitted' AND l.LeaveTypeCode<>'departure' THEN (SELECT TOP(1) en.EntitledDays-COALESCE((SELECT SUM(us.DaysUsed) FROM attendance.LeaveUsage us WHERE us.LeaveEntitlementId=en.LeaveEntitlementId),0) FROM attendance.LeaveEntitlement en WHERE en.SchoolId=l.SchoolId AND en.EmployeeId=l.EmployeeId AND en.LeaveTypeCode=l.LeaveTypeCode AND en.PeriodStart<=l.EndDate AND en.PeriodEnd>=l.StartDate ORDER BY en.PeriodStart) END";
     public async Task<object> ListAsync(AccountSession a, Guid? requested, int offset, int limit, CancellationToken ct, bool ownOnly = false)
     {
         Paging(offset, limit);
@@ -27,15 +32,15 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         var manage = !ownOnly && await awn_mvc.AccountManagement.SqlPermissionGate.AllowsAsync(c, null, a, "leave.decide", ct);
         if (manage && a.Role is not ("principal" or "admin"))
             throw new OperationProblem(403, "مراجعة الإجازات من صلاحية مدير المدرسة أو الأدمن.");
-        await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
+        var scope = await Scope(c, null, a, school, manage ? "leave.decide" : "leave.request", ct);
         Guid? employee = manage ? null : await Employee(c, null, a, school, ct);
-        var sql = "FROM attendance.LeaveRequest l JOIN people.EmployeeProfile e ON e.EmployeeId=l.EmployeeId JOIN people.Person p ON p.PersonId=e.PersonId OUTER APPLY(SELECT TOP(1) ld.Note,ld.OccurredAtUtc,ld.ActorUserId FROM attendance.LeaveDecision ld WHERE ld.SchoolId=l.SchoolId AND ld.LeaveRequestId=l.LeaveRequestId ORDER BY ld.OccurredAtUtc DESC,ld.LeaveDecisionId DESC) decision LEFT JOIN security.UserAccount reviewer ON reviewer.UserId=decision.ActorUserId LEFT JOIN people.Person rp ON rp.PersonId=reviewer.PersonId WHERE l.SchoolId=@s AND(@e IS NULL OR l.EmployeeId=@e)";
+        var sql = "FROM attendance.LeaveRequest l JOIN people.EmployeeProfile e ON e.EmployeeId=l.EmployeeId JOIN people.Person p ON p.PersonId=e.PersonId OUTER APPLY(SELECT TOP(1) ld.Note,ld.OccurredAtUtc,ld.ActorUserId FROM attendance.LeaveDecision ld WHERE ld.SchoolId=l.SchoolId AND ld.LeaveRequestId=l.LeaveRequestId ORDER BY ld.OccurredAtUtc DESC,ld.LeaveDecisionId DESC) decision LEFT JOIN security.UserAccount reviewer ON reviewer.UserId=decision.ActorUserId LEFT JOIN people.Person rp ON rp.PersonId=reviewer.PersonId CROSS APPLY(SELECT " + Phase + " AS Phase) ph WHERE l.SchoolId=@s AND(@e IS NULL OR l.EmployeeId=@e)";
         if(manage && a.Role == "principal") sql += " AND l.ReviewRoleCode='principal'";
-        var ps = new (string, SqlDbType, object?)[] { ("@actor", SqlDbType.UniqueIdentifier, a.Id), ("@s", SqlDbType.UniqueIdentifier, school), ("@e", SqlDbType.UniqueIdentifier, employee), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
+        var ps = new (string, SqlDbType, object?)[] { ("@actor", SqlDbType.UniqueIdentifier, a.Id), ("@s", SqlDbType.UniqueIdentifier, school), ("@e", SqlDbType.UniqueIdentifier, employee), ("@today", SqlDbType.Date, scope.Today.ToDateTime(TimeOnly.MinValue)), ("@offset", SqlDbType.Int, offset), ("@limit", SqlDbType.Int, limit) };
         await using var count = Command(c, null, "SELECT COUNT(*) " + sql, ps);
         var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
         var records = new List<object>();
-        await using (var cmd = Command(c, null, "SELECT CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM security.UserAccount own WHERE own.PersonId=e.PersonId AND own.UserId=@actor) THEN 1 ELSE 0 END) AS isOwn,l.LeaveRequestId AS id,l.EmployeeId AS employeeId,CONCAT(p.GivenName,N' ',p.FamilyName) AS employeeName,l.LeaveTypeCode AS leaveType,l.StartDate AS startDate,l.EndDate AS endDate,l.StartTimeLocal AS startTime,l.EndTimeLocal AS endTime,l.Status AS status,l.ReviewRoleCode AS reviewRole,l.Reason AS reason,l.AttachmentFileObjectId AS fileId,l.RowVersion AS revision,l.SubmittedAtUtc AS submittedAt,decision.Note AS decisionNote,CONVERT(varchar(33),decision.OccurredAtUtc,126)+'Z' AS decidedAt,COALESCE(NULLIF(CONCAT(rp.GivenName,N' ',rp.FamilyName),N' '),reviewer.Username) AS reviewerName " + sql + " ORDER BY l.SubmittedAtUtc DESC,l.LeaveRequestId OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
+        await using (var cmd = Command(c, null, "SELECT CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM security.UserAccount own WHERE own.PersonId=e.PersonId AND own.UserId=@actor) THEN 1 ELSE 0 END) AS isOwn,l.LeaveRequestId AS id,l.EmployeeId AS employeeId,CONCAT(p.GivenName,N' ',p.FamilyName) AS employeeName,l.LeaveTypeCode AS leaveType,l.StartDate AS startDate,l.EndDate AS endDate,l.StartTimeLocal AS startTime,l.EndTimeLocal AS endTime,l.Status AS status,l.ReviewRoleCode AS reviewRole,l.Reason AS reason,l.AttachmentFileObjectId AS fileId,l.RowVersion AS revision,l.SubmittedAtUtc AS submittedAt,decision.Note AS decisionNote,CONVERT(varchar(33),decision.OccurredAtUtc,126)+'Z' AS decidedAt,COALESCE(NULLIF(CONCAT(rp.GivenName,N' ',rp.FamilyName),N' '),reviewer.Username) AS reviewerName,ph.Phase AS phase," + Balance + " AS balanceDays " + sql + " ORDER BY " + (manage ? ReviewOrder : "l.SubmittedAtUtc DESC,l.LeaveRequestId") + " OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;", ps))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
                 records.Add(Row(r));
@@ -43,6 +48,7 @@ public sealed partial class LeaveService(SqlAccountStore accounts)
         {
             records,
             total,
+            today = scope.Today,
             offset,
             limit
         };

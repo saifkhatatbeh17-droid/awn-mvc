@@ -280,16 +280,70 @@
     const c = p?.content || {};
     return `<form data-wf-form="plan-save"><fieldset ${p ? "disabled" : ""}><label>الإسناد<select name="assignmentId" required><option value="">اختر المادة والشعبة</option>${assignments.map((r) => option(r.id, r.name, p?.assignmentId)).join("")}</select></label><label>نوع الخطة<select name="planType">${option("daily", "يومية", p?.planType || s.type || "daily")}${option("term", "فصلية", p?.planType || s.type)}</select></label></fieldset>${field("title", "عنوان الخطة", "text", p?.title || "", true, 200)}${field("lessonDate", "تاريخ الخطة اليومية — يترك فارغًا للفصلية", "date", c.lessonDate || "", false)}${area("objectives", "الأهداف", c.objectives || "", 5000)}${area("activities", "الأنشطة", c.activities || "", 10000)}${area("assessment", "التقييم", c.assessment || "", 5000)}<label>المصادر<textarea name="resources" maxlength="3000">${esc(c.resources)}</textarea></label>${attachments(s)}${field("note", "سبب الحفظ")}<button>حفظ نسخة الخطة</button></form>`;
   }
+  function dateLabel(value, options = { day: "numeric", month: "long", year: "numeric" }) {
+    if (!value) return "—";
+    const parsed = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
+    return Number.isNaN(parsed.getTime()) ? esc(value) : new Intl.DateTimeFormat("ar-JO-u-nu-latn", { ...options, timeZone: "UTC" }).format(parsed);
+  }
+  const dayCount = (n) => (n === 1 ? "يوم واحد" : n === 2 ? "يومان" : `${n} ${n % 100 >= 3 && n % 100 <= 10 ? "أيام" : "يومًا"}`);
+  function leavePeriod(r, today) {
+    const sameYear = [r.startDate, r.endDate].every((d) => String(d).slice(0, 4) === String(today).slice(0, 4)),
+      year = sameYear ? {} : { year: "numeric" };
+    if (r.leaveType === "departure" || r.startDate === r.endDate)
+      return `<strong>${dateLabel(r.startDate, { weekday: "long", day: "numeric", month: "long", ...year })}</strong><span>${r.leaveType === "departure" ? `من <bdi>${esc(String(r.startTime || "").slice(0, 5))}</bdi> إلى <bdi>${esc(String(r.endTime || "").slice(0, 5))}</bdi>` : dayCount(1)}</span>`;
+    const days = Math.round((Date.parse(r.endDate) - Date.parse(r.startDate)) / 864e5) + 1,
+      short = { day: "numeric", month: "long", ...year },
+      sameMonth = String(r.startDate).slice(0, 7) === String(r.endDate).slice(0, 7);
+    return `<strong>${dateLabel(r.startDate, sameMonth ? { day: "numeric" } : short)} – ${dateLabel(r.endDate, short)}</strong><span>${dayCount(days)}</span>`;
+  }
+  function leaveRow(s, r, today) {
+    const name = esc(r.employeeName),
+      waiting = r.status === "submitted",
+      now = r.phase === "current" && r.startDate <= today,
+      state = r.phase === "current" ? (now ? ["done", r.leaveType === "departure" ? "مغادرة اليوم" : "في إجازة اليوم"] : ["info", "قادمة"])
+        : { approved: ["closed", "معتمدة"], rejected: ["warn", "مرفوضة"], cancelled: ["closed", "ملغاة"], withdrawn: ["closed", "سحبها الموظف"] }[r.status] || ["closed", text(r.status)],
+      balance = waiting && r.balanceDays !== null && r.balanceDays !== undefined;
+    const form = (body) => `<form data-wf-form="leave-decision" data-wf-id="${esc(r.id)}" novalidate>${body}</form>`;
+    let action = "";
+    if (waiting && r.isOwn) action = `<details class="lv-decision"><summary>سحب طلبي</summary>${form(`${field("note", "سبب السحب", "text", "", true, 1000)}<div class="lv-buttons"><button name="action" value="withdrawn">سحب الطلب</button></div>`)}</details>`;
+    else if (waiting) action = `<details class="lv-decision"><summary aria-label="مراجعة طلب ${name}">مراجعة</summary>${form(`${field("note", "ملاحظة القرار — تظهر للموظف", "text", "", true, 1000)}${balance ? `<label>الأيام المحتسبة من رصيده<input name="daysUsed" type="number" min="0.01" step="0.01" data-balance="${esc(r.balanceDays)}" data-days="${Math.round((Date.parse(r.endDate) - Date.parse(r.startDate)) / 864e5) + 1}"><small>المتبقي من رصيده: ${esc(r.balanceDays)}. مطلوبة عند الاعتماد.</small></label>` : r.leaveType === "departure" ? "" : '<p class="sa-muted">لا رصيد مضبوطًا لهذا النوع والفترة، فلن تُخصم أيام عند الاعتماد.</p>'}<div class="lv-buttons"><button name="action" value="approved" class="sa-primary">اعتماد</button><button name="action" value="rejected">رفض</button></div>`)}</details>`;
+    else if (r.status === "approved" && !r.isOwn) action = `<details class="lv-decision lv-cancel"><summary aria-label="إلغاء إجازة ${name}">إلغاء</summary>${form(`<p class="sa-muted">يُلغى الإذن وتُلغى معه حصص التغطية الفعالة، وتعود الأيام المحتسبة إلى الرصيد.</p>${field("note", "سبب الإلغاء", "text", "", true, 1000)}<div class="lv-buttons"><button name="action" value="cancelled" class="lv-danger">إلغاء الإجازة</button></div>`)}</details>`;
+    return `<li class="sa-row lv-row"><div><h3>${name}</h3><p>${r.leaveType === "departure" ? "مغادرة" : `إجازة ${text(r.leaveType)}`}</p></div><div class="sa-row-due">${leavePeriod(r, today)}</div><div class="lv-reason">${waiting ? "" : `<span class="sa-state sa-state--${state[0]}">${state[1]}</span>`}<p>${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">عرض المرفق</a>` : ""}${r.decisionNote ? `<p class="lv-note"><b>${r.reviewerName ? esc(r.reviewerName) : "ملاحظة القرار"}:</b> ${esc(r.decisionNote)}</p>` : ""}</div>${action}</li>`;
+  }
+  // Shows each problem under its own field, in Arabic, and moves to the first one.
+  function leaveFormValid(form, action) {
+    const { note, daysUsed: days } = form.elements,
+      problems = [];
+    if (!note.value.trim()) problems.push([note, action === "cancelled" || action === "withdrawn" ? "اكتب السبب." : "اكتب ملاحظة القرار."]);
+    if (days && action === "approved") {
+      const value = Number(days.value),
+        most = Math.min(Number(days.dataset.balance), Number(days.dataset.days));
+      if (!days.value) problems.push([days, "أدخل الأيام المحتسبة من الرصيد."]);
+      else if (!(value > 0) || days.validity.stepMismatch) problems.push([days, "أدخل عددًا أكبر من صفر، بمنزلتين عشريتين على الأكثر."]);
+      else if (value > most) problems.push([days, most > 0 ? `الحد الأعلى ${most}، وفق مدة الطلب والرصيد المتبقي.` : "لا يوجد رصيد متبقٍ لاحتساب هذه الإجازة."]);
+    }
+    form.querySelectorAll(".lv-error").forEach((n) => n.remove());
+    form.querySelectorAll("[aria-invalid]").forEach((n) => { n.removeAttribute("aria-invalid"); n.removeAttribute("aria-describedby"); });
+    for (const [input, problem] of problems) {
+      const id = `lv-${input.name}-${form.dataset.wfId}`;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", id);
+      input.closest("label").insertAdjacentHTML("afterend", `<p class="lv-error" id="${esc(id)}">${esc(problem)}</p>`);
+    }
+    problems[0]?.[0].focus();
+    return !problems.length;
+  }
+  function leaveRegister(s, data) {
+    const groups = [["waiting", "بانتظار قرارك"], ["principal", "بانتظار قرار المدير"], ["current", "الحالية والقادمة"], ["past", "السابقة"]]
+      .map(([phase, title]) => [title, data.records.filter((r) => r.phase === phase)])
+      .filter(([, rows]) => rows.length);
+    shell(s, `<section class="sql-card sa-workspace lv-workspace">${groups.length ? groups.map(([title, rows]) => `<section class="sa-group"><h2>${title}</h2><ul class="sa-list">${rows.map((r) => leaveRow(s, r, data.today)).join("")}</ul></section>`).join("") : '<div class="sa-empty"><h2>لا توجد طلبات بعد</h2><p>تظهر هنا طلبات الإجازة والمغادرة فور إرسالها من الموظفين.</p></div>'}${data.total > 20 ? page(s, data.total, data.records.length) : ""}</section>`);
+  }
   function principalLeaveReview(s, data) {
     const orderedRecords = [...data.records].sort((a, b) => Number(b.status === "submitted" && !b.isOwn) - Number(a.status === "submitted" && !a.isOwn));
     const cards = orderedRecords.map(r => {
       const submitted = r.status === "submitted";
       const canDecide = !r.isOwn && (submitted || r.status === "approved");
-      const dateLabel = value => {
-        if (!value) return "—";
-        const parsed = new Date(`${String(value).slice(0, 10)}T12:00:00Z`);
-        return Number.isNaN(parsed.getTime()) ? esc(value) : new Intl.DateTimeFormat("ar-JO-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(parsed);
-      };
       const statusLabel = submitted ? "بانتظار قرار المدير" : text(r.status);
       const dateRange = r.leaveType === "departure"
         ? `${dateLabel(r.startDate)} · ${String(r.startTime || "").slice(0, 5)}–${String(r.endTime || "").slice(0, 5)}`
@@ -315,7 +369,7 @@
         ${canDecide ? `<details class="pd-leave-decision" ${submitted ? "" : ""}>
           <summary>${submitted ? "مراجعة الطلب واتخاذ القرار" : "إدارة الإجازة المعتمدة"}</summary>
           <form data-wf-form="leave-decision" data-wf-id="${esc(r.id)}" aria-label="قرار ${r.leaveType === "departure" ? "المغادرة" : "الإجازة"} لـ ${esc(r.employeeName)}">
-            <div class="pd-leave-decision-fields">${field("note", submitted ? "ملاحظة القرار · اختيارية" : "سبب الإلغاء", "text", "", !submitted, 1000)}
+            <div class="pd-leave-decision-fields">${field("note", submitted ? "ملاحظة القرار — تظهر للموظف" : "سبب الإلغاء", "text", "", true, 1000)}
             ${submitted ? field("daysUsed", "أيام الرصيد المحتسبة · عند الحاجة", "number", "", false) : ""}</div>
             ${submitted ? '<div class="pd-decision-actions"><button type="submit" name="action" value="approved" class="pd-primary"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>موافقة</button><button type="submit" name="action" value="rejected" class="pd-danger"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>رفض الطلب</button></div>' : '<div class="pd-decision-actions"><button type="submit" name="action" value="cancelled" class="pd-danger">إلغاء الإجازة وتغطياتها الفعالة</button></div>'}
           </form></details>` : r.isOwn ? "" : ""}
@@ -336,6 +390,10 @@
       principalLeaveReview(s, data);
       return;
     }
+    if (s.role === "admin" && !s.ownOnly) {
+      leaveRegister(s, data);
+      return;
+    }
     if(s.role==='teacher'){
       shell(s,AwnTeacherLeave.template(s,data,files(s)));
       AwnTeacherLeave.sync(s.host.querySelector('[data-wf-form="leave-create"]'));
@@ -345,7 +403,7 @@
       s,
       box(
         "الإجازات والمغادرات",
-        `${s.role === "teacher" || s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>${s.role === "principal" && s.ownOnly ? "إرسال إلى إدارة النظام" : "إرسال الطلب"}</button>${s.role === "principal" && s.ownOnly ? "<p>تراجع طلبك إدارة النظام للموافقة أو الرفض.</p>" : ""}</form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" || (!r.isOwn && !s.ownOnly && s.role !== "teacher" && r.status === "approved") ? `${r.status === "approved" && !r.isOwn && !s.ownOnly && s.role !== "teacher" ? '<details class="wf-cancel"><summary>إلغاء هذه الإجازة</summary><p>يُلغى الإذن وتُلغى معه حصص التغطية الفعالة. اكتب سبب الإلغاء.</p>' : ""}<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}${!r.isOwn && !s.ownOnly && s.role !== "teacher" ? field("daysUsed", "الأيام المحتسبة عند وجود رصيد — للاعتماد فقط", "number", "", false) : ""}${r.isOwn || s.role === "teacher" || s.ownOnly ? '<button name="action" value="withdrawn">سحب الطلب</button>' : r.status === "submitted" ? '<button name="action" value="approved">اعتماد</button><button name="action" value="rejected">رفض</button>' : '<button name="action" value="cancelled">إلغاء الإجازة وتغطياتها الفعالة</button>'}</form>${r.status === "approved" && !r.isOwn && !s.ownOnly && s.role !== "teacher" ? "</details>" : ""}` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
+        `${s.ownOnly ? `<form data-wf-form="leave-create"><label>نوع الطلب<select name="leaveType">${["annual", "sick", "personal", "unpaid", "departure"].map((k) => option(k, labels[k], "personal")).join("")}</select></label>${field("startDate", "من تاريخ", "date")}${field("endDate", "إلى تاريخ", "date")}${field("startTime", "بداية المغادرة فقط", "time", "", false)}${field("endTime", "نهاية المغادرة فقط", "time", "", false)}${area("reason", "سبب الطلب", "", 2000)}${attachments(s)}<button>${s.role === "principal" && s.ownOnly ? "إرسال إلى إدارة النظام" : "إرسال الطلب"}</button>${s.role === "principal" && s.ownOnly ? "<p>تراجع طلبك إدارة النظام للموافقة أو الرفض.</p>" : ""}</form>` : ""}${data.records.length ? data.records.map((r) => `<article class="sql-card"><h3>${esc(r.employeeName)} · ${text(r.leaveType)}</h3><p>${esc(r.startDate)} — ${esc(r.endDate)} ${r.startTime ? esc(r.startTime) + "–" + esc(r.endTime) : ""}</p><p>${text(r.status)} · ${esc(r.reason)}</p>${r.fileId ? `<a href="/api/files/${esc(r.fileId)}?${query(s)}" target="_blank" rel="noopener">تحميل المرفق</a>` : ""}${r.status === "submitted" ? `<form data-wf-form="leave-decision" data-wf-id="${r.id}">${field("note", "سبب القرار")}<button name="action" value="withdrawn">سحب الطلب</button></form>` : ""}</article>`).join("") : "<p>لا توجد طلبات متاحة.</p>"}${page(s, data.total, data.records.length)}`,
       ),
     );
   }
@@ -823,7 +881,8 @@
       s = host && states.get(host);
     if (!s) return;
     e.preventDefault();
-    if (s.busy || !form.reportValidity()) return;
+    const inRegister = Boolean(form.closest(".lv-workspace"));
+    if (s.busy || !(inRegister ? leaveFormValid(form, e.submitter?.value) : form.reportValidity())) return;
     const f = Object.fromEntries(new FormData(form)),
       kind = form.dataset.wfForm,
       action = e.submitter?.value;
@@ -835,6 +894,9 @@
       if (group) { group.tabIndex = -1; group.focus(); }
       return;
     }
+    if (inRegister && action !== "approved") delete f.daysUsed;
+    const decided = kind === "leave-decision" && s.rows.find((r) => r.id === form.dataset.wfId),
+      question = decided && { approved: "اعتماد طلب", rejected: "رفض طلب", cancelled: "إلغاء إجازة", withdrawn: "سحب طلب" }[action];
     if (
       [
         "attendance-save",
@@ -846,11 +908,13 @@
         "access-revoke",
       ].includes(kind) && !(kind === 'attendance-save' && s.role === 'teacher' && action === 'draft') &&
       !(kind === "cover-cancel" && s.coverHistory) &&
-      !confirm("تأكيد تنفيذ الإجراء وحفظه؟")
+      !confirm(question && decided.employeeName ? `${question} ${decided.employeeName}؟` : "تأكيد تنفيذ الإجراء وحفظه؟")
     )
       return;
     if (kind === "plan-save" && action === "submit-review" && !confirm("سيتم حفظ أحدث تعديلاتك وإرسال الخطة إلى المدير والمشرف التربوي للاعتماد. هل تريد الإرسال؟")) return;
     message(s, "جارٍ تنفيذ الإجراء…");
+    const label = inRegister && e.submitter.textContent;
+    if (inRegister) e.submitter.textContent = "جارٍ الحفظ…";
     s.busy = true;
     for (const [n] of controls) n.disabled = true;
     try {
@@ -1140,8 +1204,8 @@
       if (kind === "visit-decision" && action === "correct") s.editing = data.id;
       if (kind === "leave-create") s.files = [];
       await render(s);
-      message(s, kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى إدارة النظام للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):"تم حفظ الإجراء وتحديث البيانات.");
-      if (kind === "leave-decision" && s.role === "principal" && !s.ownOnly) {
+      message(s, kind==='leave-create'?(s.role==='principal'?'تم إرسال طلبك إلى إدارة النظام للموافقة أو الرفض.':'تم إرسال طلبك للمدير. يمكنك متابعة القرار في سجل طلباتك.'):inRegister?`${{ approved: "تم اعتماد طلب", rejected: "تم رفض طلب", cancelled: "تم إلغاء إجازة", withdrawn: "تم سحب طلب" }[action]} ${decided.employeeName}.`:"تم حفظ الإجراء وتحديث البيانات.");
+      if (kind === "leave-decision" && ["principal", "admin"].includes(s.role) && !s.ownOnly) {
         s.host.querySelector("[data-wf-message]")?.focus();
       }
       if (kind === "cover-cancel") s.onCoverCancelled?.();
@@ -1153,6 +1217,7 @@
       );
     } finally {
       s.busy = false;
+      if (inRegister) e.submitter.textContent = label;
       for (const [n, disabled] of controls) n.disabled = disabled;
     }
   });

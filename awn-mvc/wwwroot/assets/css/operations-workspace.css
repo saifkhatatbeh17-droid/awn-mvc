@@ -691,3 +691,30 @@ html[dir="ltr"] button.dept-tool:hover .dept-tool__go { transform: scaleX(-1) tr
 #admin-main [data-panel="timetable-setup"] .school-admin-groups { flex-direction: row; flex-wrap: wrap; gap: 8px; }
 #admin-main [data-panel="timetable-setup"] .school-admin-groups > .school-admin-section { width: auto; flex: 0 0 auto; }
 #admin-main label:has(> select[data-timetable-school] > option:only-child) { display: none; }
+
+/* Leave register: shares the .sa-* rows in learning-workspace.css. */
+.lv-workspace .lv-row { align-items:start; }
+.lv-row .lv-reason p { margin:0; overflow-wrap:anywhere; }
+.lv-row .lv-reason .sa-state { margin-bottom:4px; }
+.lv-row .lv-reason a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; color:var(--color-brand); }
+.lv-row .lv-note { margin-top:4px; }
+.sql-role-dashboard .lv-decision { min-width:0; padding:0; border:0; }
+.lv-decision>summary { display:flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border:1px solid var(--color-brand); border-radius:10px; color:var(--color-brand); font-weight:600; font-size:14px; cursor:pointer; list-style:none; }
+.lv-decision>summary::-webkit-details-marker { display:none; }
+.lv-decision>summary:hover { background:var(--color-brand-soft); }
+.lv-decision>summary:focus-visible { outline:3px solid var(--color-focus-ring); outline-offset:3px; }
+.lv-cancel>summary { border-color:transparent; color:var(--color-text-muted); font-weight:400; }
+.lv-decision[open] { grid-column:1/-1; }
+.lv-decision[open]>summary { width:116px; margin-inline-start:auto; }
+.sql-role-dashboard .lv-decision form { display:grid; gap:14px; margin:10px 0 0; padding:16px; border:0; border-radius:12px; background:var(--color-surface-raised); }
+.lv-decision form p { margin:0; }
+.lv-decision label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+.lv-decision small { font-size:13px; font-weight:400; color:var(--color-text-muted); }
+.sql-role-dashboard .lv-decision input[aria-invalid="true"] { border-color:var(--color-danger); }
+.lv-decision form .lv-error { margin-top:-8px; font-size:13px; color:var(--color-danger); }
+.sql-role-dashboard [data-wf-message]:has(+ .lv-workspace):not(:empty) { position:sticky; top:calc(var(--topbar-height,64px) + 8px); z-index:3; padding:10px 16px; border-radius:10px; background:var(--color-success-soft); color:var(--color-success); }
+.sql-role-dashboard [data-wf-message][role="alert"]:has(+ .lv-workspace):not(:empty) { background:var(--color-danger-soft); color:var(--color-danger); }
+.lv-decision :is(input,button),.lv-decision>summary { scroll-margin-top:calc(var(--topbar-height,64px) + 72px); }
+.lv-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+.sql-role-dashboard .lv-workspace .lv-danger { border-color:var(--color-danger); color:var(--color-danger); }
+@media(max-width:700px) { .lv-decision[open]>summary { width:auto; } .lv-buttons button { flex:1; } }
