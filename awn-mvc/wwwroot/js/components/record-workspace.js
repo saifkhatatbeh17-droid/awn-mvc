@@ -43,16 +43,16 @@
     const form=host.querySelector('[data-people-form],[data-enrollment-form],[data-links-form]');
     if(!form)return;
     const grid=document.createElement('div');grid.className='record-grid';list.before(grid);grid.append(list);
-    const editor=document.createElement('aside');editor.className='record-editor';editor.hidden=!editing&&articles.length>0;grid.append(editor);editor.append(form);
+    const editor=document.createElement('aside');editor.className='record-editor';editor.hidden=!editing&&(module==='people'||articles.length>0);grid.append(editor);editor.append(form);
     const editorTitle=form.querySelector(':scope > h3'),header=document.createElement('header');header.className='record-editor-heading';
     const badge=document.createElement('span');badge.className='record-editor-icon';badge.append(svg(editing?'edit':'person'));header.append(badge);
     const titleBox=document.createElement('div');if(editorTitle){editorTitle.id='record-editor-title';titleBox.append(editorTitle);editor.setAttribute('aria-labelledby',editorTitle.id);}
-    const subtitle=document.createElement('p');subtitle.textContent=options.formHint;titleBox.append(subtitle);header.append(titleBox);form.prepend(header);
+    if(options.formHint){const subtitle=document.createElement('p');subtitle.textContent=options.formHint;titleBox.append(subtitle);}header.append(titleBox);form.prepend(header);
     if(module==='people') {
       const labels=[...form.querySelectorAll(':scope > label')],take=names=>labels.filter(label=>names.includes(label.querySelector('[name]')?.name));
       const identity=take(['givenName','middleName','familyName','preferredName']);if(identity.length)form.insertBefore(fieldset('البيانات الشخصية',identity),header.nextSibling);
       const work=take(['number','specialization','hireDate','terminationDate','status']);if(work.length)form.append(fieldset(options.kind==='employees'?'البيانات الوظيفية':'بيانات الملف',work));
-      const optional=take(['dateOfBirth','email','phone']);if(optional.length){const details=document.createElement('details'),summary=document.createElement('summary');details.className='record-optional';summary.textContent='بيانات إضافية · الميلاد والتواصل';details.append(summary,fieldset('بيانات إضافية',optional));form.append(details);}
+      const optional=take(['dateOfBirth','email','phone']);if(optional.length){const details=document.createElement('details'),summary=document.createElement('summary');details.className='record-optional';details.open=editing&&optional.some(label=>label.querySelector('input').value);summary.textContent='بيانات إضافية · الميلاد والتواصل';details.append(summary,fieldset('بيانات إضافية',optional));form.append(details);}
       const account=form.querySelector(':scope > fieldset:not(.record-form-group)');if(account)header.after(account);
     }
     if(module==='enrollments') {
@@ -77,7 +77,9 @@
     grid.classList.toggle('has-editor',!editor.hidden);
     if(!editing){
       const add=document.createElement('button');add.type='button';add.className='record-button record-button--primary';add.append(svg('add'),document.createTextNode(options.addLabel));add.onclick=showEditor;heading?.append(add);
-      const close=document.createElement('button');close.type='button';close.className='record-button record-button--quiet record-editor-close';close.setAttribute('aria-label','طي نموذج الإضافة');close.append(svg('close'));close.onclick=()=>{editor.hidden=true;grid.classList.remove('has-editor');add.focus();};header.append(close);
+      const close=document.createElement('button');close.type='button';close.className='record-button record-button--quiet record-editor-close';if(options.backLabel)close.textContent=options.backLabel;else{close.setAttribute('aria-label','طي نموذج الإضافة');close.append(svg('close'));}close.onclick=()=>{editor.hidden=true;grid.classList.remove('has-editor');add.focus();};header.append(close);
+    } else if(options.backLabel){
+      const back=document.createElement('button');back.type='button';back.className='record-button record-button--quiet record-editor-close';back.dataset.peopleCancel='';back.textContent=options.backLabel;header.append(back);
     }
   }
   window.AwnRecordLayout=Object.freeze({mount});
