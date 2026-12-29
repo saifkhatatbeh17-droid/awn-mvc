@@ -1077,7 +1077,7 @@ async function renderStudentOverview() {
                     `<div class="reh-list-item">
                       <div>
                         <strong>${esc(e.title || "اختبار إلكتروني")}</strong>
-                        <small>المدة: ${esc(e.durationMinutes ?? 30)} دقيقة · الدرجة: ${esc(e.totalMarks ?? 20)}</small>
+                        <small>المدة: ${esc(e.durationMinutes ?? 30)} دقيقة</small>
                       </div>
                       <span class="reh-status-pill" data-status="${esc(e.status || "published")}">${esc(statusLabel(e.status || "published"))}</span>
                     </div>`,

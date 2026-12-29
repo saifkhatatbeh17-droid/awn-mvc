@@ -30,7 +30,7 @@
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     };
   const form = (kind, body, attrs = "") =>
-    `<form data-as-form="${kind}" ${attrs}><fieldset>${body}<div class="sql-actions"><button type="submit">${kind === "answers" ? "حفظ الإجابات" : kind === "grading" ? "اعتماد التصحيح" : "حفظ"}</button>${btn("data-as-cancel", "العودة")}</div></fieldset></form>`;
+    `<form data-as-form="${kind}" ${attrs}><fieldset>${body}<div class="sql-actions"><button type="submit">${kind === "grading" ? "اعتماد التصحيح" : "حفظ"}</button>${btn("data-as-cancel", "العودة")}</div></fieldset></form>`;
   const live = () => {
     for (const s of states)
       if (!s.host.isConnected) {
@@ -55,20 +55,126 @@
     try {
       return await fn();
     } catch (e) {
+      const loading = s.role === "student" && s.host.querySelector("[data-as-loading]");
+      if (loading) loading.outerHTML = btn("data-as-refresh", "إعادة المحاولة");
       message(s, e.message, true);
     } finally {
       s.busy = false;
       s.host.removeAttribute("aria-busy");
     }
   }
-  function shell(s, html) {
+  function shell(s, html, bar = "") {
     clearInterval(s.timer);
     s.timer = null;
+    if (s.role === "student") {
+      const status = '<p data-as-message role="status" aria-live="polite"></p>';
+      s.host.innerHTML = `<section class="sql-card lw-workspace sa-workspace as-student">${bar ? `<div class="as-exam-bar">${bar}${status}</div>` : status}<div data-as-content>${html}</div></section>`;
+      s.dirty = false;
+      return;
+    }
     s.host.innerHTML = `<div class="sql-page-heading"><h2>بنك الأسئلة والاختبارات</h2>${btn("data-as-refresh", "تحديث البيانات")}</div><nav class="sql-actions awn-tabs" aria-label="أقسام التقييم">${s.role !== "student" ? btn(`data-as-view="bank" aria-pressed="${s.view === 'bank'}"`, "بنك الأسئلة") : ""}${btn(`data-as-view="exams" aria-pressed="${s.view !== 'bank'}"`, "الاختبارات")}</nav><p data-as-message role="status"></p><div data-as-content>${html}</div>`;
     s.dirty = false;
   }
   function pager(offset, limit, count, total) {
     return `<div class="sql-pagination">${btn('data-as-page="-1"', "السابق", offset === 0)}<span>${count ? offset + 1 : 0}–${offset + count} من ${total}</span>${btn('data-as-page="1"', "التالي", offset + count >= total)}</div>`;
+  }
+  // The student's own pages: what can be taken now, one exam's rules, then the paper itself.
+  const when = (v) =>
+    AwnUtils.dateTime(v, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).replace(/ (?=\d+:)| (?=[صم]$)/g, "\u00a0");
+  const minutes = (n) => new Intl.NumberFormat("ar-u-nu-latn", { style: "unit", unit: "minute", unitDisplay: "long" }).format(n);
+  function away(v, now) {
+    const ms = Date.parse(v) - Date.parse(now),
+      relative = new Intl.RelativeTimeFormat("ar-u-nu-latn");
+    if (ms < 36e5) return relative.format(Math.max(1, Math.ceil(ms / 6e4)), "minute");
+    return ms < 864e5 ? relative.format(Math.floor(ms / 36e5), "hour") : relative.format(Math.floor(ms / 864e5), "day");
+  }
+  const badge = ([tone, text]) => `<span class="sa-state sa-state--${tone}">${esc(text)}</span>`;
+  function examState(e) {
+    if (e.phase === "active") return ["warn", "محاولة جارية"];
+    if (e.phase === "open") return ["todo", e.attemptCount ? "بقيت لك محاولة" : "متاح الآن"];
+    if (e.phase === "upcoming") return ["info", "لم يبدأ بعد"];
+    if (e.score != null) return ["done", `العلامة: ${e.score} / ${e.maximumScore}`];
+    if (e.attemptStatus === "in_progress") return ["closed", "انتهى وقت محاولتك"];
+    return e.attemptStatus ? ["info", "قدّمته، بانتظار النتيجة"] : ["closed", "لم تقدّمه"];
+  }
+  const examTiming = (e, now) => (e.phase === "upcoming" ? `يبدأ ${away(e.opensAt, now)}` : ["active", "open"].includes(e.phase) ? `يُغلق ${away(e.closesAt, now)}` : "");
+  function studentExams(s, d) {
+    if (!d.records.length)
+      return '<div class="sa-empty"><h2>لا توجد اختبارات حتى الآن</h2><p>يظهر الاختبار هنا عندما ينشره معلمك لشعبتك.</p></div>';
+    const row = (e) => {
+      const now = ["active", "open"].includes(e.phase),
+        timing = examTiming(e, d.serverNow);
+      return `<li class="sa-row"><div><h3>${esc(e.title)}</h3><p>${esc(e.subjectName)} · ${esc(minutes(e.durationMinutes))}</p></div><div class="sa-row-due"><strong>${esc(when(now ? e.closesAt : e.opensAt))}</strong>${timing ? `<span>${esc(timing)}</span>` : ""}</div><div>${badge(examState(e))}</div>${btn(`data-as-exam="${esc(e.id)}" ${e.phase === "active" ? `data-as-attempt="${esc(e.activeAttemptId)}"` : ""} class="${now ? "sa-primary" : ""}" aria-label="${now ? "فتح" : "عرض"}: ${esc(e.title)}"`, e.phase === "active" ? "تابع الحل" : now ? "افتح الاختبار" : "عرض")}</li>`;
+    };
+    const group = (title, phases) => {
+      const rows = d.records.filter((e) => phases.includes(e.phase));
+      return rows.length ? `<section class="sa-group"><h2>${title}</h2><ul class="sa-list">${rows.map(row).join("")}</ul></section>` : "";
+    };
+    return group("متاح الآن", ["active", "open"]) + group("القادمة", ["upcoming"]) + group("السابقة", ["done"]) + (d.total > d.records.length ? pager(d.offset, d.limit, d.records.length, d.total) : "");
+  }
+  function studentExam(s) {
+    const { exam: e, attempts, serverNow } = s.detail,
+      timing = examTiming(e, serverNow),
+      can = ["active", "open"].includes(e.phase);
+    const attemptState = (a) =>
+      a.status === "in_progress" ? (a.id === e.activeAttemptId ? ["warn", "جارية"] : ["closed", "انتهى وقتها"]) : a.status === "void" ? ["closed", "ملغاة"] : a.status === "graded" && e.resultsReleasedAt ? ["done", "أُعلنت النتيجة"] : ["info", "بانتظار النتيجة"];
+    return `<div class="sa-detail">${btn('data-as-cancel class="sa-back"', "كل الاختبارات")}
+      <header class="sa-head"><div><h2>${esc(e.title)}</h2><p>${esc(e.subjectName)}</p></div>${badge(examState(e))}</header>
+      <dl class="sa-facts"><div><dt>يبدأ</dt><dd>${esc(when(e.opensAt))}${e.phase === "upcoming" ? `<small>${esc(timing)}</small>` : ""}</dd></div><div><dt>يُغلق</dt><dd>${esc(when(e.closesAt))}${can ? `<small>${esc(timing)}</small>` : ""}</dd></div><div><dt>المدة</dt><dd>${esc(minutes(e.durationMinutes))}</dd></div><div><dt>المحاولات</dt><dd>استخدمت ${esc(e.attemptCount)} من ${esc(e.maximumAttempts)}</dd></div></dl>
+      ${can ? `<section class="as-start"><h3>${e.phase === "active" ? "محاولتك ما زالت جارية" : "قبل أن تبدأ"}</h3><ul><li>يبدأ الوقت عند الضغط على «ابدأ الاختبار»، ولا يتوقف إذا أغلقت الصفحة.</li><li>ينتهي الاختبار عند موعد الإغلاق حتى لو بقي من مدتك وقت.</li><li>تُحفظ إجاباتك تلقائيًا، ويُسلَّم آخر حفظ عند انتهاء الوقت.</li></ul>${btn('data-as-start class="sa-primary"', e.phase === "active" ? "تابع الحل" : "ابدأ الاختبار")}</section>` : ""}
+      ${attempts.length ? `<section><h3>محاولاتك</h3><ul class="sa-list">${attempts.map((a) => `<li class="as-own-attempt"><div><strong>المحاولة ${esc(a.attemptNo)}</strong><p class="sa-muted">بدأت ${esc(when(a.startedAt))}</p></div>${badge(attemptState(a))}${btn(`data-as-attempt="${esc(a.id)}" aria-label="فتح المحاولة ${esc(a.attemptNo)}"`, a.id === e.activeAttemptId ? "تابع الحل" : "عرض")}</li>`).join("")}</ul></section>` : ""}</div>`;
+  }
+  const unanswered = (s, f) =>
+    answerPayload(s, f).flatMap(({ answer: a }, i) => (a === null || a.length === 0 || (typeof a === "string" && !a.trim()) ? [i + 1] : []));
+  function progress(s) {
+    const f = s.host.querySelector('[data-as-form="answers"]'),
+      n = s.host.querySelector("[data-as-progress]");
+    if (f && n) n.textContent = `أجبت عن ${s.detail.questions.length - unanswered(s, f).length} من ${s.detail.questions.length}`;
+  }
+  // A new page replaces the clicked button, so put keyboard and screen-reader users at its heading.
+  function toTop(s) {
+    const heading = s.host.querySelector("[data-as-content] h2");
+    if (s.role !== "student" || !heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    s.host.scrollIntoView?.({ block: "start" });
+  }
+  function studentAttempt(s, canAnswer) {
+    const d = s.detail,
+      a = d.attempt,
+      shown = (q, codes) => codes.map((code) => q.options.find((o) => o.code === code)?.text || code).join("، ");
+    const input = (q, i) => {
+      const v = q.answer;
+      if (q.type.includes("choice"))
+        return `${q.type === "multiple_choice" ? '<p class="sa-muted">اختر كل ما ينطبق.</p>' : ""}${q.options.map((o) => `<label class="as-option"><input type="${q.type === "single_choice" ? "radio" : "checkbox"}" name="answer-${esc(q.questionId)}" value="${esc(o.code)}" ${Array.isArray(v) && v.includes(o.code) ? "checked" : ""}><span>${esc(o.text)}</span></label>`).join("")}`;
+      return q.type === "numeric"
+        ? `<input class="as-number" aria-label="الإجابة الرقمية للسؤال ${i + 1}" type="number" step="any" min="-1000000000" max="1000000000" placeholder="اكتب الرقم" data-as-answer value="${esc(v ?? "")}">`
+        : `<textarea aria-label="الإجابة النصية للسؤال ${i + 1}" data-as-answer maxlength="10000" rows="4" placeholder="اكتب إجابتك هنا.">${esc(v ?? "")}</textarea>`;
+    };
+    const review = (q) => {
+      const v = q.answer,
+        text = Array.isArray(v) ? shown(q, v) : (v ?? "");
+      return `<p class="lw-prose">${text === "" ? '<span class="sa-muted">لم تجب عن هذا السؤال.</span>' : `<strong>إجابتك:</strong> ${esc(text)}`}</p>${d.resultsVisible ? `<p class="lw-prose"><strong>${q.type === "text" ? "إرشاد التصحيح" : "الإجابة الصحيحة"}:</strong> ${esc(q.type.includes("choice") ? shown(q, q.answerKey.correctCodes) : q.type === "numeric" ? q.answerKey.numericValue : q.answerKey.markingNotes || "حسب تصحيح المعلم")}</p>${q.feedback ? `<p class="lw-prose"><strong>ملاحظة المعلم:</strong> ${esc(q.feedback)}</p>` : ""}` : ""}`;
+    };
+    const mark = (q) =>
+      d.resultsVisible ? badge([q.score >= q.maximumScore ? "done" : q.score > 0 ? "warn" : "closed", `الدرجة: ${q.score ?? 0} / ${q.maximumScore}`]) : `<span class="sa-muted">العلامة ${esc(q.maximumScore)}</span>`;
+    const questions = d.questions
+      .map((q, i) => `<section class="as-question" role="group" aria-label="السؤال ${i + 1}: ${esc(q.prompt)}" data-as-response="${esc(q.questionId)}" data-type="${esc(q.type)}"><header><h3>السؤال ${i + 1}</h3>${mark(q)}</header><p class="as-prompt">${esc(q.prompt)}</p>${canAnswer ? input(q, i) : review(q)}</section>`)
+      .join("");
+    if (canAnswer) {
+      shell(
+        s,
+        `<div class="sa-detail"><h2 class="as-paper-title">${esc(a.title)}</h2><form data-as-form="answers" data-revision="${esc(a.revision)}"><fieldset>${questions}<div class="sql-actions">${btn('data-as-submit-attempt class="sa-primary"', "تسليم الاختبار")}<button type="submit">حفظ الآن</button>${btn("data-as-cancel", "الخروج مؤقتًا")}</div><p class="sa-muted">تُحفظ إجاباتك تلقائيًا كل 15 ثانية عند الاتصال. الخروج لا يوقف الوقت.</p></fieldset></form></div>`,
+        '<span data-as-progress></span><strong data-as-countdown role="timer" aria-label="الوقت المتبقي"></strong><span class="sa-hidden" role="status" data-as-warning></span>',
+      );
+      progress(s);
+      return;
+    }
+    const total = (key) => Number(d.questions.reduce((sum, q) => sum + Number(q[key] || 0), 0).toFixed(4));
+    shell(
+      s,
+      `<div class="sa-detail">${btn('data-as-cancel class="sa-back"', "العودة للاختبار")}<header class="sa-head"><div><h2>${esc(a.title)}</h2><p>بدأت ${esc(when(a.startedAt))}</p></div>${badge(d.resultsVisible ? ["done", `العلامة: ${total("score")} / ${total("maximumScore")}`] : a.status === "void" ? ["closed", "محاولة ملغاة"] : ["info", "بانتظار النتيجة"])}</header>${d.resultsVisible || a.status === "void" ? "" : '<div class="sa-note"><p>سُلّمت إجاباتك. تظهر الدرجة والإجابات الصحيحة بعد أن يعلن المعلم النتائج.</p></div>'}<div>${questions}</div></div>`,
+    );
   }
   async function render(s) {
     if (s.attempt) {
@@ -100,9 +206,13 @@
       );
     } else {
       const d = await api(s, `/exams?limit=50&offset=${s.offset}`);
+      if (s.role === "student") {
+        shell(s, studentExams(s, d));
+        return;
+      }
       shell(
         s,
-        `<section class="as-exam-list"><header class="as-list-heading"><div><span>التقييم والاختبارات</span><h3>اختباراتي</h3><p>تابع إعداد الاختبار ومراجعته ونشره في مكان واحد.</p></div>${s.role==='teacher'?btn('data-as-new-exam class="as-create-exam"','<span aria-hidden="true">＋</span> إعداد اختبار'):''}</header><p class="as-list-note">${s.role==='student'?'تظهر النتائج بعد اعتماد التصحيح وإعلانها من المعلم.':'إعداد المعلم ← مراجعة المشرف ← نشر الاختبار. تُعلن النتائج بعد إغلاق الاختبار واعتماد التصحيح.'}</p><div class="as-list-count">${esc(d.total)} اختبار</div><div class="as-exam-cards">${d.records.map(e=>`<article class="as-exam-card"><div class="as-card-top"><span class="as-exam-symbol" aria-hidden="true">${examIcon('book')}</span><span class="as-status as-status-${esc(e.status)}">${txt(e.status)}</span></div><h4>${esc(e.title)}</h4><p class="as-card-course">${esc(e.subjectName)} <span>·</span> ${esc(e.className)}</p><div class="as-review-state"><span>مراجعة المشرف</span><strong>${txt(e.reviewStatus)}</strong></div><dl class="as-card-dates"><div><dt>${examIcon('calendar')} بداية الاختبار</dt><dd>${esc(date(e.opensAt))}</dd></div><div><dt>إغلاق الاختبار</dt><dd>${esc(date(e.closesAt))}</dd></div></dl><div class="as-card-metrics"><span>${examIcon('clock')} ${e.durationMinutes} دقيقة</span><span>${e.maximumAttempts} محاولة</span></div><footer>${btn(`data-as-exam="${esc(e.id)}" class="as-open-exam"`,'فتح الاختبار <span aria-hidden="true">←</span>')}</footer></article>`).join('')||'<div class="as-list-empty">لا توجد اختبارات متاحة حاليًا.</div>'}</div>${pager(s.offset,50,d.records.length,d.total)}</section>`,
+        `<section class="as-exam-list"><header class="as-list-heading"><div><span>التقييم والاختبارات</span><h3>اختباراتي</h3><p>تابع إعداد الاختبار ومراجعته ونشره في مكان واحد.</p></div>${s.role==='teacher'?btn('data-as-new-exam class="as-create-exam"','<span aria-hidden="true">＋</span> إعداد اختبار'):''}</header><p class="as-list-note">إعداد المعلم ← مراجعة المشرف ← نشر الاختبار. تُعلن النتائج بعد إغلاق الاختبار واعتماد التصحيح.</p><div class="as-list-count">${esc(d.total)} اختبار</div><div class="as-exam-cards">${d.records.map(e=>`<article class="as-exam-card"><div class="as-card-top"><span class="as-exam-symbol" aria-hidden="true">${examIcon('book')}</span><span class="as-status as-status-${esc(e.status)}">${txt(e.status)}</span></div><h4>${esc(e.title)}</h4><p class="as-card-course">${esc(e.subjectName)} <span>·</span> ${esc(e.className)}</p><div class="as-review-state"><span>مراجعة المشرف</span><strong>${txt(e.reviewStatus)}</strong></div><dl class="as-card-dates"><div><dt>${examIcon('calendar')} بداية الاختبار</dt><dd>${esc(date(e.opensAt))}</dd></div><div><dt>إغلاق الاختبار</dt><dd>${esc(date(e.closesAt))}</dd></div></dl><div class="as-card-metrics"><span>${examIcon('clock')} ${e.durationMinutes} دقيقة</span><span>${e.maximumAttempts} محاولة</span></div><footer>${btn(`data-as-exam="${esc(e.id)}" class="as-open-exam"`,'فتح الاختبار <span aria-hidden="true">←</span>')}</footer></article>`).join('')||'<div class="as-list-empty">لا توجد اختبارات متاحة حاليًا.</div>'}</div>${pager(s.offset,50,d.records.length,d.total)}</section>`,
       );
     }
   }
@@ -215,6 +325,10 @@
       `<div class="sql-pagination">${btn('data-as-picker-page="-1"', "السابق", s.questionOffset === 0)}<span>${s.questionOffset + data.records.length} من ${data.total}</span>${btn('data-as-picker-page="1"', "التالي", s.questionOffset + data.records.length >= data.total)}</div>`;
   }
   function renderExam(s) {
+    if (s.role === "student") {
+      shell(s, studentExam(s));
+      return;
+    }
     const d = s.detail,
       e = d.exam,
       teacher = s.role === "teacher",
@@ -239,7 +353,7 @@
       ];
     shell(
       s,
-      `<section class="sql-card"><h3>${esc(e.title)}</h3><p>${esc(e.subjectName)} · ${esc(e.className)}</p><p>${txt(e.status)} · ${txt(e.reviewStatus)}</p><p>${esc(date(e.opensAt))} — ${esc(date(e.closesAt))}</p><p>${e.durationMinutes} دقيقة · ${e.maximumAttempts} محاولة</p>${s.role === "student" ? btn("data-as-start", "بدء / متابعة المحاولة", e.status !== "published") : ""}<div class="sql-actions">${actions.map(([action, title]) => btn(`data-as-action="${action}"`, title)).join("")}</div><div data-as-decision></div></section>${d.questions ? `<section class="sql-card"><h3>أسئلة الاختبار</h3>${d.questions.map((q) => `<article><p class="as-prompt">${esc(q.prompt)}</p><p>${q.maximumScore} علامة · نسخة ${q.version}</p>${btn(`data-as-question="${esc(q.questionId)}"`, "السؤال والإجابة المرجعية")}</article>`).join("")}</section>` : ""}<section class="sql-card"><h3>المحاولات</h3>${d.attempts?.map((a) => `<article class="as-attempt-row"><div><strong>${esc(a.studentName || "محاولتي")} · ${a.attemptNo}</strong><p>${txt(a.status)}</p></div>${s.role !== "supervisor" ? btn(`data-as-attempt="${esc(a.id)}"`, "فتح المحاولة") : ""}</article>`).join("") || "<p>لا توجد محاولات بعد.</p>"}</section>${d.reviews ? `<section class="sql-card"><h3>سجل مراجعة المشرف</h3>${d.reviews.map((r) => `<p>الدورة ${r.cycle} · ${txt(r.decision)} · ${esc(r.comments)}</p>`).join("") || "<p>لم تسجل مراجعة بعد.</p>"}</section>` : ""}`,
+      `<section class="sql-card"><h3>${esc(e.title)}</h3><p>${esc(e.subjectName)} · ${esc(e.className)}</p><p>${txt(e.status)} · ${txt(e.reviewStatus)}</p><p>${esc(date(e.opensAt))} — ${esc(date(e.closesAt))}</p><p>${e.durationMinutes} دقيقة · ${e.maximumAttempts} محاولة</p><div class="sql-actions">${actions.map(([action, title]) => btn(`data-as-action="${action}"`, title)).join("")}</div><div data-as-decision></div></section>${d.questions ? `<section class="sql-card"><h3>أسئلة الاختبار</h3>${d.questions.map((q) => `<article><p class="as-prompt">${esc(q.prompt)}</p><p>${q.maximumScore} علامة · نسخة ${q.version}</p>${btn(`data-as-question="${esc(q.questionId)}"`, "السؤال والإجابة المرجعية")}</article>`).join("")}</section>` : ""}<section class="sql-card"><h3>المحاولات</h3>${d.attempts?.map((a) => `<article class="as-attempt-row"><div><strong>${esc(a.studentName)} · ${a.attemptNo}</strong><p>${txt(a.status)}</p></div>${s.role !== "supervisor" ? btn(`data-as-attempt="${esc(a.id)}"`, "فتح المحاولة") : ""}</article>`).join("") || "<p>لا توجد محاولات بعد.</p>"}</section>${d.reviews ? `<section class="sql-card"><h3>سجل مراجعة المشرف</h3>${d.reviews.map((r) => `<p>الدورة ${r.cycle} · ${txt(r.decision)} · ${esc(r.comments)}</p>`).join("") || "<p>لم تسجل مراجعة بعد.</p>"}</section>` : ""}`,
     );
   }
   function renderAttempt(s) {
@@ -252,24 +366,14 @@
         a.examStatus === "published" &&
         Date.parse(a.deadline) > Date.parse(d.serverNow);
     s.serverDelta = Date.parse(d.serverNow) - Date.now();
+    if (s.role === "student") {
+      studentAttempt(s, canAnswer);
+      if (canAnswer) startClock(s, a);
+      return;
+    }
     const questions = d.questions
       .map((q, i) => {
-        let value = q.answer,
-          answer = "";
-        if (canAnswer) {
-          if (q.type.includes("choice"))
-            answer = q.options
-              .map(
-                (o) =>
-                  `<label class="as-option"><input type="${q.type === "single_choice" ? "radio" : "checkbox"}" name="answer-${q.questionId}" value="${esc(o.code)}" ${Array.isArray(value) && value.includes(o.code) ? "checked" : ""}>${esc(o.text)}</label>`,
-              )
-              .join("");
-          else
-            answer =
-              q.type === "numeric"
-                ? `<input aria-label="الإجابة الرقمية للسؤال ${i + 1}" type="number" step="any" min="-1000000000" max="1000000000" data-as-answer value="${esc(value ?? "")}">`
-                : `<textarea aria-label="الإجابة النصية للسؤال ${i + 1}" data-as-answer maxlength="10000">${esc(value ?? "")}</textarea>`;
-        } else
+        const value = q.answer,
           answer = `<p>الإجابة: ${esc(Array.isArray(value) ? value.map((code) => q.options.find((o) => o.code === code)?.text || code).join("، ") : (value ?? "لم تسجل إجابة"))}</p>`;
         const grade =
           teacher && ["submitted", "graded"].includes(a.status) && !a.released
@@ -286,18 +390,24 @@
     const canGrade = teacher && ["submitted", "graded"].includes(a.status) && !a.released;
     shell(
       s,
-      `<p>${txt(a.status)} · نهاية الوقت: ${esc(date(a.deadline))}</p><p data-as-countdown role="status"></p>${canAnswer ? form("answers", `${questions}<p class="sql-service-note">تُحفظ إجاباتك تلقائيًا كل 15 ثانية عند الاتصال. استخدم «حفظ الإجابات» قبل المغادرة. عند انتهاء الوقت يُسلَّم آخر حفظ مؤكد على الخادم.</p>${btn("data-as-submit-attempt", "تسليم نهائي")}`, `data-revision="${esc(a.revision)}"`) : canGrade ? form("grading", questions + `<label>ملاحظة اعتماد التصحيح<textarea name="note" required maxlength="3000"></textarea></label>`, `data-revision="${esc(a.revision)}"`) : questions}${!teacher && !d.resultsVisible && !canAnswer ? '<p class="sql-service-note">لن تظهر الدرجة أو الإجابات الصحيحة قبل إعلان المعلم النتائج.</p>' : ""}`,
+      `<p>${txt(a.status)} · نهاية الوقت: ${esc(date(a.deadline))}</p>${canGrade ? form("grading", questions + `<label>ملاحظة اعتماد التصحيح<textarea name="note" required maxlength="3000"></textarea></label>`, `data-revision="${esc(a.revision)}"`) : questions}`,
     );
-    if (canAnswer) {
-      s.timer = setInterval(() => {
-        const remaining = Date.parse(a.deadline) - (Date.now() + s.serverDelta);
-        const n = s.host.querySelector("[data-as-countdown]");
-        const countdown = remaining > 0 ? `الوقت المتبقي: ${Math.ceil(remaining / 60000)} دقيقة` : "انتهى الوقت؛ جارٍ تسليم آخر حفظ مؤكد…";
-        if (n && n.textContent !== countdown) n.textContent = countdown;
-        if (remaining <= 0 && !s.busy && Date.now() - (s.lastAttempt || 0) > 5000) sendAnswers(s, true);
-        else if (s.dirty && !s.busy && Date.now() - (s.lastSave || 0) > 15000) sendAnswers(s, false);
-      }, 1000);
-    }
+  }
+  function startClock(s, a) {
+    const clock = s.host.querySelector("[data-as-countdown]"),
+      warning = s.host.querySelector("[data-as-warning]");
+    const tick = () => {
+      const remaining = Date.parse(a.deadline) - (Date.now() + s.serverDelta),
+        left = Math.max(0, Math.ceil(remaining / 1000));
+      clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+      clock.classList.toggle("is-low", left <= 300);
+      const alert = left > 300 ? "" : left > 60 ? "بقي أقل من 5 دقائق." : left ? "بقي أقل من دقيقة." : "انتهى الوقت؛ جارٍ تسليم آخر حفظ مؤكد.";
+      if (warning.textContent !== alert) warning.textContent = alert;
+      if (remaining <= 0 && !s.busy && Date.now() - (s.lastAttempt || 0) > 5000) sendAnswers(s, true);
+      else if (s.dirty && !s.busy && Date.now() - (s.lastSave || 0) > 15000) sendAnswers(s, false);
+    };
+    s.timer = setInterval(tick, 1000);
+    tick();
   }
   function answerPayload(s, f) {
     return s.detail.questions.map((q) => {
@@ -331,8 +441,9 @@
           s,
           result.expired
             ? "انتهى الوقت؛ سُلّم آخر حفظ مؤكد على الخادم."
-            : "تم تسليم المحاولة. النتيجة محجوبة إلى حين إعلان المعلم.",
+            : "تم تسليم المحاولة.",
         );
+        toTop(s);
       } else {
         f.dataset.revision = detail.attempt.revision;
         if (generation === s.changes) s.dirty = false;
@@ -361,11 +472,12 @@
       changes: 0,
     };
     states.add(s);
-    shell(s, '<p role="status">جارٍ تحميل التقييمات…</p>');
+    shell(s, '<p data-as-loading role="status">جارٍ تحميل الاختبارات…</p>');
     host.oninput = (e) => {
       if (e.target.closest("[data-as-form]")) {
         s.dirty = true;
         s.changes++;
+        progress(s);
       }
     };
     host.onchange = async (e) => {
@@ -402,7 +514,8 @@
         return;
       }
       if (b.hasAttribute("data-as-submit-attempt")) {
-        if (window.confirm("تسليم المحاولة نهائيًا؟ لن تستطيع تعديل الإجابات بعدها."))
+        const missing = unanswered(s, host.querySelector('[data-as-form="answers"]'));
+        if (window.confirm(`${missing.length ? `لم تجب عن: السؤال ${missing.join("، ")}.\n` : ""}تسليم الاختبار نهائيًا؟ لن تستطيع تعديل إجاباتك بعدها.`))
           await sendAnswers(s, true);
         return;
       }
@@ -457,6 +570,7 @@
         if (b.dataset.asPage) s.offset = Math.max(0, s.offset + Number(b.dataset.asPage) * 50);
         await render(s);
       });
+      if (!b.isConnected) toTop(s);
     };
     host.onsubmit = async (e) => {
       e.preventDefault();
