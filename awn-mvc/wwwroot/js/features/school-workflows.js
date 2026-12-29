@@ -570,7 +570,11 @@
       isUsual = (r) => r.periodStart === usual.periodStart && r.periodEnd === usual.periodEnd;
     s.balance = data.records.find((r) => r.id === s.balanceId) || null;
     s.balancePerson = people.get(s.balance?.employeeId || s.balanceFor) || null;
-    const chip = (r) => `<li><button type="button" class="lb-balance" data-wf-action="balance-open" data-wf-id="${esc(r.id)}" aria-expanded="${r.id === s.balanceId}" aria-label="تعديل رصيد ${esc(r.employeeName)}، ${text(r.leaveType)}: المتبقي ${esc(r.remainingDays)} من ${esc(r.entitledDays)}"><span>${text(r.leaveType)}</span><strong class="${Number(r.remainingDays) > 0 ? "" : "lb-empty"}">المتبقي ${esc(r.remainingDays)}</strong><span>من ${esc(r.entitledDays)}</span>${!s.balancePast && isUsual(r) ? "" : `<small>${periodLabel(r)}</small>`}</button></li>`;
+    const chipPeriod = (r) => {
+      const year = r.periodStart.slice(0, 4);
+      return r.periodStart === year + "-01-01" && r.periodEnd === year + "-12-31" ? `سنة ${year}` : periodLabel(r);
+    };
+    const chip = (r) => `<li><button type="button" class="lb-balance" data-wf-action="balance-open" data-wf-id="${esc(r.id)}" aria-expanded="${r.id === s.balanceId}" aria-label="تعديل رصيد ${esc(r.employeeName)}، ${text(r.leaveType)}: المتبقي ${esc(r.remainingDays)} من ${esc(r.entitledDays)}${!s.balancePast && isUsual(r) ? "" : `، ${chipPeriod(r)}`}"><span>${text(r.leaveType)}</span><strong class="${Number(r.remainingDays) > 0 ? "" : "lb-empty"}">المتبقي ${esc(r.remainingDays)}</strong><span>من ${esc(r.entitledDays)}</span>${!s.balancePast && isUsual(r) ? "" : `<small>${chipPeriod(r)}</small>`}</button></li>`;
     const row = (p) => `<li class="sa-row lb-row" data-lb-name="${esc(p.name)}"><h3>${esc(p.name)}</h3><ul class="lb-balances">${p.records.sort((a, b) => a.periodStart.localeCompare(b.periodStart) || LEAVE_TYPES.indexOf(a.leaveType) - LEAVE_TYPES.indexOf(b.leaveType)).map(chip).join("")}</ul>${s.balancePast ? "" : `<button type="button" class="lb-add${p.records.some(covers) ? "" : " lb-add--first"}" data-wf-action="balance-add" data-wf-id="${esc(p.id)}" aria-expanded="${p.id === s.balanceFor}" aria-label="إضافة رصيد لـ ${esc(p.name)}">إضافة رصيد</button>`}${p === s.balancePerson ? balanceEditor(s, p, p.records, usual, today) : ""}</li>`;
     const group = (title, note, rows) => rows.length ? `<section class="sa-group" data-lb-group><h2>${title}</h2>${note ? `<p class="sa-muted">${note}</p>` : ""}<ul class="sa-list">${rows.map(row).join("")}</ul></section>` : "";
     const list = [...people.values()],
@@ -579,8 +583,28 @@
     const body = s.balancePast
       ? group("الفترات السابقة", "", list) || '<div class="sa-empty"><h2>لا توجد فترات سابقة</h2><p>تنتقل الأرصدة إلى هنا بعد انتهاء فترتها.</p></div>'
       : group(`بلا رصيد لليوم (${missing.length})`, "لا يُفترض رصيد تلقائي. أضف رصيدًا قبل اعتماد إجازات تُخصم منه.", missing) + group(`الأرصدة الحالية (${ready.length})`, `${periodLabel(usual)}، ما لم تُذكر فترة أخرى. الأرقام بالأيام، واضغط الرصيد لتعديله.`, ready) || '<div class="sa-empty"><h2>لا يوجد موظفون على رأس عملهم</h2><p>أضف الموظفين أولًا، ثم اضبط أرصدتهم هنا.</p></div>';
-    shell(s, `<section class="sql-card sa-workspace lv-workspace lb-workspace"><h2 class="wf-sr">أرصدة الإجازات</h2><div class="lb-bar">${s.balancePast ? "" : `<label>ابحث باسم الموظف<input type="search" data-lb-search value="${esc(s.balanceSearch || "")}" autocomplete="off"><small role="status" data-lb-count></small></label>`}${s.balancePast ? button("balance-current", "الأرصدة الحالية") : button("balance-past", "الفترات السابقة")}</div>${body}<p class="sa-empty" data-lb-none hidden>لا يوجد موظف بهذا الاسم. جرّب جزءًا أقصر من الاسم.</p>${s.balancePast && data.total > 20 ? page(s, data.total, data.records.length) : ""}</section>`);
+    shell(s, `<section class="sql-card sa-workspace lv-workspace lb-workspace"><h2 class="wf-sr">أرصدة الإجازات</h2><div class="lb-bar">${s.balancePast ? "" : `<label>ابحث باسم الموظف<input type="search" data-lb-search value="${esc(s.balanceSearch || "")}" autocomplete="off"><small role="status" data-lb-count></small></label>`}${s.balancePast ? button("balance-current", "الأرصدة الحالية") : `<div class="lv-buttons">${people.size ? button("balance-renew", "تجهيز أرصدة السنة الجديدة") : ""}${button("balance-past", "الفترات السابقة")}</div>`}</div>${body}<p class="sa-empty" data-lb-none hidden>لا يوجد موظف بهذا الاسم. جرّب جزءًا أقصر من الاسم.</p>${s.balancePast && data.total > 20 ? page(s, data.total, data.records.length) : ""}</section>`);
     filterBalances(s.host);
+  }
+  // What next year's balances would be, for approval before anything is saved.
+  function balanceRenewal(s, plan) {
+    const groups = plan.groups.map((g, i) => {
+      const people = new Map(),
+        kinds = new Map();
+      for (const r of g.records) {
+        people.set(r.employeeId, [...(people.get(r.employeeId) || []), r]);
+        const key = r.leaveType + "|" + r.entitledDays;
+        kinds.set(key, { ...r, n: (kinds.get(key)?.n || 0) + 1 });
+      }
+      const rows = [...kinds.values()].sort((a, b) => LEAVE_TYPES.indexOf(a.leaveType) - LEAVE_TYPES.indexOf(b.leaveType) || b.n - a.n);
+      return `<section class="sa-group"><h2>أرصدة ${periodLabel(g)}</h2><p class="sa-muted">الموظفون: ${people.size} · الأرصدة الجديدة: ${g.records.length}</p><table class="lb-plan"><thead><tr><th scope="col">نوع الإجازة</th><th scope="col">الأيام لكل موظف</th><th scope="col">عدد الموظفين</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${text(r.leaveType)}</th><td>${esc(r.entitledDays)}</td><td>${r.n}</td></tr>`).join("")}</tbody></table><details class="lb-names"><summary>عرض الأسماء (${people.size})</summary><ul>${[...people.values()].map((list) => `<li><b>${esc(list[0].employeeName)}</b> ${list.map((r) => `${text(r.leaveType)} ${esc(r.entitledDays)}`).join("، ")}</li>`).join("")}</ul></details><form data-wf-form="balance-renew" data-wf-id="${i}"><button class="sa-primary">اعتماد وإضافة الأرصدة (${g.records.length})</button></form></section>`;
+    });
+    const why = { none: "ليس لهم رصيد سابق", period: "فترة رصيدهم ليست سنة كاملة", old: "آخر رصيد لهم قديم" },
+      skipped = Object.entries(why).map(([reason, title]) => {
+        const list = plan.skipped.filter((r) => r.reason === reason);
+        return list.length ? `<details class="lb-names"><summary>${title} (${list.length})</summary><ul>${list.map((r) => `<li><b>${esc(r.employeeName)}</b> ${r.leaveType ? text(r.leaveType) : ""}</li>`).join("")}</ul></details>` : "";
+      }).join("");
+    shell(s, `<section class="sql-card sa-workspace lv-workspace lb-workspace"><div class="lb-bar"><h2 tabindex="-1" data-lb-plan>تجهيز أرصدة السنة الجديدة</h2>${button("balance-close", "العودة دون حفظ")}</div>${groups.length ? `<p class="lb-rules">يحصل كل موظف على عدد أيام رصيده الأخير نفسه في السنة التالية له. لا تُرحّل الأيام المتبقية، ولا يتغير أي رصيد موجود. بعد الإضافة يمكنك تعديل عدد الأيام لكل رصيد، ولا يمكن حذفه.</p>${groups.join("")}` : `<div class="sa-empty"><h2>لا توجد أرصدة لتجهيزها</h2><p>${plan.ready ? "أرصدة السنة الجديدة موجودة مسبقًا." : "يحتاج التجهيز إلى رصيد سابق لسنة كاملة."}</p></div>`}${skipped ? `<section class="sa-group"><h2>لن يُضاف لهم رصيد</h2><p class="sa-muted">أضف أرصدتهم من صفوفهم في القائمة.</p>${skipped}</section>` : ""}</section>`);
   }
   function filterBalances(host) {
     // Spelling of alef, yaa and taa marbuta should not hide a name.
@@ -611,6 +635,10 @@
   }
   async function balances(s) {
     if (!s.ownOnly && ["admin", "principal"].includes(s.role)) {
+      if (s.balancePlan) {
+        balanceRenewal(s, s.balancePlan);
+        return;
+      }
       s.balanceData = s.balanceData || (await loadBalances(s));
       if (s.balanceData) {
         s.total = s.balancePast ? s.balanceData.total : 0;
@@ -812,7 +840,7 @@
       active.add(s);
     }
     s.dirty = false;
-    s.balanceData = null;
+    s.balanceData = s.balancePlan = null;
     await render(s);
   }
   function discard(s) {
@@ -953,6 +981,8 @@
         const id = b.dataset.wfId;
         if (action.startsWith("balance-")) {
           const opener = s.balanceId ? ["balance-open", s.balanceId] : ["balance-add", s.balanceFor];
+          const wasPlan = Boolean(s.balancePlan);
+          s.balancePlan = action === "balance-renew" ? await AwnHttp.data(api(s, "leave-balances", "renewal")) : null;
           s.balanceId = action === "balance-open" ? id : "";
           s.balanceFor = action === "balance-add" ? id : "";
           if (action === "balance-past" || action === "balance-current") {
@@ -963,7 +993,7 @@
           s.dirty = false;
           await render(s);
           const back = action === "balance-close" && [...host.querySelectorAll(`[data-wf-action="${opener[0]}"]`)].find((n) => n.dataset.wfId === opener[1]);
-          (back || host.querySelector('[data-wf-form="balance-save"] :is(select,input)') || host.querySelector(".lb-bar button"))?.focus();
+          (back || host.querySelector(s.balancePlan ? "[data-lb-plan]" : wasPlan ? '[data-wf-action="balance-renew"]' : '[data-wf-form="balance-save"] :is(select,input)') || host.querySelector(".lb-bar button"))?.focus();
           return;
         }
         if (action === "staff-open") s.staffId = b.dataset.wfId;
@@ -992,7 +1022,7 @@
     if (!s) return;
     e.preventDefault();
     const inRegister = Boolean(form.closest(".lv-workspace"));
-    if (s.busy || !(form.dataset.wfForm === "balance-save" ? balanceFormValid(s, form) : inRegister ? leaveFormValid(form, e.submitter?.value) : form.reportValidity())) return;
+    if (s.busy || !(form.dataset.wfForm === "balance-renew" || (form.dataset.wfForm === "balance-save" ? balanceFormValid(s, form) : inRegister ? leaveFormValid(form, e.submitter?.value) : form.reportValidity()))) return;
     const f = Object.fromEntries(new FormData(form)),
       kind = form.dataset.wfForm,
       action = e.submitter?.value;
@@ -1107,6 +1137,11 @@
       if (kind === "access-revoke") {
         endpoint = "/api/admin/access/" + form.dataset.wfId + "/revoke?" + query(s);
         body = { note: f.note };
+      }
+      if (kind === "balance-renew") {
+        const { periodStart, periodEnd, revision } = s.balancePlan.groups[Number(form.dataset.wfId)];
+        endpoint = api(s, "leave-balances", "renewal");
+        body = { periodStart, periodEnd, revision };
       }
       if (kind === "balance-save") {
         const r = s.balance;
@@ -1286,7 +1321,7 @@
         };
       }
       if (!endpoint) throw Error("الإجراء غير معروف.");
-      const data = await AwnHttp.data(endpoint, { method, body: JSON.stringify(body) });
+      const data = await AwnHttp.data(endpoint, { method, body: JSON.stringify(body), ...(kind === "balance-renew" ? { timeoutMs: 60000 } : {}) });
       s.dirty = false;
       if (kind === "access-basics") {
         s.accessQuery = f.username;
@@ -1313,7 +1348,8 @@
       }
       if (kind === "visit-decision" && action === "correct") s.editing = data.id;
       if (kind === "leave-create") s.files = [];
-      const saved = kind === "balance-save" && `تم حفظ رصيد ${s.balancePerson.name}.`;
+      const saved = kind === "balance-save" ? `تم حفظ رصيد ${s.balancePerson.name}.` : kind === "balance-renew" ? `تمت إضافة الأرصدة الجديدة (${data.count}). تجدها في صفوف الموظفين.` : "";
+      s.balancePlan = null;
       if (saved) s.balanceId = s.balanceFor = "";
       if (saved) s.balanceData = null;
       await render(s);
@@ -1323,10 +1359,10 @@
       }
       if (kind === "cover-cancel") s.onCoverCancelled?.();
     } catch (error) {
-      if (kind === "balance-save") s.balanceData = null;
+      if (kind === "balance-save" || kind === "balance-renew") s.balanceData = null;
       message(
         s,
-        error.message + (error.status === 409 ? " احتُفظ بالقيم المدخلة؛ حدّث السجل لمراجعة أحدث نسخة." : ""),
+        error.message + (error.status === 409 && kind !== "balance-renew" ? " احتُفظ بالقيم المدخلة؛ حدّث السجل لمراجعة أحدث نسخة." : ""),
         true,
       );
     } finally {

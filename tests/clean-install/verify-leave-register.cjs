@@ -75,6 +75,32 @@ const password = () => "Madrasa" + crypto.randomBytes(8).toString("hex") + "7k",
     const row = current.records[0], edit = { employeeId: row.employeeId, leaveType: row.leaveType, periodStart: row.periodStart, periodEnd: row.periodEnd, entitledDays: 12, note: "فحص", revision: row.revision };
     check("the filtered row can be edited", (await admin.request(`${B}/${row.id}${q}`, "PUT", edit)).status === 200 && (await balances(admin, "&current=true")).records[0].entitledDays === 12);
     check("a stale edit is refused", (await admin.request(`${B}/${row.id}${q}`, "PUT", edit)).status === 409);
+
+    // Next year's balances: a summary first, then exactly what it showed.
+    const year = Number(today.slice(0, 4)), whole = { periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` }, coming = { periodStart: `${year + 1}-01-01`, periodEnd: `${year + 1}-12-31` };
+    const add = (employeeId, leaveType, entitledDays) => must(admin, "yearly balance", B + q, "POST", { employeeId, leaveType, ...whole, entitledDays, note: "فحص", revision: null });
+    await add(people.principal.id, "sick", 14); await add(people.teacher.id, "annual", 7.5);
+    check("this year's days are used", (await decide(admin, await ask(principal, 0, 0, "sick"), "approved", 1)).status === 200);
+    const R = B + "/renewal" + q, plan = async () => (await must(admin, "renewal", R)).data, renew = (group) => admin.request(R, "POST", { periodStart: group.periodStart, periodEnd: group.periodEnd, revision: group.revision });
+    const first = await plan(), group = first.groups[0];
+    check("the summary repeats each yearly balance for the year after it", first.groups.length === 1 && group.periodStart === coming.periodStart && group.periodEnd === coming.periodEnd && group.records.map((r) => r.leaveType + r.entitledDays).sort().join() === "annual7.5,sick14", first);
+    check("a period that is not a year is left out and named", first.skipped.length === 2 && first.skipped.every((r) => r.reason === "period" && r.employeeName), first.skipped);
+    check("the summary saves nothing", (await balances(admin, "")).total === 4);
+    check("only who manages balances may prepare them", (await teacher.request(B + "/renewal")).status === 403 && (await teacher.request(B + "/renewal", "POST", { ...coming, revision: group.revision })).status === 403);
+    const annual = (await balances(admin, "&current=true")).records.find((r) => r.employeeId === people.teacher.id && r.leaveType === "annual");
+    await must(admin, "change after the summary", `${B}/${annual.id}${q}`, "PUT", { employeeId: annual.employeeId, leaveType: "annual", ...whole, entitledDays: 9, note: "فحص", revision: annual.revision });
+    check("a summary that is out of date is refused", (await renew(group)).status === 409 && (await balances(admin, "")).total === 4);
+    const fresh = (await plan()).groups[0], both = (await Promise.all([renew(fresh), renew(fresh)])).map((r) => r.status);
+    check("approving twice adds the balances once", both.filter((x) => x === 201).length === 1 && (await balances(admin, "")).total === 6, both);
+    const added = (await balances(admin, "")).records.filter((r) => r.periodStart === coming.periodStart);
+    check("the days are repeated in full, with nothing carried or used", added.map((r) => `${r.leaveType}${r.entitledDays}-${r.usedDays}`).sort().join() === "annual9-0,sick14-0", added);
+    check("this year's balances are untouched", (await balances(admin, "")).records.some((r) => r.leaveType === "sick" && r.periodStart === whole.periodStart && r.entitledDays === 14 && r.usedDays === 1));
+    const after = await plan();
+    check("nothing is left to prepare", after.groups.length === 0 && after.ready === 2, after);
+    // In January the balances have already ended: the plan is then for the year that has begun.
+    await must(admin, "last year's balance", B + q, "POST", { employeeId: people.teacher.id, leaveType: "personal", periodStart: `${year - 1}-01-01`, periodEnd: `${year - 1}-12-31`, entitledDays: 3, note: "فحص", revision: null });
+    const late = (await plan()).groups;
+    check("a year that has ended is still prepared for this one", late.length === 1 && late[0].periodStart === whole.periodStart && late[0].periodEnd === whole.periodEnd && late[0].records.length === 1, late);
   } catch (error) {
     failed.push("crash");
     console.error(error);
