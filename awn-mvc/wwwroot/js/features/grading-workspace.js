@@ -50,7 +50,9 @@
       s.host.querySelectorAll("fieldset").forEach((f) => (f.disabled = true));
       return await work;
     } catch (e) {
-      s.host.querySelector("[data-gr-loading]")?.remove();
+      const loading = s.host.querySelector("[data-gr-loading]");
+      if (loading && s.role === "student") loading.outerHTML = btn("list", "إعادة المحاولة");
+      else loading?.remove();
       note(s, e.message || "تعذر إتمام العملية. احتفظ بالقيم وحدّث البيانات قبل المحاولة.", true);
     } finally {
       s.busy = false;
@@ -59,6 +61,10 @@
     }
   }
   function shell(s, body) {
+    if (s.role === "student") {
+      s.host.innerHTML = `<section class="sql-card lw-workspace gr-workspace sa-workspace"><p data-gr-message role="status" aria-live="polite"></p><div data-gr-body>${body}</div></section>`;
+      return;
+    }
     const tabs =
       s.role === "principal"
         ? ["books", "policies", "results"]
@@ -81,6 +87,29 @@
       return {};
     }
   };
+  // The student's own page: published marks by term, then one subject's breakdown.
+  const outOf = (score, maximum) => `<bdi dir="ltr">${esc(score)} / ${esc(maximum)}</bdi>`;
+  const day = (v) => AwnUtils.dateTime(v, { day: "numeric", month: "long", year: "numeric" });
+  const mark = (r) => (r.score === null ? esc(r.descriptiveResult || "تقييم وصفي") : outOf(r.score, r.maximumScore));
+  function studentResults(s, d) {
+    if (!d.records.length)
+      return `<div class="sa-empty"><h2>لم تُنشر علاماتك بعد</h2><p>تظهر علامة كل مادة هنا بعد أن تعتمدها المدرسة وتنشرها. أما علامات الواجبات فتجدها داخل كل واجب.</p><button type="button" data-sql-go="view-assignments">فتح الواجبات</button></div>`;
+    const terms = new Map();
+    for (const r of d.records) {
+      const term = `${r.termName} · ${r.yearName}`;
+      terms.set(term, [...(terms.get(term) || []), r]);
+    }
+    return `${[...terms].map(([term, rows]) => `<section class="sa-group"><h2>${esc(term)}</h2><ul class="sa-list">${rows.map((r) => `<li class="sa-row gr-result"><div><h3>${esc(r.subjectName)}</h3><p>نُشرت ${day(r.publishedAt)}</p></div><strong class="gr-score">${mark(r)}</strong>${btn("result", "التفاصيل", `data-id="${esc(r.id)}" data-enrollment="${esc(r.enrollmentId)}" aria-label="تفاصيل علامة ${esc(r.subjectName)}"`)}</li>`).join("")}</ul></section>`).join("")}${d.total > d.records.length ? page(s, d) : ""}`;
+  }
+  function studentResult(s) {
+    const r = s.result.item,
+      components = parsed(r).components || [];
+    return `<div class="sa-detail">${btn("cancel", "كل العلامات", 'class="sa-back"')}
+      <header class="sa-head"><div><h2>${esc(r.subjectName)}</h2><p>${esc(r.termName)} · ${esc(r.yearName)} · ${esc(r.className)}</p></div><strong class="gr-score">${mark(r)}</strong></header>
+      ${r.superseded ? '<p class="sa-note sa-note--warn">هذه نتيجة قديمة، ونُشرت بعدها نتيجة أحدث.</p>' : ""}
+      <section><h3>تفصيل العلامة</h3>${components.length ? `<ul class="sa-list">${components.map((c) => `<li class="gr-part"><div><strong>${esc(c.name)}</strong>${c.weight == null ? "" : ` <small>وزنه ${esc(c.weight)}%</small>`}${c.feedback ? `<p class="lw-prose">${esc(c.feedback)}</p>` : ""}</div><span>${c.score != null ? outOf(c.score, c.maximumScore ?? "—") : esc(c.level ?? "—")}</span></li>`).join("")}</ul>` : '<p class="sa-muted">لا يوجد تفصيل لهذه العلامة.</p>'}<p class="sa-muted">نُشرت ${day(r.publishedAt)}</p></section>
+      ${s.result.certificates.length ? `<section><h3>كشف النتائج الرسمي</h3><ul class="sa-list">${s.result.certificates.map((c) => `<li class="gr-part"><a href="/certificates/${esc(s.school)}/${esc(c.id)}" target="_blank" rel="noopener">فتح الكشف للطباعة أو الحفظ PDF</a>${c.revokedAt ? "<span>ملغى</span>" : ""}</li>`).join("")}</ul></section>` : ""}</div>`;
+  }
   async function list(s, kind = s.kind, offset = s.offset) {
     const d = await api(
       s,
@@ -95,6 +124,10 @@
     s.dirty = false;
     s.detail = null;
     s.preview = null;
+    if (s.role === "student") {
+      shell(s, studentResults(s, d));
+      return;
+    }
     if (s.role === "principal" && kind === "books") {
       const rows = [...d.records].sort((a,b) => Number(b.status === "reviewed") - Number(a.status === "reviewed"));
       shell(s, `${notifications}<div class="pd-approval-list"><p>افتح كشف العلامات لمراجعته، ثم اعتمده من داخل الكشف بعد اكتمال تدقيق المشرف.</p>${rows.map(r => `<article class="pd-approval-row"><div><h2>${esc(r.subjectName)} · ${esc(r.className)}</h2><p>${esc(r.termName || r.policyTitle || "")}</p></div><span class="pd-status" data-status="${r.status === "reviewed" ? "submitted" : esc(r.status)}">${r.status === "reviewed" ? "بانتظار اعتمادك" : txt(r.status)}</span>${btn("book", r.status === "reviewed" ? "مراجعة واعتماد" : "عرض الكشف", `data-id="${esc(r.id)}"`)}</article>`).join("") || '<p class="pd-empty">لا توجد كشوف علامات متاحة.</p>'}${d.total > 20 ? page(s,d) : ""}</div>`);
@@ -371,6 +404,10 @@
     s.result = detail;
     const r = s.result.item,
       d = parsed(r);
+    if (s.role === "student") {
+      shell(s, studentResult(s));
+      return;
+    }
     shell(
       s,
       `<h2>${esc(r.subjectName)} · ${esc(d.studentName || "")}</h2><p>${esc(r.schoolName)} · ${esc(r.className)} · ${esc(r.yearName)} · ${esc(r.termName)}</p><p>نسخة النتيجة ${esc(r.version)} · ${date(r.publishedAt)} ${r.superseded ? "· نسخة تاريخية؛ توجد نتيجة أحدث" : ""}</p><p>${r.score === null ? "تقييم وصفي" : `النتيجة: <bdi dir="ltr">${esc(r.score)} / ${esc(r.maximumScore)}</bdi>`}</p><div class="sql-overflow"><table><caption>تفصيل النتيجة المنشورة</caption><thead><tr><th>المكون / المهارة</th><th>النتيجة</th><th>الحد الأعلى</th><th>الوزن %</th><th>الملاحظة</th></tr></thead><tbody>${(d.components || []).map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.score ?? c.level ?? "—")}</td><td>${esc(c.maximumScore ?? "—")}</td><td>${esc(c.weight ?? "—")}</td><td>${esc(c.feedback || "")}</td></tr>`).join("")}</tbody></table></div><h3>كشف النتائج الموثّق</h3><p>يُصدر المدير كشفًا لهذا المبحث والنسخة المنشورة، مع رمز تحقق لا يعرض البيانات الشخصية للعموم.</p><div class="sql-actions">${s.role === "principal" && !r.superseded ? btn("issue", "إصدار / فتح كشف النتائج") : ""}${s.result.certificates.map((c) => `<a href="/certificates/${esc(s.school)}/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.serial)}${c.revokedAt ? " · ملغى" : ""} · طباعة / PDF</a>`).join("")}${btn("cancel", "العودة")}</div>`,
@@ -585,7 +622,7 @@
             .join("");
       }
     };
-    shell(s, '<p data-gr-loading role="status">جارٍ تحميل سجلات العلامات…</p>');
+    shell(s, '<p data-gr-loading role="status">جارٍ تحميل العلامات…</p>');
     await busy(s, () => list(s));
   }
   document.addEventListener(

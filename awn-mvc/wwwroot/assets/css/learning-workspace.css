@@ -120,9 +120,9 @@
 @media(max-width:1050px){.lw-assignment-header{align-items:flex-start;flex-wrap:wrap}.lw-save-bar{align-items:stretch;flex-direction:column}.lw-detail-summary{grid-template-columns:1fr 1fr}.lw-detail-summary>div:first-child{grid-column:1/-1}}@media(max-width:700px){.lw-assignment-grid,.lw-form-grid{grid-template-columns:1fr}.lw-assignment-editor,.lw-assignment-detail{padding:18px}.lw-assignment-header{padding:22px}.lw-header-actions{width:100%}.lw-header-actions>button{flex:1}.lw-form-heading{flex-wrap:wrap}.lw-filter{padding:15px;gap:10px}.lw-filter .lw-search{flex-basis:100%}.lw-filter>button{flex:1}.lw-assignment-card{padding:20px}.lw-save-actions{display:grid;width:100%;grid-template-columns:1fr 1fr}.lw-save-actions>.lw-button-primary{grid-column:1/-1}.lw-save-actions button{width:100%}.lw-detail-head{flex-wrap:wrap}.lw-detail-head>button{width:100%}.lw-file-cards li{flex-wrap:wrap}.lw-file-cards a{flex-basis:60%}.lw-assignment-card footer{flex-wrap:wrap}.lw-assignment-card footer>span{font-size:.75rem}.lw-detail-actions>button{flex:1}.hw-notices{padding:18px}.hw-notices header{flex-wrap:wrap}.hw-notices header button{width:100%}.hw-notices article{flex-wrap:wrap}.hw-notices article button{margin-inline-start:auto}}
 .lw-teacher-assignments [hidden]{display:none!important}
 /* Student assignments: what is due first, then one page to read, answer and submit. */
-.sa-workspace [data-lw-message]{min-height:0;margin:0;font-size:14px}
-.sa-workspace [data-lw-message]:not(:empty){margin-bottom:16px;padding:10px 16px;border-radius:10px;background:var(--color-info-soft);color:var(--color-text)}
-.sa-workspace [data-lw-message][role="alert"]:not(:empty){background:var(--color-danger-soft);color:var(--color-danger)}
+.sa-workspace :is([data-lw-message],[data-gr-message]){min-height:0;margin:0;font-size:14px}
+.sa-workspace :is([data-lw-message],[data-gr-message]):not(:empty){margin-bottom:16px;padding:10px 16px;border-radius:10px;background:var(--color-info-soft);color:var(--color-text)}
+.sa-workspace :is([data-lw-message],[data-gr-message])[role="alert"]:not(:empty){background:var(--color-danger-soft);color:var(--color-danger)}
 .sql-role-dashboard .sa-workspace .sa-primary{background:var(--color-brand);border-color:var(--color-brand);color:var(--color-on-brand)}
 .sql-role-dashboard .sa-workspace .sa-primary:hover:not(:disabled){background:var(--color-brand-hover)}
 .sql-role-dashboard .sa-workspace button:not(.sa-primary):hover:not(:disabled){background:var(--color-brand-soft)}
